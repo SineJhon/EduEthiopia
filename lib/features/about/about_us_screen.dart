@@ -89,20 +89,19 @@ class _AboutUsScreenState extends State<AboutUsScreen> {
                       width: 88,
                       height: 88,
                       decoration: BoxDecoration(
-                        color: AppColors.gold,
+                        color: Colors.white.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(24),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.gold.withValues(alpha: 0.35),
-                            blurRadius: 18,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.3),
+                          width: 2,
+                        ),
                       ),
-                      child: const Icon(
-                        Icons.school_rounded,
-                        color: Colors.white,
-                        size: 44,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(22),
+                        child: Image.asset(
+                          'assets/images/edu_ethiopia_logo.jpg',
+                          fit: BoxFit.cover,
+                        ),
                       ),
                     ).animate().scale(delay: 100.ms),
                     const SizedBox(height: 20),
@@ -142,8 +141,9 @@ class _AboutUsScreenState extends State<AboutUsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // ── About ──
                     Text(
-                      _isAmharic ? 'ስለ ድረስ ድረስ' : 'About Edu Ethiopia',
+                      _isAmharic ? 'ስለ Edu Ethiopia' : 'About Edu Ethiopia',
                       style: AppTypography.headlineMedium.copyWith(
                         fontWeight: FontWeight.w800,
                         color: colorScheme.onSurface,
@@ -164,47 +164,31 @@ class _AboutUsScreenState extends State<AboutUsScreen> {
                       ),
                     ).animate().fadeIn(delay: 250.ms),
                     const SizedBox(height: 36),
-                    _FeatureItem(
-                      icon: Icons.library_books_rounded,
-                      title: _isAmharic ? 'የትምህርቶች ሞጁሎች' : 'Study Modules',
-                      subtitle: _isAmharic
-                          ? 'ለፍሬሽማን እና ፕሪ-ኢንጂነሪንግ ትምህርቶች'
-                          : 'Freshman and pre-engineering courses',
+
+                    // ── Social / Community Links ──
+                    _SocialLinkCard(
+                      icon: Icons.telegram_rounded,
+                      iconColor: const Color(0xFF0088CC),
+                      title: _isAmharic ? 'የቴሌግራም ቋላጣ' : 'Telegram Community',
+                      subtitle: 'Telegram community for students',
+                      onTap: () {},
                     ).animate().fadeIn(delay: 350.ms),
-                    _FeatureItem(
-                      icon: Icons.note_rounded,
-                      title: _isAmharic ? 'መረጃ እና ማስታወሻዎች' : 'Notes & Chapters',
-                      subtitle: _isAmharic
-                          ? 'የኮርስ ማስታወሻዎች እና ምዕራፎች'
-                          : 'Course notes and chapter materials',
-                    ).animate().fadeIn(delay: 450.ms),
-                    _FeatureItem(
+                    const SizedBox(height: 16),
+                    _SocialLinkCard(
                       icon: Icons.play_circle_rounded,
-                      title: _isAmharic ? 'ቪዲዮ ጥቅሶች' : 'Video Lessons',
-                      subtitle: _isAmharic ? 'የትምህርት ቪዲዮ ይዘቢያዎች' : 'Video lesson playlists',
+                      iconColor: const Color(0xFFFF0000),
+                      title: _isAmharic ? 'የዩቲዩብ ኼናል' : 'YouTube Channel',
+                      subtitle: '5K subscribers • Free study videos',
+                      onTap: () {},
+                    ).animate().fadeIn(delay: 450.ms),
+                    const SizedBox(height: 40),
+
+                    // ── Contact Owner ──
+                    _ContactOwnerCard(
+                      name: 'Edu Ethiopia Owner',
+                      username: '@eduethiopia_owner',
+                      phone: '+251 9XX XXX XXX',
                     ).animate().fadeIn(delay: 550.ms),
-                    _FeatureItem(
-                      icon: Icons.quiz_rounded,
-                      title: _isAmharic ? 'ፈተናዎችና ጥያቄዎች' : 'Exams & Quizzes',
-                      subtitle: _isAmharic
-                          ? 'ሚድ፣ ፍጻሜ እና COC ፈተናዎች'
-                          : 'Mid, Final, and COC exams',
-                    ).animate().fadeIn(delay: 650.ms),
-                    const SizedBox(height: 40),
-                    _ContactItem(
-                      icon: Icons.email_rounded,
-                      title: 'support@eduethiopia.app',
-                      onTap: () {},
-                    ).animate().fadeIn(delay: 750.ms),
-                    _ContactItem(
-                      icon: Icons.language_rounded,
-                      title: 'Visit our website',
-                      onTap: () {},
-                    ).animate().fadeIn(delay: 850.ms),
-                    const SizedBox(height: 40),
-                    _Footer(
-                      isAmharic: _isAmharic,
-                    ).animate().fadeIn(delay: 950.ms),
                     const SizedBox(height: 32),
                   ],
                 ),
@@ -217,22 +201,25 @@ class _AboutUsScreenState extends State<AboutUsScreen> {
   }
 }
 
-class _FeatureItem extends StatelessWidget {
-  const _FeatureItem({
+class _SocialLinkCard extends StatelessWidget {
+  const _SocialLinkCard({
     required this.icon,
+    required this.iconColor,
     required this.title,
     required this.subtitle,
+    required this.onTap,
   });
 
   final IconData icon;
+  final Color iconColor;
   final String title;
   final String subtitle;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
@@ -244,17 +231,12 @@ class _FeatureItem extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 44,
-            height: 44,
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.1),
+              color: iconColor.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(
-              icon,
-              color: AppColors.primary,
-              size: 22,
-            ),
+            child: Icon(icon, color: iconColor, size: 24),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -281,84 +263,128 @@ class _FeatureItem extends StatelessWidget {
               ],
             ),
           ),
+          Icon(Icons.arrow_forward_ios_rounded, size: 16, color: colorScheme.primary),
         ],
       ),
     );
   }
 }
 
-class _ContactItem extends StatelessWidget {
-  const _ContactItem({
-    required this.icon,
-    required this.title,
-    required this.onTap,
+
+
+
+
+class _ContactOwnerCard extends StatelessWidget {
+  const _ContactOwnerCard({
+    required this.name,
+    required this.username,
+    required this.phone,
   });
 
-  final IconData icon;
-  final String title;
-  final VoidCallback onTap;
+  final String name;
+  final String username;
+  final String phone;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: AppColors.primary.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(12),
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF087B50), Color(0xFF075638)],
         ),
-        child: Icon(icon, color: AppColors.primary, size: 22),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.3),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
-      title: Text(
-        title,
-        style: const TextStyle(
-          fontWeight: FontWeight.w700,
-          fontSize: 15,
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.person_rounded, color: Colors.white, size: 24),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Owner',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.8),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.0,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      name,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _ContactRow(icon: Icons.message_rounded, text: username),
+          const SizedBox(height: 12),
+          _ContactRow(icon: Icons.phone_rounded, text: phone),
+        ],
       ),
-      trailing: const Icon(
-        Icons.chevron_right_rounded,
-        size: 20,
-      ),
-      onTap: onTap,
     );
   }
 }
 
-class _Footer extends StatelessWidget {
-  const _Footer({required this.isAmharic});
+class _ContactRow extends StatelessWidget {
+  const _ContactRow({required this.icon, required this.text});
 
-  final bool isAmharic;
+  final IconData icon;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Column(
+    return Row(
       children: [
-        Divider(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          '© 2026 Edu Ethiopia. All rights reserved.',
-          style: TextStyle(
-            fontSize: 12,
-            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.2),
+            borderRadius: BorderRadius.circular(8),
           ),
+          child: Icon(icon, color: Colors.white, size: 20),
         ),
-        const SizedBox(height: 8),
-        Text(
-          isAmharic ? 'በፍጥነት በኢትዮጵያ ውስጥ ተፈጥሯል' : 'Built with care in Ethiopia',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ],
     );
   }
 }
-
