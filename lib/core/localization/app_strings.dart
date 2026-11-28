@@ -38,6 +38,11 @@ class AppStrings {
   String get settings => isAmharic ? 'ቅንብሮች' : 'Settings';
   String get profile => isAmharic ? 'መገለጫ' : 'Profile';
   String get signOut => isAmharic ? 'ውጣ' : 'Sign out';
+  String get studyHub => isAmharic ? 'የትምህርት ማዕከል' : 'Study Hub';
+  String get editProfile => isAmharic ? 'መገለጫውን ይለወጥ' : 'Edit Profile';
+  String get aboutUs => isAmharic ? 'የእኛ መሪንግስ' : 'About Us';
+  String get appVersion => isAmharic ? 'ምርመራ መጠን' : 'App Version';
+  String get versionOne => '1.0.0';
   String get modules => isAmharic ? 'ሞጁሎች' : 'Modules';
   String get exams => isAmharic ? 'ፈተናዎች' : 'Exams';
   String get notesDescription =>

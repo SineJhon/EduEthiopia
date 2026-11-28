@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/design/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/localization/app_strings.dart';
 import '../../core/widgets/language_toggle.dart';
 import '../../core/widgets/theme_toggle.dart';
+import '../../core/widgets/sidebar/app_drawer.dart';
 import '../../core/widgets/animated/page_transition.dart';
 import '../ai/ai_assistant_screen.dart';
 import '../modules/learning_module_screen.dart';
@@ -34,6 +36,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   late bool _isAmharic = widget.isAmharic;
   String _selectedCategory = 'Freshman';
+  String? _userName;
+  String? _university;
 
   static const _categories = ['Freshman', 'Pre-Engineering', 'Others'];
 
@@ -130,10 +134,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     return Scaffold(
       key: _scaffoldKey,
-      drawer: _DashboardDrawer(
+      drawer: AppDrawer(
+        isAmharic: _isAmharic,
         strings: strings,
+        userName: _userName,
+        university: _university,
+        onLanguageChanged: (value) => widget.onLanguageChanged?.call(value),
+        onThemeChanged: AppThemeController.toggle,
         onSignOut: () =>
             Navigator.of(context).popUntil((route) => route.isFirst),
+        onProfileUpdated: (data) => setState(() {
+          _userName = data['name'] as String?;
+          _university = data['university'] as String?;
+        }),
       ),
       floatingActionButton: FloatingActionButton.extended(
         tooltip: _isAmharic ? 'AI እገዛ' : 'AI Assistant',

@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../core/localization/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/language_toggle.dart';
+import '../../core/widgets/sidebar/app_drawer.dart';
 import '../../core/widgets/theme_toggle.dart';
 import '../../core/widgets/animated/page_transition.dart';
 import '../auth/auth_screen.dart';
@@ -25,6 +26,8 @@ class WelcomeScreen extends StatefulWidget {
 
 class _WelcomeScreenState extends State<WelcomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  String? _userName;
+  String? _university;
 
   void _openLearning() {
     slideFadePush<void>(
@@ -55,11 +58,18 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       key: _scaffoldKey,
       backgroundColor: colorScheme.surface,
       drawerScrimColor: Colors.black54,
-      drawer: _WelcomeDrawer(
+      drawer: AppDrawer(
         isAmharic: widget.isAmharic,
         strings: strings,
-        onContinue: _openLearning,
+        userName: _userName,
+        university: _university,
         onLanguageChanged: widget.onLanguageChanged,
+        onThemeChanged: AppThemeController.toggle,
+        onSignOut: () => Navigator.of(context).popUntil((route) => route.isFirst),
+        onProfileUpdated: (data) => setState(() {
+          _userName = data['name'] as String?;
+          _university = data['university'] as String?;
+        }),
       ),
       body: SafeArea(
         child: LayoutBuilder(
