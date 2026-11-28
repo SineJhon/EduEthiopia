@@ -57,6 +57,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
       'Unit 6',
       'Unit 7',
     ],
+    'Communicative English II': ['English II Summary Note'],
     'Entrepreneurship': [
       'Chapter 1 - The Nature of Entrepreneurship Study Notes',
       'Chapter 1 ( Part 2 ) - Entrepreneurship Study Notes',
