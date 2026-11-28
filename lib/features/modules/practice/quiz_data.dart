@@ -66,6 +66,16 @@ import 'quiz_unit_geo_ch7.dart';
 export 'quiz_unit_geo_ch7.dart';
 import 'quiz_unit_geo_ch8.dart';
 export 'quiz_unit_geo_ch8.dart';
+import 'quiz_unit_fitness_ch1.dart';
+export 'quiz_unit_fitness_ch1.dart';
+import 'quiz_unit_fitness_ch2.dart';
+export 'quiz_unit_fitness_ch2.dart';
+import 'quiz_unit_fitness_ch3.dart';
+export 'quiz_unit_fitness_ch3.dart';
+import 'quiz_unit_fitness_ch4.dart';
+export 'quiz_unit_fitness_ch4.dart';
+import 'quiz_unit_fitness_ch5.dart';
+export 'quiz_unit_fitness_ch5.dart';
 import 'quiz_unit_math_nat_ch1.dart';
 export 'quiz_unit_math_nat_ch1.dart';
 import 'quiz_unit_math_nat_ch2.dart';
@@ -136,6 +146,13 @@ final Map<String, List<QuizUnit>> quizUnitsBySubject = {
     mathNatCh2NumberSystemsComplexNumbers,
     mathNatCh3FunctionsPolynomialsRationalFunctions,
     mathNatCh4AnalyticGeometry,
+  ],
+  'Physical Fitness': [
+    fitnessCh1Concepts,
+    fitnessCh2HealthBenefitsActivity,
+    fitnessCh3FoodChoices,
+    fitnessCh4HealthComponentsExercisePrescription,
+    fitnessCh5FitnessAssessment,
   ],
   'Geography': [
     geoCh1IntroductionGeographyEthiopiaHorn,
