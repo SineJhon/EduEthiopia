@@ -74,6 +74,20 @@ import 'quiz_unit_math_nat_ch3.dart';
 export 'quiz_unit_math_nat_ch3.dart';
 import 'quiz_unit_math_nat_ch4.dart';
 export 'quiz_unit_math_nat_ch4.dart';
+import 'quiz_unit_physics_ch1.dart';
+export 'quiz_unit_physics_ch1.dart';
+import 'quiz_unit_physics_ch2.dart';
+export 'quiz_unit_physics_ch2.dart';
+import 'quiz_unit_physics_ch3.dart';
+export 'quiz_unit_physics_ch3.dart';
+import 'quiz_unit_physics_ch4.dart';
+export 'quiz_unit_physics_ch4.dart';
+import 'quiz_unit_physics_ch5.dart';
+export 'quiz_unit_physics_ch5.dart';
+import 'quiz_unit_physics_ch6.dart';
+export 'quiz_unit_physics_ch6.dart';
+import 'quiz_unit_physics_ch7.dart';
+export 'quiz_unit_physics_ch7.dart';
 
 /// All available units, keyed by subject then unit id.
 ///
@@ -107,6 +121,15 @@ final Map<String, List<QuizUnit>> quizUnitsBySubject = {
     logicCh4BasicConceptsCriticalThinking,
     logicCh5InformalFallacies,
     logicCh6CategoricalPropositions,
+  ],
+  'Physics': [
+    physicsCh1Preliminaries,
+    physicsCh2KinematicsDynamicsWorkEnergyMomentum,
+    physicsCh3FluidMechanics,
+    physicsCh4HeatThermodynamics,
+    physicsCh5OscillationsWavesOptics,
+    physicsCh6ElectromagnetismElectronics,
+    physicsCh7CrossCuttingApplications,
   ],
   'Mathematics for Natural Science': [
     mathNatCh1PropositionalLogicSetTheory,
