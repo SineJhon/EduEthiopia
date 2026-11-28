@@ -242,6 +242,8 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
           'Chapter 4',
           'Chapter 5',
           'Chapter 6',
+          'Chapter 7',
+          'Chapter 8',
         ];
       case 'Logic and Critical Thinking':
         return [
@@ -781,6 +783,8 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
         'Chapter 4': 'assets/notes/Freshman/Geography/Chapter 4.pdf',
         'Chapter 5': 'assets/notes/Freshman/Geography/Chapter 5.pdf',
         'Chapter 6': 'assets/notes/Freshman/Geography/Chapter 6.pdf',
+        'Chapter 7': 'assets/notes/Freshman/Geography/Chapter 7.pdf',
+        'Chapter 8': 'assets/notes/Freshman/Geography/Chapter 8.pdf',
       },
       'Logic and Critical Thinking': {
         'Chapter 1 - Part 1': 'assets/notes/Freshman/Logic and Critical Thinking/Chapter 1 - Part 1.pdf',
