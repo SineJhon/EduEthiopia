@@ -100,7 +100,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
       'Chapter 3 ( Part 2 ) - Business Formation Study Notes',
       'Chapter 4 - Product_Service Development Study Notes',
       'Chapter 5 - Marketing Study Notes',
-      'Chapter 5 ( Part 2 ) - Marketing Study Notes (1)',
+      'Chapter 5 ( Part 2 ) - Marketing Study Notes',
       'Chapter 6 - Business Financing Study Notes',
       'Chapter 7 - Managing Growth and Transition',
     ],
