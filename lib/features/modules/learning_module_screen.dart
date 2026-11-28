@@ -58,6 +58,23 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
       'Unit 7',
     ],
     'Communicative English II': ['English II Summary Note'],
+    'General Chemistry': [
+      'Chapter 1',
+      'Chapter 2',
+      'Chapter 3',
+      'Chapter 4',
+      'Chapter 5',
+      'Chapter 6',
+    ],
+    'Introduction to Emerging Technologies': [
+      'Chapter 1 - Emerging Technologies',
+      'Chapter 2 - Data Science Study',
+      'Chapter 3 - Artificial Intelligence',
+      'Chapter 4 - Internet of Things',
+      'Chapter 5 - Augmented Reality',
+      'Chapter 6 - Ethics and Professionalism',
+      'Chapter 7 - Other Emerging Technologies',
+    ],
     'General Biology': [
       'Chapter 1',
       'Chapter 2',

@@ -110,13 +110,16 @@ flutter:
     - assets/notes/PreEngineering/Anthropology/
     - assets/notes/PreEngineering/Communicative English II/
     - assets/notes/PreEngineering/Moral and Civics/
+    - assets/notes/PreEngineering/Introduction to Emerging Technologies/
     - assets/notes/PreEngineering/Entrepreneurship/
     - assets/notes/PreEngineering/History of Ethiopia/
     - assets/notes/Others/Anthropology/
     - assets/notes/Others/Communicative English II/
     - assets/notes/Others/Moral and Civics/
+    - assets/notes/Others/General Chemistry/
     - assets/notes/Others/General Biology/
     - assets/notes/Others/Entrepreneurship/
+    - assets/notes/Others/Introduction to Emerging Technologies/
     - assets/notes/Others/History of Ethiopia/
 
   # To add assets to your application, add an assets section, like this:
