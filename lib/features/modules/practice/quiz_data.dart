@@ -60,6 +60,12 @@ import 'quiz_unit_geo_ch4.dart';
 export 'quiz_unit_geo_ch4.dart';
 import 'quiz_unit_geo_ch5.dart';
 export 'quiz_unit_geo_ch5.dart';
+import 'quiz_unit_geo_ch6.dart';
+export 'quiz_unit_geo_ch6.dart';
+import 'quiz_unit_geo_ch7.dart';
+export 'quiz_unit_geo_ch7.dart';
+import 'quiz_unit_geo_ch8.dart';
+export 'quiz_unit_geo_ch8.dart';
 
 /// All available units, keyed by subject then unit id.
 ///
@@ -100,6 +106,9 @@ final Map<String, List<QuizUnit>> quizUnitsBySubject = {
     geoCh3TopographyEthiopiaHorn,
     geoCh4DrainageSystemsWaterResources,
     geoCh5ClimateEthiopiaHorn,
+    geoCh6SoilsVegetationWildlife,
+    geoCh7PopulationEthiopiaHorn,
+    geoCh8EconomicActivitiesEthiopia,
   ],
 };
 
