@@ -58,6 +58,13 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
       'Unit 7',
     ],
     'Communicative English II': ['English II Summary Note'],
+    'General Biology': [
+      'Chapter 1',
+      'Chapter 2',
+      'Chapter 3',
+      'Chapter 4',
+      'Chapter 5',
+    ],
     'Moral and Civics': [
       'Chapter 1',
       'Chapter 2',
