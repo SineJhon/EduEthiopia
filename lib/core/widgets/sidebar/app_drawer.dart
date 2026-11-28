@@ -17,6 +17,7 @@ class AppDrawer extends StatefulWidget {
     required this.onThemeChanged,
     required this.onSignOut,
     required this.onProfileUpdated,
+    required this.onClose,
     super.key,
   });
 
@@ -28,6 +29,7 @@ class AppDrawer extends StatefulWidget {
   final VoidCallback onThemeChanged;
   final VoidCallback onSignOut;
   final ValueChanged<Map<String, String?>> onProfileUpdated;
+  final VoidCallback onClose;
 
   @override
   State<AppDrawer> createState() => _AppDrawerState();
@@ -136,6 +138,19 @@ class _AppDrawerState extends State<AppDrawer> {
                               ),
                             ),
                           ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Close',
+                        onPressed: widget.onClose,
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        color: Colors.white,
+                        splashRadius: 16,
+                        padding: EdgeInsets.zero,
+                        constraints: BoxConstraints.tightFor(width: 32, height: 32),
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.white.withValues(alpha: 0.15),
+                          shape: const CircleBorder(),
                         ),
                       ),
                     ],

@@ -30,10 +30,6 @@ class AppStrings {
   String get dashboardSubtitle => isAmharic
       ? 'የትምህርት ሞጁሎችዎን እና ማስታወሻዎችዎን ይክፈቱ።'
       : 'Your modules, notes, videos, and exams in one place.';
-  String get previewMode => isAmharic ? 'የሙከራ ሁኔታ' : 'Preview mode';
-  String get previewNotice => isAmharic
-      ? 'ይህ የመጀመሪያ የመድረክ ቅድመ እይታ ነው።'
-      : 'This is an early platform preview. Content access comes with backend integration.';
   String get menu => isAmharic ? 'ምናሌ' : 'Menu';
   String get settings => isAmharic ? 'ቅንብሮች' : 'Settings';
   String get profile => isAmharic ? 'መገለጫ' : 'Profile';
@@ -60,9 +56,6 @@ class AppStrings {
   String get aiDescription =>
       isAmharic ? 'የትምህርት AI እገዛ' : 'Ask, understand, improve';
   String get settingsTitle => isAmharic ? 'የመተግበሪያ ቅንብሮች' : 'App settings';
-  String get settingsNotice => isAmharic
-      ? 'የመለያ እና የመተግበሪያ ቅንብሮች ከኋላ መሠረተ ልማት ጋር ይገናኛሉ።'
-      : 'Account and app preferences will be connected to the backend.';
   String get modulePreview => isAmharic ? 'የሞጁል ቅድመ እይታ' : 'Module preview';
   String get aiTitle => isAmharic ? 'የትምህርት AI እገዛ' : 'Academic AI Help';
   String get aiNotice => isAmharic

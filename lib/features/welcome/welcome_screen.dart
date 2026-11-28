@@ -70,6 +70,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           _userName = data['name'] as String?;
           _university = data['university'] as String?;
         }),
+        onClose: () => _scaffoldKey.currentState?.closeDrawer(),
       ),
       body: SafeArea(
         child: LayoutBuilder(

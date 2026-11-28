@@ -147,6 +147,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           _userName = data['name'] as String?;
           _university = data['university'] as String?;
         }),
+        onClose: () => _scaffoldKey.currentState?.closeDrawer(),
       ),
       floatingActionButton: FloatingActionButton.extended(
         tooltip: _isAmharic ? 'AI እገዛ' : 'AI Assistant',

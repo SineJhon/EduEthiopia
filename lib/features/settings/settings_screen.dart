@@ -98,14 +98,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           ),
                           const SizedBox(height: 6),
-                          Text(
-                            strings.settingsNotice,
-                            style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 13,
-                              height: 1.4,
-                            ),
-                          ),
                         ],
                       ),
                     ),
@@ -159,15 +151,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: 30),
               _SettingsTile(
-                icon: Icons.info_outline_rounded,
-                iconColor: AppColors.burgundy,
-                title: 'Preview mode',
-                subtitle: 'Early platform preview',
-                onTap: () => _showMessage(strings.previewNotice),
-                delay: 400,
-              ),
-              const SizedBox(height: 16),
-              _SettingsTile(
                 icon: Icons.logout_rounded,
                 iconColor: AppColors.burgundy,
                 title: strings.signOut,
@@ -184,15 +167,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.green.withValues(alpha: 0.9),
-      ),
-    );
-  }
 }
 
 class _SettingsTile extends StatelessWidget {
