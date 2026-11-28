@@ -58,6 +58,21 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
       'Unit 7',
     ],
     'Communicative English II': ['English II Summary Note'],
+    'Applied Mathematics I': [
+      'Applied I - Begashaw Moltot',
+      'Derivatives and Its Application',
+      'Limit and Continuity',
+      'Matrices',
+      'Vector and Vector Space',
+    ],
+    'C++ Programming': [
+      'Chapter 1 — Computer Systems Overview',
+      'Chapter 2 — Fundamental of C++ Programming',
+      'Chapter 3 — Control Statements',
+      'Chapter 4 — Function',
+      'Chapter 5 — Arrays and Strings',
+      'Chapter 6 — Pointers',
+    ],
     'General Chemistry': [
       'Chapter 1',
       'Chapter 2',
