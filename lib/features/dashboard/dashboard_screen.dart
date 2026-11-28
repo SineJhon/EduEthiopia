@@ -13,6 +13,8 @@ import '../../core/widgets/sidebar/app_drawer.dart';
 import '../../core/widgets/animated/page_transition.dart';
 import '../ai/ai_assistant_screen.dart';
 import '../modules/learning_module_screen.dart';
+import '../mind_map/mind_map_screen.dart';
+import '../gpa_calculator/gpa_calculator_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -696,6 +698,19 @@ class _CategoryGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final cards = [
       _StudyCardData(
+        title: isAmharic ? 'የአውታር ሕጂ' : 'Mind Map',
+        subtitle: isAmharic ? 'የትምህርቶችን መዋቅርያ' : 'Visualize study topics',
+        icon: Icons.psychology_rounded,
+        color: const Color(0xFF356B9A),
+        onTap: () => slideFadePush<void>(
+          context,
+          (_) => MindMapScreen(
+            isAmharic: isAmharic,
+            onLanguageChanged: (value) {},
+          ),
+        ),
+      ),
+      _StudyCardData(
         title: isAmharic ? 'ሞጁሎች' : 'Modules',
         subtitle: isAmharic ? '$category ኮርሶች' : '$category courses',
         icon: Icons.apps_rounded,
@@ -745,6 +760,19 @@ class _CategoryGrid extends StatelessWidget {
           color: const Color(0xFFE3AF16),
           onTap: () => onModuleTap(LearningModule.coc),
         ),
+      _StudyCardData(
+        title: isAmharic ? 'የጣፋጭ GPA' : 'GPA Calculator',
+        subtitle: isAmharic ? 'የትምህርት ደረጃዎችን መለኪያ' : 'Calculate GPA',
+        icon: Icons.calculate_rounded,
+        color: const Color(0xFF79508E),
+        onTap: () => slideFadePush<void>(
+          context,
+          (_) => GpaCalculatorScreen(
+            isAmharic: isAmharic,
+            onLanguageChanged: (value) {},
+          ),
+        ),
+      ),
     ];
 
     return LayoutBuilder(
