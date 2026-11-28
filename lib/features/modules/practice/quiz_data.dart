@@ -66,6 +66,14 @@ import 'quiz_unit_geo_ch7.dart';
 export 'quiz_unit_geo_ch7.dart';
 import 'quiz_unit_geo_ch8.dart';
 export 'quiz_unit_geo_ch8.dart';
+import 'quiz_unit_math_nat_ch1.dart';
+export 'quiz_unit_math_nat_ch1.dart';
+import 'quiz_unit_math_nat_ch2.dart';
+export 'quiz_unit_math_nat_ch2.dart';
+import 'quiz_unit_math_nat_ch3.dart';
+export 'quiz_unit_math_nat_ch3.dart';
+import 'quiz_unit_math_nat_ch4.dart';
+export 'quiz_unit_math_nat_ch4.dart';
 
 /// All available units, keyed by subject then unit id.
 ///
@@ -99,6 +107,12 @@ final Map<String, List<QuizUnit>> quizUnitsBySubject = {
     logicCh4BasicConceptsCriticalThinking,
     logicCh5InformalFallacies,
     logicCh6CategoricalPropositions,
+  ],
+  'Mathematics for Natural Science': [
+    mathNatCh1PropositionalLogicSetTheory,
+    mathNatCh2NumberSystemsComplexNumbers,
+    mathNatCh3FunctionsPolynomialsRationalFunctions,
+    mathNatCh4AnalyticGeometry,
   ],
   'Geography': [
     geoCh1IntroductionGeographyEthiopiaHorn,
