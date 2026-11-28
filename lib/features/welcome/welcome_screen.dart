@@ -24,6 +24,8 @@ class WelcomeScreen extends StatefulWidget {
 }
 
 class _WelcomeScreenState extends State<WelcomeScreen> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
   void _openLearning() {
     slideFadePush<void>(
       context,
@@ -32,6 +34,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         onLanguageChanged: widget.onLanguageChanged,
       ),
     );
+  }
+
+  void _openDrawer() {
+    final scaffold = _scaffoldKey.currentState;
+    if (scaffold != null && scaffold.hasDrawer) {
+      scaffold.openDrawer();
+    }
   }
 
   @override
@@ -43,7 +52,15 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     final horizontalPadding = width < 360 ? 18.0 : 24.0;
 
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: colorScheme.surface,
+      drawerScrimColor: Colors.black54,
+      drawer: _WelcomeDrawer(
+        isAmharic: widget.isAmharic,
+        strings: strings,
+        onContinue: _openLearning,
+        onLanguageChanged: widget.onLanguageChanged,
+      ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, viewport) => SingleChildScrollView(
@@ -63,6 +80,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      _WelcomeHeader(
+                        isAmharic: widget.isAmharic,
+                        onLanguageChanged: widget.onLanguageChanged,
+                        onMenuTap: _openDrawer,
+                      ),
+                      const SizedBox(height: 12),
                       Align(
                         alignment: Alignment.centerRight,
                         child: Row(
@@ -426,6 +449,94 @@ class _WelcomeHeader extends StatelessWidget {
           onChanged: onLanguageChanged,
         ),
       ],
+    );
+  }
+}
+
+/// Sidebar drawer opened by the hamburger menu on the welcome screen.
+class _WelcomeDrawer extends StatelessWidget {
+  const _WelcomeDrawer({
+    required this.isAmharic,
+    required this.strings,
+    required this.onContinue,
+    required this.onLanguageChanged,
+  });
+
+  final bool isAmharic;
+  final AppStrings strings;
+  final VoidCallback onContinue;
+  final ValueChanged<bool> onLanguageChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.of(context).size.width;
+
+    return Drawer(
+      width: width < 360 ? width * 0.86 : 320,
+      child: SafeArea(
+        child: Column(
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+              color: Theme.of(context).colorScheme.primary,
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.asset(
+                      'assets/images/edu_ethiopia_logo.jpg',
+                      width: 40,
+                      height: 40,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Edu Ethiopia',
+                      style: GoogleFonts.plusJakartaSans(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.home_rounded),
+              title: Text(isAmharic ? 'መነሻ' : 'Home'),
+              onTap: () => Navigator.of(context).pop(),
+            ),
+            ListTile(
+              leading: const Icon(Icons.school_rounded),
+              title: Text(strings.continueLabel),
+              onTap: () {
+                Navigator.of(context).pop();
+                onContinue();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.language_rounded),
+              title: Text(strings.languageLabel),
+              onTap: () => onLanguageChanged(!isAmharic),
+            ),
+            const Spacer(),
+            const Divider(height: 1),
+            ListTile(
+              leading: Icon(
+                Icons.logout_rounded,
+                color: Theme.of(context).colorScheme.tertiary,
+              ),
+              title: Text(strings.signOut),
+              onTap: () => Navigator.of(context).popUntil((route) => route.isFirst),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

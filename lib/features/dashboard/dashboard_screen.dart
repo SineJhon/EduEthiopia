@@ -31,6 +31,7 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   late bool _isAmharic = widget.isAmharic;
   String _selectedCategory = 'Freshman';
 
@@ -128,6 +129,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
+      key: _scaffoldKey,
       drawer: _DashboardDrawer(
         strings: strings,
         onSignOut: () =>
@@ -161,7 +163,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           categoryLabel: _categoryLabel,
                           categories: _categories,
                           isAmharic: _isAmharic,
-                          onMenuTap: () => Scaffold.of(context).openDrawer(),
+                          onMenuTap: () => _scaffoldKey.currentState?.openDrawer(),
                           onCategoryChanged: (category) {
                             setState(() => _selectedCategory = category);
                           },
