@@ -12,11 +12,15 @@ class UnitSelectionScreen extends StatefulWidget {
   const UnitSelectionScreen({
     required this.subject,
     this.isAmharic = false,
+    this.initialUnitId,
+    this.onUnitSelected,
     super.key,
   });
 
   final String subject;
   final bool isAmharic;
+  final String? initialUnitId;
+  final ValueChanged<String>? onUnitSelected;
 
   @override
   State<UnitSelectionScreen> createState() => _UnitSelectionScreenState();
@@ -40,6 +44,18 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
       _units = units;
       _loading = false;
     });
+    final initialUnit = units.where(
+      (unit) => unit.unitId == widget.initialUnitId,
+    );
+    if (initialUnit.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        slideFadePush<void>(
+          context,
+          (_) => QuizScreen(subject: widget.subject, unit: initialUnit.first),
+        );
+      });
+    }
   }
 
   @override
@@ -83,7 +99,9 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
                     subject: widget.subject,
                     position: index + 1,
                     isAmharic: _isAmharic,
-                    showProgress: widget.subject !=
+                    onUnitSelected: widget.onUnitSelected,
+                    showProgress:
+                        widget.subject !=
                         'Communicative English Language Skills',
                   );
                 },
@@ -99,6 +117,7 @@ class _UnitCard extends StatelessWidget {
     required this.subject,
     required this.position,
     required this.isAmharic,
+    this.onUnitSelected,
     required this.showProgress,
   });
 
@@ -106,6 +125,7 @@ class _UnitCard extends StatelessWidget {
   final String subject;
   final int position;
   final bool isAmharic;
+  final ValueChanged<String>? onUnitSelected;
   final bool showProgress;
 
   String _unitTitle(String title) {
@@ -145,6 +165,7 @@ class _UnitCard extends StatelessWidget {
           ),
           child: InkWell(
             onTap: () {
+              onUnitSelected?.call(unit.unitId);
               slideFadePush<void>(
                 context,
                 (_) => QuizScreen(subject: subject, unit: unit),
@@ -193,7 +214,9 @@ class _UnitCard extends StatelessWidget {
                             fontSize: 12,
                           ),
                         ),
-                        if (showProgress && hasAttempted && progress != null) ...[
+                        if (showProgress &&
+                            hasAttempted &&
+                            progress != null) ...[
                           const SizedBox(height: 8),
                           LinearProgressIndicator(
                             value: progress.bestPercentage / 100,

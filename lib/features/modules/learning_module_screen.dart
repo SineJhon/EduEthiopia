@@ -27,6 +27,9 @@ class LearningModuleScreen extends StatefulWidget {
     required this.module,
     this.isAmharic = false,
     this.category = 'Freshman',
+    this.resumeSubject,
+    this.resumeUnitId,
+    this.onLocationChanged,
     this.onLanguageChanged,
     super.key,
   });
@@ -34,6 +37,9 @@ class LearningModuleScreen extends StatefulWidget {
   final LearningModule module;
   final bool isAmharic;
   final String category;
+  final String? resumeSubject;
+  final String? resumeUnitId;
+  final ValueChanged<Map<String, String?>>? onLocationChanged;
   final ValueChanged<bool>? onLanguageChanged;
 
   @override
@@ -46,6 +52,33 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
   String? _selectedNoteSubject;
 
   static const _categories = ['Freshman', 'Pre-Engineering', 'Others'];
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.module == LearningModule.notes) {
+      _selectedNoteSubject = widget.resumeSubject;
+    }
+    if (widget.module == LearningModule.practice &&
+        widget.resumeSubject != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        slideFadePush<void>(
+          context,
+          (_) => UnitSelectionScreen(
+            subject: widget.resumeSubject!,
+            isAmharic: _isAmharic,
+            initialUnitId: widget.resumeUnitId,
+            onUnitSelected: (unitId) => widget.onLocationChanged?.call({
+              'category': _categoryName,
+              'subject': widget.resumeSubject,
+              'unitId': unitId,
+            }),
+          ),
+        );
+      });
+    }
+  }
 
   static const _additionalNoteFiles = <String, List<String>>{
     'Anthropology': [
@@ -378,6 +411,11 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
               onSelected: (category) => setState(() {
                 _categoryName = category;
                 _selectedNoteSubject = null;
+                widget.onLocationChanged?.call({
+                  'category': category,
+                  'subject': null,
+                  'unitId': null,
+                });
               }),
               itemBuilder: (context) => _categories.map((category) {
                 final label = _isAmharic
@@ -516,6 +554,11 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                             if (widget.module == LearningModule.notes &&
                                 _selectedNoteSubject == null) {
                               setState(() => _selectedNoteSubject = item);
+                              widget.onLocationChanged?.call({
+                                'category': _categoryName,
+                                'subject': item,
+                                'unitId': null,
+                              });
                               return;
                             }
                             if (widget.module == LearningModule.notes &&
@@ -749,11 +792,22 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                               return;
                             }
                             if (widget.module == LearningModule.practice) {
+                              widget.onLocationChanged?.call({
+                                'category': _categoryName,
+                                'subject': item,
+                                'unitId': null,
+                              });
                               slideFadePush<void>(
                                 context,
                                 (_) => UnitSelectionScreen(
                                   subject: item,
                                   isAmharic: _isAmharic,
+                                  onUnitSelected: (unitId) =>
+                                      widget.onLocationChanged?.call({
+                                        'category': _categoryName,
+                                        'subject': item,
+                                        'unitId': unitId,
+                                      }),
                                 ),
                               );
                               return;

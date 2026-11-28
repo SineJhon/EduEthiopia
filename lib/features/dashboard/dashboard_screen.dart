@@ -1,4 +1,8 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../core/design/app_colors.dart';
 import '../../core/localization/app_strings.dart';
@@ -31,6 +35,80 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String _selectedCategory = 'Freshman';
 
   static const _categories = ['Freshman', 'Pre-Engineering', 'Others'];
+
+  static const _lastModuleFileName = 'eduethiopia_last_module.json';
+
+  Future<File> get _lastModuleFile async => File(
+    '${(await getApplicationDocumentsDirectory()).path}/$_lastModuleFileName',
+  );
+
+  Future<void> _saveLastModule(
+    LearningModule module, {
+    String? category,
+    String? subject,
+    String? unitId,
+  }) async {
+    final savedCategory = category ?? _selectedCategory;
+    try {
+      final file = await _lastModuleFile;
+      await file.writeAsString(
+        jsonEncode({
+          'module': module.name,
+          'category': savedCategory,
+          'subject': subject,
+          'unitId': unitId,
+        }),
+      );
+    } on Exception {
+      // Navigation should still work when local storage is unavailable.
+    }
+  }
+
+  Future<void> _continueLastModule() async {
+    try {
+      final file = await _lastModuleFile;
+      if (!await file.exists()) {
+        _showNothingSavedMessage();
+        return;
+      }
+      final saved =
+          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      final moduleName = saved['module'] as String?;
+      final category = saved['category'] as String?;
+      final matchingModules = LearningModule.values.where(
+        (module) => module.name == moduleName,
+      );
+      if (matchingModules.isEmpty) {
+        _showNothingSavedMessage();
+        return;
+      }
+      if (category != null && _categories.contains(category)) {
+        setState(() => _selectedCategory = category);
+      }
+      _openModule(
+        matchingModules.first,
+        subject: saved['subject'] as String?,
+        unitId: saved['unitId'] as String?,
+      );
+    } on FormatException {
+      _showNothingSavedMessage();
+    } on Exception {
+      _showNothingSavedMessage();
+    } on TypeError {
+      _showNothingSavedMessage();
+    }
+  }
+
+  void _showNothingSavedMessage() {
+    final message = _isAmharic
+        ? 'የተቀመጠ ትምህርት አልተገኘም።'
+        : 'Nothing saved yet. Start learning to save your progress.';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
+  }
 
   String get _categoryLabel {
     if (!_isAmharic) return _selectedCategory;
@@ -99,6 +177,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           categoryLabel: _categoryLabel,
                           userName: widget.userName,
                           university: widget.university,
+                          onContinue: _continueLastModule,
                         ),
                         const SizedBox(height: 18),
                         _CategoryGrid(
@@ -119,13 +198,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  void _openModule(LearningModule module) {
+  void _openModule(LearningModule module, {String? subject, String? unitId}) {
+    _saveLastModule(module, subject: subject, unitId: unitId);
     slideFadePush<void>(
       context,
       (_) => LearningModuleScreen(
         module: module,
         isAmharic: _isAmharic,
         category: _selectedCategory,
+        resumeSubject: subject,
+        resumeUnitId: unitId,
+        onLocationChanged: (location) => _saveLastModule(
+          module,
+          category: location['category'],
+          subject: location['subject'],
+          unitId: location['unitId'],
+        ),
         onLanguageChanged: (value) {
           setState(() => _isAmharic = value);
           widget.onLanguageChanged?.call(value);
@@ -386,6 +474,7 @@ class _StudyPassCard extends StatelessWidget {
     required this.categoryLabel,
     this.userName,
     this.university,
+    required this.onContinue,
   });
 
   final bool isAmharic;
@@ -393,6 +482,7 @@ class _StudyPassCard extends StatelessWidget {
   final String categoryLabel;
   final String? userName;
   final String? university;
+  final VoidCallback onContinue;
 
   @override
   Widget build(BuildContext context) {
@@ -519,47 +609,51 @@ class _StudyPassCard extends StatelessWidget {
                   ],
                 ),
                 const Spacer(),
-                Container(
-                  height: 48,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.11),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.13),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onContinue,
+                  child: Container(
+                    height: 48,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.11),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.13),
+                      ),
                     ),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          isAmharic
-                              ? 'ከቆመበት ይቀጥሉ'
-                              : 'Continue where you left off',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            isAmharic
+                                ? 'ከቆመበት ይቀጥሉ'
+                                : 'Continue where you left off',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFE3AF16),
-                          shape: BoxShape.circle,
+                        const SizedBox(width: 12),
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFE3AF16),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.arrow_forward_rounded,
+                            color: Color(0xFF123F30),
+                            size: 21,
+                          ),
                         ),
-                        child: const Icon(
-                          Icons.arrow_forward_rounded,
-                          color: Color(0xFF123F30),
-                          size: 21,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ],
