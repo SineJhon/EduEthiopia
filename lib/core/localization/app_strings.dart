@@ -44,6 +44,10 @@ class AppStrings {
   String get appVersion => isAmharic ? 'ምርመራ መጠን' : 'App Version';
   String get versionOne => '1.0.0';
   String get modules => isAmharic ? 'ሞጁሎች' : 'Modules';
+  String get currentValue => isAmharic ? 'የአሁኑ ድርጅት' : 'Current';
+  String get newValue => isAmharic ? 'የተቀኘው' : 'New';
+  String get saveChanges => isAmharic ? 'ያስቀምጥ ዝግጁ' : 'Save Changes';
+  String get cancel => isAmharic ? 'ይዝዉ' : 'Cancel';
   String get exams => isAmharic ? 'ፈተናዎች' : 'Exams';
   String get notesDescription =>
       isAmharic ? 'ኮርስ ማስታወሻዎች እና ምዕራፎች' : 'Course notes and chapters';
