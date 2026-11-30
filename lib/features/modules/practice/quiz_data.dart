@@ -122,6 +122,34 @@ import 'quiz_unit_physics_ch6.dart';
 export 'quiz_unit_physics_ch6.dart';
 import 'quiz_unit_physics_ch7.dart';
 export 'quiz_unit_physics_ch7.dart';
+import 'quiz_unit_history_ch1.dart';
+export 'quiz_unit_history_ch1.dart';
+import 'quiz_unit_history_ch2.dart';
+export 'quiz_unit_history_ch2.dart';
+import 'quiz_unit_history_ch3.dart';
+export 'quiz_unit_history_ch3.dart';
+import 'quiz_unit_history_ch4.dart';
+export 'quiz_unit_history_ch4.dart';
+import 'quiz_unit_history_ch5.dart';
+export 'quiz_unit_history_ch5.dart';
+import 'quiz_unit_history_ch6.dart';
+export 'quiz_unit_history_ch6.dart';
+import 'quiz_unit_history_ch7.dart';
+export 'quiz_unit_history_ch7.dart';
+import 'quiz_unit_entrepreneurship_ch1.dart';
+export 'quiz_unit_entrepreneurship_ch1.dart';
+import 'quiz_unit_entrepreneurship_ch2.dart';
+export 'quiz_unit_entrepreneurship_ch2.dart';
+import 'quiz_unit_entrepreneurship_ch3.dart';
+export 'quiz_unit_entrepreneurship_ch3.dart';
+import 'quiz_unit_entrepreneurship_ch4.dart';
+export 'quiz_unit_entrepreneurship_ch4.dart';
+import 'quiz_unit_entrepreneurship_ch5.dart';
+export 'quiz_unit_entrepreneurship_ch5.dart';
+import 'quiz_unit_entrepreneurship_ch6.dart';
+export 'quiz_unit_entrepreneurship_ch6.dart';
+import 'quiz_unit_entrepreneurship_ch7.dart';
+export 'quiz_unit_entrepreneurship_ch7.dart';
 
 /// All available units, keyed by subject then unit id.
 ///
@@ -141,6 +169,24 @@ final Map<String, List<QuizUnit>> quizUnitsBySubject = {
     english2Ch3EnvironmentalProtection,
     english2Ch4IndigenousKnowledge,
     english2Ch5CulturalHeritage,
+  ],
+  'History of Ethiopia': [
+    historyCh1Introduction,
+    historyCh2PeoplesCultures,
+    historyCh3PolitiesTo13c,
+    historyCh4Late13cToEarly16c,
+    historyCh5Early16cTo18c,
+    historyCh6Years1800To1941,
+    historyCh7Years1941To1994,
+  ],
+  'Entrepreneurship': [
+    entrepreneurshipCh1Nature,
+    entrepreneurshipCh2BusinessPlanning,
+    entrepreneurshipCh3BusinessFormation,
+    entrepreneurshipCh4ProductServiceDevelopment,
+    entrepreneurshipCh5Marketing,
+    entrepreneurshipCh6BusinessFinancing,
+    entrepreneurshipCh7GrowthTransition,
   ],
   'General Psychology': [
     psychCh1EssenceOfPsychology,
