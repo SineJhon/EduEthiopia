@@ -2,10 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../core/design/app_colors.dart';
 import '../../core/localization/app_strings.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/widgets/language_toggle.dart';
-import '../../core/widgets/sidebar/app_drawer.dart';
 import '../../core/widgets/theme_toggle.dart';
 import '../../core/widgets/animated/page_transition.dart';
 import '../auth/auth_screen.dart';
@@ -25,10 +23,6 @@ class WelcomeScreen extends StatefulWidget {
 }
 
 class _WelcomeScreenState extends State<WelcomeScreen> {
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  String? _userName;
-  String? _university;
-
   void _openLearning() {
     slideFadePush<void>(
       context,
@@ -37,13 +31,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         onLanguageChanged: widget.onLanguageChanged,
       ),
     );
-  }
-
-  void _openDrawer() {
-    final scaffold = _scaffoldKey.currentState;
-    if (scaffold != null && scaffold.hasDrawer) {
-      scaffold.openDrawer();
-    }
   }
 
   @override
@@ -55,24 +42,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     final horizontalPadding = width < 360 ? 18.0 : 24.0;
 
     return Scaffold(
-      key: _scaffoldKey,
       backgroundColor: colorScheme.surface,
-      drawerScrimColor: Colors.black54,
-      drawer: AppDrawer(
-        isAmharic: widget.isAmharic,
-        strings: strings,
-        userName: _userName,
-        university: _university,
-        onLanguageChanged: widget.onLanguageChanged,
-        onThemeChanged: AppThemeController.toggle,
-        onSignOut: () =>
-            Navigator.of(context).popUntil((route) => route.isFirst),
-        onProfileUpdated: (data) => setState(() {
-          _userName = data['name'];
-          _university = data['university'];
-        }),
-        onClose: () => _scaffoldKey.currentState?.closeDrawer(),
-      ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, viewport) => SingleChildScrollView(
@@ -92,12 +62,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _WelcomeHeader(
-                        isAmharic: widget.isAmharic,
-                        onLanguageChanged: widget.onLanguageChanged,
-                        onMenuTap: _openDrawer,
-                      ),
-                      const SizedBox(height: 12),
                       Align(
                         alignment: Alignment.centerRight,
                         child: Row(
@@ -408,64 +372,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   }
 }
 
-class _WelcomeHeader extends StatelessWidget {
-  const _WelcomeHeader({
-    required this.isAmharic,
-    required this.onLanguageChanged,
-    required this.onMenuTap,
-  });
-
-  final bool isAmharic;
-  final ValueChanged<bool> onLanguageChanged;
-  final VoidCallback onMenuTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        IconButton(
-          tooltip: AppStrings(isAmharic).menu,
-          onPressed: onMenuTap,
-          style: IconButton.styleFrom(
-            foregroundColor: Theme.of(context).colorScheme.onSurface,
-          ),
-          icon: const Icon(Icons.menu_rounded),
-        ),
-        const SizedBox(width: 4),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: Image.asset(
-            'assets/images/edu_ethiopia_logo.jpg',
-            width: 34,
-            height: 34,
-            fit: BoxFit.cover,
-          ),
-        ),
-        const SizedBox(width: 9),
-        Expanded(
-          child: Text(
-            'Edu Ethiopia',
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: Theme.of(context).colorScheme.onSurface,
-            ),
-          ),
-        ),
-        const ThemeToggle(),
-        const SizedBox(width: 4),
-        LanguageToggle(
-          compact: true,
-          isAmharic: isAmharic,
-          onChanged: onLanguageChanged,
-        ),
-      ],
-    );
-  }
-}
-
-/// Sidebar drawer opened by the hamburger menu on the welcome screen.
 class _WelcomeDrawer extends StatelessWidget {
   const _WelcomeDrawer({
     required this.isAmharic,
