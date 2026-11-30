@@ -1,7 +1,11 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 class GpaCalculatorScreen extends StatefulWidget {
-  const GpaCalculatorScreen({this.isAmharic = false, this.onLanguageChanged, super.key});
+  const GpaCalculatorScreen({
+    this.isAmharic = false,
+    this.onLanguageChanged,
+    super.key,
+  });
 
   final bool isAmharic;
   final ValueChanged<bool>? onLanguageChanged;
@@ -50,7 +54,8 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
   int? _calculatedCourses;
 
   List<_Course> get _courses => _coursesByCategory[_selectedCategory]!;
-  String _courseKey(_Course course) => course.code.isEmpty ? course.name : course.code;
+  String _courseKey(_Course course) =>
+      course.code.isEmpty ? course.name : course.code;
 
   IconData get _categoryIcon => switch (_selectedCategory) {
     'Pre-Engineering' => Icons.construction_rounded,
@@ -61,8 +66,13 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
   @override
   void initState() {
     super.initState();
-    for (final course in _coursesByCategory.values.expand((courses) => courses)) {
-      _markControllers.putIfAbsent(_courseKey(course), TextEditingController.new);
+    for (final course in _coursesByCategory.values.expand(
+      (courses) => courses,
+    )) {
+      _markControllers.putIfAbsent(
+        _courseKey(course),
+        TextEditingController.new,
+      );
     }
   }
 
@@ -110,7 +120,9 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
       completedCourses++;
     }
     setState(() {
-      _calculatedGpa = creditsTaken == 0 ? null : totalGradePoints / creditsTaken;
+      _calculatedGpa = creditsTaken == 0
+          ? null
+          : totalGradePoints / creditsTaken;
       _calculatedCourses = completedCourses;
     });
   }
@@ -125,13 +137,18 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
           onPressed: () => Navigator.of(context).maybePop(),
           icon: const Icon(Icons.arrow_back_rounded),
         ),
-        title: const Text('GPA Calculator', style: TextStyle(fontWeight: FontWeight.w900)),
+        title: const Text(
+          'GPA Calculator',
+          style: TextStyle(fontWeight: FontWeight.w900),
+        ),
         actions: [
           PopupMenuButton<String>(
             tooltip: _selectedCategory,
             position: PopupMenuPosition.under,
             constraints: const BoxConstraints(minWidth: 210, maxWidth: 210),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
             onSelected: (category) => setState(() {
               _selectedCategory = category;
               _calculatedGpa = null;
@@ -147,67 +164,193 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
               return PopupMenuItem<String>(
                 value: category,
                 height: 54,
-                child: Row(children: [
-                  Icon(icon, size: 19, color: selected ? colors.primary : colors.onSurfaceVariant),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(category, style: TextStyle(fontWeight: selected ? FontWeight.w900 : FontWeight.w600))),
-                  if (selected) Icon(Icons.check_circle_rounded, size: 18, color: colors.primary),
-                ]),
+                child: Row(
+                  children: [
+                    Icon(
+                      icon,
+                      size: 19,
+                      color: selected
+                          ? colors.primary
+                          : colors.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        category,
+                        style: TextStyle(
+                          fontWeight: selected
+                              ? FontWeight.w900
+                              : FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (selected)
+                      Icon(
+                        Icons.check_circle_rounded,
+                        size: 18,
+                        color: colors.primary,
+                      ),
+                  ],
+                ),
               );
             }).toList(),
             child: Container(
               height: 40,
               constraints: const BoxConstraints(minWidth: 104, maxWidth: 126),
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(12)),
-              child: Row(children: [
-                Icon(_categoryIcon, size: 16, color: colors.primary),
-                const SizedBox(width: 6),
-                Expanded(child: Text(
-                  _selectedCategory == 'Pre-Engineering' ? 'Pre-Eng.' : _selectedCategory,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: colors.onSurface),
-                )),
-                Icon(Icons.expand_more_rounded, size: 16, color: colors.primary),
-              ]),
+              decoration: BoxDecoration(
+                color: colors.primaryContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Icon(_categoryIcon, size: 16, color: colors.primary),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      _selectedCategory == 'Pre-Engineering'
+                          ? 'Pre-Eng.'
+                          : _selectedCategory,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.expand_more_rounded,
+                    size: 16,
+                    color: colors.primary,
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(width: 8),
         ],
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
+        child: Column(
           children: [
-            for (var i = 0; i < _courses.length; i++) _buildCourseCard(context, i),
-            const SizedBox(height: 4),
-            FilledButton.icon(
-              onPressed: _calculateGpa,
-              icon: const Icon(Icons.calculate_rounded),
-              label: const Text('Calculate GPA'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Enter course marks from 0 to 100',
+                      style: TextStyle(
+                        color: colors.onSurfaceVariant,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${_courses.length} courses',
+                    style: TextStyle(
+                      color: colors.onSurfaceVariant,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            if (_calculatedGpa != null) ...[
-              const SizedBox(height: 12),
-              Card(
-                color: colors.primaryContainer,
+            Expanded(
+              child: ListView.separated(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                itemCount: _courses.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 2),
+                itemBuilder: (context, index) =>
+                    _buildCourseCard(context, index),
+              ),
+            ),
+            Material(
+              color: colors.surface,
+              elevation: 8,
+              child: SafeArea(
+                top: false,
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(children: [
-                    Icon(Icons.auto_graph_rounded, color: colors.onPrimaryContainer, size: 28),
-                    const SizedBox(width: 12),
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Your GPA', style: TextStyle(color: colors.onPrimaryContainer, fontWeight: FontWeight.w700)),
-                      Text(_calculatedGpa!.toStringAsFixed(2), style: TextStyle(color: colors.onPrimaryContainer, fontSize: 30, fontWeight: FontWeight.w900)),
-                      Text('Based on $_calculatedCourses graded courses', style: TextStyle(color: colors.onPrimaryContainer)),
-                    ])),
-                  ]),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_calculatedGpa != null)
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.primaryContainer,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.auto_graph_rounded,
+                                color: colors.onPrimaryContainer,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Your GPA',
+                                  style: TextStyle(
+                                    color: colors.onPrimaryContainer,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                _calculatedGpa!.toStringAsFixed(2),
+                                style: TextStyle(
+                                  color: colors.onPrimaryContainer,
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                '$_calculatedCourses courses',
+                                style: TextStyle(
+                                  color: colors.onPrimaryContainer,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else if (_calculatedCourses == 0)
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            'Enter at least one valid mark to calculate GPA.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 52,
+                        child: FilledButton.icon(
+                          onPressed: _calculateGpa,
+                          icon: const Icon(Icons.calculate_rounded),
+                          label: const Text('Calculate GPA'),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ] else if (_calculatedCourses == 0) ...[
-              const SizedBox(height: 10),
-              const Text('Enter at least one valid mark to calculate GPA.', textAlign: TextAlign.center),
-            ],
+            ),
           ],
         ),
       ),
@@ -219,87 +362,118 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
     final grade = _gradeFor(course);
     final fitnessResult = course.passFail ? _fitnessResult(course) : null;
     final colors = Theme.of(context).colorScheme;
-    final badgeStyle = TextStyle(
-      fontSize: 12,
-      fontWeight: FontWeight.w700,
-      color: colors.onSurfaceVariant,
-    );
+    final gradeText = course.passFail
+        ? (fitnessResult ?? '—')
+        : (grade?.letter ?? '—');
+    final gradeColor = course.passFail
+        ? fitnessResult == null
+              ? colors.onSurfaceVariant
+              : fitnessResult == 'P'
+              ? colors.primary
+              : colors.error
+        : grade == null
+        ? colors.onSurfaceVariant
+        : colors.primary;
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 6),
       child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Text(
-              course.name,
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-            ),
-            if (course.code.isNotEmpty) ...[
-              const SizedBox(height: 3),
-              Text(
-                course.code,
-                style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
-              ),
-            ],
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    course.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                      height: 1.2,
+                    ),
                   ),
-                  child: Text(
-                    course.passFail ? 'Pass / fail' : '${course.creditHours} credits',
-                    style: badgeStyle,
-                  ),
-                ),
-                const Spacer(),
-                Container(
-                  constraints: const BoxConstraints(minWidth: 54),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: grade == null ? colors.surfaceContainerLow : colors.primaryContainer,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Column(
-                    children: [
-                      Text(course.passFail ? 'Result' : 'Grade', style: badgeStyle.copyWith(fontSize: 10)),
-                      const SizedBox(height: 2),
-                      Text(
-                        course.passFail ? (fitnessResult ?? '—') : (grade?.letter ?? '—'),
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 17,
-                          color: course.passFail
-                              ? (fitnessResult == null
-                                    ? colors.onSurfaceVariant
-                                    : fitnessResult == 'P'
-                                        ? colors.primary
-                                        : colors.error)
-                              : (grade == null
-                                    ? colors.onSurfaceVariant
-                                    : colors.primary),
-                        ),
+                  if (course.code.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      course.code,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colors.onSurfaceVariant,
                       ),
-                    ],
+                    ),
+                  ],
+                  const SizedBox(height: 5),
+                  Text(
+                    course.passFail
+                        ? 'Pass / fail'
+                        : '${course.creditHours} credits',
+                    style: TextStyle(
+                      color: colors.onSurfaceVariant,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              constraints: const BoxConstraints(minWidth: 48),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              decoration: BoxDecoration(
+                color: grade == null
+                    ? colors.surfaceContainerLow
+                    : colors.primaryContainer,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    course.passFail ? 'Result' : 'Grade',
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w700,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  Text(
+                    gradeText,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 15,
+                      color: gradeColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 88,
+              child: TextField(
+                controller: _markControllers[_courseKey(course)],
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                textAlign: TextAlign.center,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: 'Mark',
+                  hintText: '0–100',
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 13,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _markControllers[_courseKey(course)],
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: course.passFail ? 'Mark (P/F)' : 'Mark',
-                hintText: 'Enter a mark from 0 to 100',
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
               ),
             ),
           ],
@@ -310,7 +484,12 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
 }
 
 class _Course {
-  const _Course(this.name, this.code, this.creditHours, {this.passFail = false});
+  const _Course(
+    this.name,
+    this.code,
+    this.creditHours, {
+    this.passFail = false,
+  });
 
   final String name;
   final String code;
@@ -324,7 +503,3 @@ class _Grade {
   final String letter;
   final double points;
 }
-
-
-
-
