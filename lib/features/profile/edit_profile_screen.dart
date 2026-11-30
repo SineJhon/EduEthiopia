@@ -45,21 +45,51 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   String? _originalEmail;
 
   static const _universities = [
-    'Addis Ababa University',
     'Addis Ababa Science and Technology University',
+    'Addis Ababa University',
     'Adama Science and Technology University',
+    'Adigrat University',
+    'Aksum University',
+    'Ambo University',
     'Arba Minch University',
+    'Arsi University',
+    'Assosa University',
     'Bahir Dar University',
+    'Bonga University',
+    'Borena University',
+    'Bule Hora University',
+    'Debark University',
+    'Debre Berhan University',
+    'Debre Markos University',
+    'Debre Tabor University',
+    'Dembi Dolo University',
     'Dilla University',
     'Dire Dawa University',
+    'Gambella University',
     'Haramaya University',
     'Hawassa University',
+    'Injibara University',
+    'Jigjiga University',
+    'Jinka University',
     'Jimma University',
-    'Kotebe Metropolitan University',
+    'Kebri Dehar University',
+    'Madda Walabu University',
+    'Mekdela Amba University',
     'Mekelle University',
-    'Wollo University',
-    'Wolkite University',
+    'Mettu University',
+    'Mizan-Tepi University',
+    'Oda Bultum University',
+    'Raya University',
+    'Samara University',
+    'Selale University',
     'University of Gondar',
+    'Wachamo University',
+    'Woldia University',
+    'Wolaita Sodo University',
+    'Wolkite University',
+    'Wollega University',
+    'Wollo University',
+    'Werabe University',
   ];
 
   @override
@@ -71,8 +101,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _originalEmail = widget.userEmail;
 
     _nameController = TextEditingController(text: widget.userName ?? '');
-    _universityController = TextEditingController(text: widget.university ?? '');
-    _selectedUniversity = widget.university;
+    _universityController = TextEditingController(
+      text: widget.university ?? '',
+    );
+    _selectedUniversity = _universities.contains(widget.university)
+        ? widget.university
+        : null;
     _emailController = TextEditingController(text: widget.userEmail ?? '');
     _passwordController = TextEditingController();
   }
@@ -111,13 +145,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (_editMode) {
       _nameController.text = widget.userName ?? '';
       _universityController.text = widget.university ?? '';
-      _selectedUniversity = widget.university;
+      _selectedUniversity = _universities.contains(widget.university)
+          ? widget.university
+          : null;
       _emailController.text = widget.userEmail ?? '';
       _passwordController.clear();
     } else {
       _nameController.text = widget.userName ?? '';
       _universityController.text = widget.university ?? '';
-      _selectedUniversity = widget.university;
+      _selectedUniversity = _universities.contains(widget.university)
+          ? widget.university
+          : null;
       _emailController.text = widget.userEmail ?? '';
       _passwordController.clear();
     }
@@ -135,9 +173,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       });
       if (mounted) {
         Navigator.of(context).pop({
-          'name': _nameController.text.trim().isEmpty ? null : _nameController.text.trim(),
-          'university': _selectedUniversity ?? (_universityController.text.trim().isEmpty ? null : _universityController.text.trim()),
-          'email': _emailController.text.trim().isEmpty ? null : _emailController.text.trim(),
+          'name': _nameController.text.trim().isEmpty
+              ? null
+              : _nameController.text.trim(),
+          'university':
+              _selectedUniversity ??
+              (_universityController.text.trim().isEmpty
+                  ? null
+                  : _universityController.text.trim()),
+          'email': _emailController.text.trim().isEmpty
+              ? null
+              : _emailController.text.trim(),
         });
       }
     });
@@ -182,7 +228,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF173B2C) : const Color(0xFF176246),
+                  color: isDark
+                      ? const Color(0xFF173B2C)
+                      : const Color(0xFF176246),
                   borderRadius: const BorderRadius.only(
                     bottomLeft: Radius.circular(32),
                     bottomRight: Radius.circular(32),
@@ -241,7 +289,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ],
           ),
         ),
-    ));
+      ),
+    );
   }
 
   Widget _buildContent(AppStrings strings, ColorScheme colorScheme) {
@@ -379,13 +428,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ),
                     const Spacer(),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        (_originalUniversity ?? '').isNotEmpty ? _originalUniversity! : '—',
+                        (_originalUniversity ?? '').isNotEmpty
+                            ? _originalUniversity!
+                            : '—',
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
@@ -422,7 +476,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         ),
                       )
                       .toList(),
-                  onChanged: (value) => setState(() => _selectedUniversity = value),
+                  onChanged: (value) =>
+                      setState(() => _selectedUniversity = value),
                   validator: (value) {
                     if (value == null || value.isEmpty) {
                       return strings.invalidUniversity;
@@ -455,9 +510,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               icon: Icons.lock_outline_rounded,
               obscureText: true,
               validator: (value) {
-                if (value != null &&
-                    value.isNotEmpty &&
-                    value.length < 8) {
+                if (value != null && value.isNotEmpty && value.length < 8) {
                   return strings.invalidPassword;
                 }
                 return null;
@@ -479,9 +532,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       ),
     );
   }
-
 }
-
 
 class _InfoCard extends StatelessWidget {
   const _InfoCard({
@@ -642,9 +693,7 @@ class _SaveButton extends StatelessWidget {
         foregroundColor: Colors.white,
         elevation: 0,
         minimumSize: const Size(double.infinity, 56),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
       ),
       child: Row(

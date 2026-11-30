@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/localization/app_strings.dart';
 import '../../core/theme/app_theme.dart';
@@ -29,6 +30,27 @@ class _AboutUsScreenState extends State<AboutUsScreen> {
   void initState() {
     super.initState();
     _isAmharic = widget.isAmharic;
+  }
+
+  Future<void> _openSocialLink(String url) async {
+    var launched = false;
+    try {
+      launched = await launchUrl(
+        Uri.parse(url),
+        mode: LaunchMode.externalApplication,
+      );
+    } on Exception {
+      launched = false;
+    }
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _isAmharic ? 'አገናኙን መክፈት አልተቻለም።' : 'Could not open the link.',
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -70,7 +92,9 @@ class _AboutUsScreenState extends State<AboutUsScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF173B2C) : const Color(0xFF176246),
+                  color: isDark
+                      ? const Color(0xFF173B2C)
+                      : const Color(0xFF176246),
                   borderRadius: const BorderRadius.only(
                     bottomLeft: Radius.circular(40),
                     bottomRight: Radius.circular(40),
@@ -106,7 +130,7 @@ class _AboutUsScreenState extends State<AboutUsScreen> {
                     ).animate().scale(delay: 100.ms),
                     const SizedBox(height: 20),
                     Text(
-                      strings.brand,
+                      'EDU ETHIOPIA',
                       style: GoogleFonts.plusJakartaSans(
                         color: Colors.white,
                         fontSize: 26,
@@ -115,9 +139,7 @@ class _AboutUsScreenState extends State<AboutUsScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      _isAmharic
-                          ? 'የየትምህርት መረጃ ለወደበር ሁኔታ'
-                          : 'Empowering Ethiopian Students',
+                      'የኢትዮጵያ ተማሪዎች የትምህርት መድረክ',
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.9),
                         fontSize: 15,
@@ -143,7 +165,7 @@ class _AboutUsScreenState extends State<AboutUsScreen> {
                   children: [
                     // ── About ──
                     Text(
-                      _isAmharic ? 'ስለ Edu Ethiopia' : 'About Edu Ethiopia',
+                      'ስለ Edu Ethiopia',
                       style: AppTypography.headlineMedium.copyWith(
                         fontWeight: FontWeight.w800,
                         color: colorScheme.onSurface,
@@ -151,11 +173,7 @@ class _AboutUsScreenState extends State<AboutUsScreen> {
                     ).animate().fadeIn(delay: 150.ms),
                     const SizedBox(height: 12),
                     Text(
-                      _isAmharic
-                          ? 'Edu Ethiopia የየትምህርት ስራ ነው የሚያደረግበት የኢትዮጵያ ተማሪዎች ለተማሪዎች። የሞጁሎች፣ ማስታወሻዎች፣ ቪዲዮዎችና ፈተናዎች አንድ መስመር ውስጥ ይገኛሉ።'
-                          : 'Edu Ethiopia is a learning platform built for Ethiopian students. '
-                              'It brings modules, course notes, videos, and exams into one place '
-                              'to support your academic journey — from freshman through pre-engineering.',
+                      'Edu Ethiopia የኢትዮጵያ የዩኒቨርሲቲ ተማሪዎች ትምህርታቸውን በቀላሉ እንዲረዱ፣ ለፈተና በተሻለ ሁኔታ እንዲዘጋጁ እና የትምህርት ግብዓቶችን በአንድ ቦታ እንዲያገኙ የተዘጋጀ App ነው።',
                       textAlign: TextAlign.left,
                       style: TextStyle(
                         color: colorScheme.onSurfaceVariant,
@@ -163,32 +181,56 @@ class _AboutUsScreenState extends State<AboutUsScreen> {
                         height: 1.6,
                       ),
                     ).animate().fadeIn(delay: 250.ms),
+                    const SizedBox(height: 14),
+                    Text(
+                      'ለFreshman፣ Pre-Engineering እና Other Natural Science ተማሪዎች የትምህርት Module፣ PPT፣ Short notes፣ የMidterm እና Final ፈተናዎችን እንዲሁም የቪዲዮ ትምህርቶችን እናቀርባለን።',
+                      style: TextStyle(
+                        color: colorScheme.onSurfaceVariant,
+                        fontSize: 15,
+                        height: 1.6,
+                      ),
+                    ).animate().fadeIn(delay: 300.ms),
+                    const SizedBox(height: 14),
+                    Text(
+                      'ዓላማችን ተማሪዎች የተሻለ የመማር ዕድል እንዲያገኙ፣ እውቀታቸውን እንዲያሳድጉ እና በትምህርታቸው A+ እንዲያመጡ ማገዝ ነው።',
+                      style: TextStyle(
+                        color: colorScheme.onSurfaceVariant,
+                        fontSize: 15,
+                        height: 1.6,
+                      ),
+                    ).animate().fadeIn(delay: 350.ms),
                     const SizedBox(height: 36),
 
                     // ── Social / Community Links ──
                     _SocialLinkCard(
                       icon: Icons.telegram_rounded,
                       iconColor: const Color(0xFF0088CC),
-                      title: _isAmharic ? 'የቴሌግራም ቋላጣ' : 'Telegram Community',
-                      subtitle: 'Telegram community for students',
-                      onTap: () {},
+                      title: 'Telegram',
+                      subtitle: 'https://t.me/Edufresh_community',
+                      onTap: () =>
+                          _openSocialLink('https://t.me/Edufresh_community'),
                     ).animate().fadeIn(delay: 350.ms),
                     const SizedBox(height: 16),
                     _SocialLinkCard(
                       icon: Icons.play_circle_rounded,
                       iconColor: const Color(0xFFFF0000),
-                      title: _isAmharic ? 'የዩቲዩብ ኼናል' : 'YouTube Channel',
-                      subtitle: '5K subscribers • Free study videos',
-                      onTap: () {},
+                      title: 'YouTube',
+                      subtitle: 'https://youtube.com/@eduethiopia02?si=EW4CaFk6toKEzul1',
+                      onTap: () => _openSocialLink(
+                        'https://youtube.com/@eduethiopia02?si=EW4CaFk6toKEzul1',
+                      ),
                     ).animate().fadeIn(delay: 450.ms),
                     const SizedBox(height: 40),
-
-                    // ── Contact Owner ──
-                    _ContactOwnerCard(
-                      name: 'Edu Ethiopia Owner',
-                      username: '@eduethiopia_owner',
-                      phone: '+251 9XX XXX XXX',
-                    ).animate().fadeIn(delay: 550.ms),
+                    Text(
+                      'Edu Ethiopia – እውቀትን እናጋራለን፣ የተሻለ ነገን እንገነባለን!',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: colorScheme.primary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        height: 1.5,
+                      ),
+                    ).animate().fadeIn(delay: 500.ms),
                     const SizedBox(height: 32),
                   ],
                 ),
@@ -219,60 +261,66 @@ class _SocialLinkCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: iconColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: iconColor.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: iconColor, size: 24),
             ),
-            child: Icon(icon, color: iconColor, size: 24),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                    color: colorScheme.onSurface,
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                      color: colorScheme.onSurface,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
-                    height: 1.3,
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.8,
+                      ),
+                      height: 1.3,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          Icon(Icons.arrow_forward_ios_rounded, size: 16, color: colorScheme.primary),
-        ],
+            Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 16,
+              color: colorScheme.primary,
+            ),
+          ],
+        ),
       ),
     );
   }
 }
-
-
-
-
 
 class _ContactOwnerCard extends StatelessWidget {
   const _ContactOwnerCard({
@@ -315,7 +363,11 @@ class _ContactOwnerCard extends StatelessWidget {
                   color: Colors.white.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.person_rounded, color: Colors.white, size: 24),
+                child: const Icon(
+                  Icons.person_rounded,
+                  color: Colors.white,
+                  size: 24,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
