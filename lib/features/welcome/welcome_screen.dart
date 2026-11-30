@@ -65,10 +65,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         university: _university,
         onLanguageChanged: widget.onLanguageChanged,
         onThemeChanged: AppThemeController.toggle,
-        onSignOut: () => Navigator.of(context).popUntil((route) => route.isFirst),
+        onSignOut: () =>
+            Navigator.of(context).popUntil((route) => route.isFirst),
         onProfileUpdated: (data) => setState(() {
-          _userName = data['name'] as String?;
-          _university = data['university'] as String?;
+          _userName = data['name'];
+          _university = data['university'];
         }),
         onClose: () => _scaffoldKey.currentState?.closeDrawer(),
       ),
@@ -543,7 +544,8 @@ class _WelcomeDrawer extends StatelessWidget {
                 color: Theme.of(context).colorScheme.tertiary,
               ),
               title: Text(strings.signOut),
-              onTap: () => Navigator.of(context).popUntil((route) => route.isFirst),
+              onTap: () =>
+                  Navigator.of(context).popUntil((route) => route.isFirst),
             ),
           ],
         ),

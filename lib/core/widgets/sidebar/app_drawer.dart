@@ -84,10 +84,9 @@ class _AppDrawerState extends State<AppDrawer> {
     final displayName = (widget.userName?.trim().isNotEmpty ?? false)
         ? widget.userName!.trim()
         : (widget.isAmharic ? 'ተማሪ' : 'Student');
-    final displayUniversity =
-        (widget.university?.trim().isNotEmpty ?? false)
-            ? widget.university!.trim()
-            : (widget.isAmharic ? 'ዩኒቨርሲቲ' : 'University');
+    final displayUniversity = (widget.university?.trim().isNotEmpty ?? false)
+        ? widget.university!.trim()
+        : (widget.isAmharic ? 'ዩኒቨርሲቲ' : 'University');
 
     return Drawer(
       width: width < 360 ? width * 0.9 : 280,
@@ -129,9 +128,7 @@ class _AppDrawerState extends State<AppDrawer> {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              widget.strings.appVersion +
-                                  ' ' +
-                                  widget.strings.versionOne,
+                              '${widget.strings.appVersion} ${widget.strings.versionOne}',
                               style: TextStyle(
                                 color: Colors.white.withValues(alpha: 0.8),
                                 fontSize: 11,
@@ -147,7 +144,10 @@ class _AppDrawerState extends State<AppDrawer> {
                         color: Colors.white,
                         splashRadius: 16,
                         padding: EdgeInsets.zero,
-                        constraints: BoxConstraints.tightFor(width: 32, height: 32),
+                        constraints: BoxConstraints.tightFor(
+                          width: 32,
+                          height: 32,
+                        ),
                         style: IconButton.styleFrom(
                           backgroundColor: Colors.white.withValues(alpha: 0.15),
                           shape: const CircleBorder(),
@@ -208,7 +208,7 @@ class _AppDrawerState extends State<AppDrawer> {
                             ],
                           ),
                         ),
-                    ],
+                      ],
                     ),
                   ),
                 ],
@@ -257,9 +257,7 @@ class _AppDrawerState extends State<AppDrawer> {
                     selected: _selectedIndex == 3,
                     icon: Icons.settings_rounded,
                     title: widget.strings.settings,
-                    subtitle: widget.isAmharic
-                        ? 'ቅንብሮች'
-                        : 'App settings',
+                    subtitle: widget.isAmharic ? 'ቅንብሮች' : 'App settings',
                     onTap: () => _navigateTo(context, 3),
                   ),
                 ],
@@ -311,10 +309,11 @@ class _DrawerTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final effectiveIconColor = iconColor ??
+    final effectiveIconColor =
+        iconColor ??
         (selected ? colorScheme.primary : colorScheme.onSurfaceVariant);
-    final effectiveTitleColor = titleColor ??
-        (selected ? colorScheme.primary : colorScheme.onSurface);
+    final effectiveTitleColor =
+        titleColor ?? (selected ? colorScheme.primary : colorScheme.onSurface);
     final tileColor = selected
         ? colorScheme.primaryContainer.withValues(alpha: 0.35)
         : Colors.transparent;
@@ -327,10 +326,7 @@ class _DrawerTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 3,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
         leading: Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(

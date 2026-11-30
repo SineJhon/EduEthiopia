@@ -60,6 +60,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final file = await _lastModuleFile;
       await file.writeAsString(
         jsonEncode({
+          'hasActivity': true,
           'module': module.name,
           'category': savedCategory,
           'subject': subject,
@@ -80,6 +81,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       }
       final saved =
           jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      // Ignore entries written by the old empty-state fallback, which opened
+      // Modules and persisted it as if the user had studied there.
+      if (saved['hasActivity'] != true) {
+        _showNothingSavedMessage();
+        return;
+      }
       final moduleName = saved['module'] as String?;
       final category = saved['category'] as String?;
       final matchingModules = LearningModule.values.where(
@@ -109,7 +116,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _showNothingSavedMessage() {
     final message = _isAmharic
         ? 'የተቀመጠ ትምህርት አልተገኘም።'
-        : 'Nothing saved yet. Start learning to save your progress.';
+        : 'Nothing was saved yet. Start learning to save your progress.';
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -146,8 +153,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         onSignOut: () =>
             Navigator.of(context).popUntil((route) => route.isFirst),
         onProfileUpdated: (data) => setState(() {
-          _userName = data['name'] as String?;
-          _university = data['university'] as String?;
+          _userName = data['name'];
+          _university = data['university'];
         }),
         onClose: () => _scaffoldKey.currentState?.closeDrawer(),
       ),
@@ -179,7 +186,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           categoryLabel: _categoryLabel,
                           categories: _categories,
                           isAmharic: _isAmharic,
-                          onMenuTap: () => _scaffoldKey.currentState?.openDrawer(),
+                          onMenuTap: () =>
+                              _scaffoldKey.currentState?.openDrawer(),
                           onCategoryChanged: (category) {
                             setState(() => _selectedCategory = category);
                           },
