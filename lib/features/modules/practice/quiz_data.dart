@@ -76,6 +76,20 @@ import 'quiz_unit_fitness_ch4.dart';
 export 'quiz_unit_fitness_ch4.dart';
 import 'quiz_unit_fitness_ch5.dart';
 export 'quiz_unit_fitness_ch5.dart';
+import 'quiz_unit_anthropology_ch1.dart';
+export 'quiz_unit_anthropology_ch1.dart';
+import 'quiz_unit_anthropology_ch2.dart';
+export 'quiz_unit_anthropology_ch2.dart';
+import 'quiz_unit_anthropology_ch3.dart';
+export 'quiz_unit_anthropology_ch3.dart';
+import 'quiz_unit_anthropology_ch4.dart';
+export 'quiz_unit_anthropology_ch4.dart';
+import 'quiz_unit_anthropology_ch5.dart';
+export 'quiz_unit_anthropology_ch5.dart';
+import 'quiz_unit_anthropology_ch6.dart';
+export 'quiz_unit_anthropology_ch6.dart';
+import 'quiz_unit_anthropology_ch7.dart';
+export 'quiz_unit_anthropology_ch7.dart';
 import 'quiz_unit_math_nat_ch1.dart';
 export 'quiz_unit_math_nat_ch1.dart';
 import 'quiz_unit_math_nat_ch2.dart';
@@ -146,6 +160,15 @@ final Map<String, List<QuizUnit>> quizUnitsBySubject = {
     mathNatCh2NumberSystemsComplexNumbers,
     mathNatCh3FunctionsPolynomialsRationalFunctions,
     mathNatCh4AnalyticGeometry,
+  ],
+  'Anthropology': [
+    anthropologyCh1IntroductionSubjectMatter,
+    anthropologyCh2Subfields,
+    anthropologyCh3CultureSociety,
+    anthropologyCh4MarginalizedVulnerableGroups,
+    anthropologyCh5EthnicRelationsIdentityMulticulturalism,
+    anthropologyCh6CustomaryGovernancePeacemaking,
+    anthropologyCh7IndigenousKnowledge,
   ],
   'Physical Fitness': [
     fitnessCh1Concepts,
