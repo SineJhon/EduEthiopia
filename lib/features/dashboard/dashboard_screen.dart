@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
-import '../../core/design/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/localization/app_strings.dart';
 import '../../core/services/local_user_session_store.dart';
