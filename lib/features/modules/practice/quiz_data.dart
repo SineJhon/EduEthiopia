@@ -90,6 +90,16 @@ import 'quiz_unit_anthropology_ch6.dart';
 export 'quiz_unit_anthropology_ch6.dart';
 import 'quiz_unit_anthropology_ch7.dart';
 export 'quiz_unit_anthropology_ch7.dart';
+import 'quiz_unit_english2_ch1.dart';
+export 'quiz_unit_english2_ch1.dart';
+import 'quiz_unit_english2_ch2.dart';
+export 'quiz_unit_english2_ch2.dart';
+import 'quiz_unit_english2_ch3.dart';
+export 'quiz_unit_english2_ch3.dart';
+import 'quiz_unit_english2_ch4.dart';
+export 'quiz_unit_english2_ch4.dart';
+import 'quiz_unit_english2_ch5.dart';
+export 'quiz_unit_english2_ch5.dart';
 import 'quiz_unit_math_nat_ch1.dart';
 export 'quiz_unit_math_nat_ch1.dart';
 import 'quiz_unit_math_nat_ch2.dart';
@@ -124,6 +134,13 @@ final Map<String, List<QuizUnit>> quizUnitsBySubject = {
     unit3CulturalValues,
     unit4Wildlife,
     unit5Population,
+  ],
+  'Communicative English II': [
+    english2Ch1LifeSkills,
+    english2Ch2FutureScience,
+    english2Ch3EnvironmentalProtection,
+    english2Ch4IndigenousKnowledge,
+    english2Ch5CulturalHeritage,
   ],
   'General Psychology': [
     psychCh1EssenceOfPsychology,
