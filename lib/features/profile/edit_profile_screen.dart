@@ -161,6 +161,203 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 
+  Future<String?> _showUniversityPicker() async {
+    var query = '';
+    var searchReset = 0;
+    final selectedUniversity = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final colorScheme = Theme.of(context).colorScheme;
+          final filteredUniversities = _universities
+              .where(
+                (university) => university.toLowerCase().contains(
+                  query.trim().toLowerCase(),
+                ),
+              )
+              .toList();
+
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: DraggableScrollableSheet(
+              initialChildSize: 0.88,
+              minChildSize: 0.55,
+              maxChildSize: 0.96,
+              expand: false,
+              builder: (context, scrollController) => Container(
+                decoration: BoxDecoration(
+                  color: colorScheme.surface,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(28),
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    const SizedBox(height: 12),
+                    Container(
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.35,
+                        ),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 18, 12, 12),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _isAmharic
+                                  ? 'ዩኒቨርሲቲ ይምረጡ'
+                                  : 'Choose a university',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: MaterialLocalizations.of(context)
+                                .closeButtonTooltip,
+                            onPressed: () => Navigator.of(context).pop(),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                      child: TextField(
+                        key: ValueKey(searchReset),
+                        autofocus: true,
+                        textInputAction: TextInputAction.search,
+                        onChanged: (value) =>
+                            setSheetState(() => query = value),
+                        decoration: InputDecoration(
+                          hintText: _isAmharic
+                              ? 'ዩኒቨርሲቲ ፈልግ'
+                              : 'Search universities',
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          suffixIcon: query.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: _isAmharic ? 'አጽዳ' : 'Clear search',
+                                  onPressed: () {
+                                    setSheetState(() {
+                                      query = '';
+                                      searchReset++;
+                                    });
+                                  },
+                                  icon: const Icon(Icons.close_rounded),
+                                ),
+                          filled: true,
+                          fillColor: colorScheme.surfaceContainerHighest
+                              .withValues(alpha: 0.55),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '${filteredUniversities.length} ${_isAmharic ? 'ዩኒቨርሲቲዎች' : 'universities'}',
+                          style: TextStyle(
+                            color: colorScheme.onSurfaceVariant,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: filteredUniversities.isEmpty
+                          ? Center(
+                              child: Text(
+                                _isAmharic
+                                    ? 'ምንም ዩኒቨርሲቲ አልተገኘም'
+                                    : 'No universities found',
+                                style: TextStyle(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            )
+                          : ListView.separated(
+                              controller: scrollController,
+                              padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                              itemCount: filteredUniversities.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 4),
+                              itemBuilder: (context, index) {
+                                final university = filteredUniversities[index];
+                                final isSelected =
+                                    university == _selectedUniversity;
+                                return Material(
+                                  color: isSelected
+                                      ? colorScheme.primaryContainer.withValues(
+                                          alpha: 0.55,
+                                        )
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(14),
+                                    onTap: () =>
+                                        Navigator.of(sheetContext)
+                                            .pop(university),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 15,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              university,
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: isSelected
+                                                    ? FontWeight.w800
+                                                    : FontWeight.w600,
+                                                color: colorScheme.onSurface,
+                                              ),
+                                            ),
+                                          ),
+                                          if (isSelected)
+                                            Icon(
+                                              Icons.check_circle_rounded,
+                                              color: colorScheme.primary,
+                                              size: 21,
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    return selectedUniversity;
+  }
+
   void _save() {
     if (!mounted) return;
     if (!_formKey.currentState!.validate()) return;
@@ -452,38 +649,48 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
+                FormField<String>(
                   initialValue: _selectedUniversity,
-                  isExpanded: true,
-                  menuMaxHeight: 260,
-                  decoration: InputDecoration(
-                    prefixIcon: Icon(
-                      Icons.account_balance_outlined,
-                      color: colorScheme.primary.withValues(alpha: 0.8),
-                      size: 20,
-                    ),
-                  ),
-                  hint: Text(strings.universityHint),
-                  items: _universities
-                      .map(
-                        (university) => DropdownMenuItem(
-                          value: university,
-                          child: Text(
-                            university,
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) =>
-                      setState(() => _selectedUniversity = value),
                   validator: (value) {
                     if (value == null || value.isEmpty) {
                       return strings.invalidUniversity;
                     }
                     return null;
                   },
+                  builder: (field) => InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () async {
+                      final university = await _showUniversityPicker();
+                      if (university == null || !mounted) return;
+                      _selectedUniversity = university;
+                      field.didChange(university);
+                    },
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        prefixIcon: Icon(
+                          Icons.account_balance_outlined,
+                          color: colorScheme.primary.withValues(alpha: 0.8),
+                          size: 20,
+                        ),
+                        suffixIcon: const Icon(Icons.expand_more_rounded),
+                        errorText: field.errorText,
+                      ),
+                      child: Text(
+                        _selectedUniversity ?? strings.universityHint,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: _selectedUniversity == null
+                              ? colorScheme.onSurfaceVariant
+                              : colorScheme.onSurface,
+                          fontSize: 16,
+                          fontWeight: _selectedUniversity == null
+                              ? FontWeight.w400
+                              : FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
