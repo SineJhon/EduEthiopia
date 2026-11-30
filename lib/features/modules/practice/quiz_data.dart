@@ -165,6 +165,17 @@ export 'quiz_unit_emerging_tech_ch6.dart';
 import 'quiz_unit_emerging_tech_ch7.dart';
 export 'quiz_unit_emerging_tech_ch7.dart';
 
+import 'quiz_unit_mced_ch1.dart';
+export 'quiz_unit_mced_ch1.dart';
+import 'quiz_unit_mced_ch2.dart';
+export 'quiz_unit_mced_ch2.dart';
+import 'quiz_unit_mced_ch3.dart';
+export 'quiz_unit_mced_ch3.dart';
+import 'quiz_unit_mced_ch4.dart';
+export 'quiz_unit_mced_ch4.dart';
+import 'quiz_unit_mced_ch5.dart';
+export 'quiz_unit_mced_ch5.dart';
+
 /// All available units, keyed by subject then unit id.
 ///
 /// The Practice & Quiz subject list uses the existing subject names; this map
@@ -210,6 +221,13 @@ final Map<String, List<QuizUnit>> quizUnitsBySubject = {
     emergingTechCh5AugmentedReality,
     emergingTechCh6EthicsProfessionalism,
     emergingTechCh7OtherTechnologies,
+  ],
+  'Moral and Civics': [
+    mcedCh1UnderstandingCivicsEthics,
+    mcedCh2ApproachesEthics,
+    mcedCh3EthicalDecisionMaking,
+    mcedCh4StateGovernmentCitizenship,
+    mcedCh5ConstitutionDemocracyHumanRights,
   ],
   'General Psychology': [
     psychCh1EssenceOfPsychology,
