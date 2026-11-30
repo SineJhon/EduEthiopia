@@ -3,6 +3,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/localization/app_strings.dart';
+import '../../core/services/local_user_session_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/design/app_typography.dart';
 import '../../core/widgets/language_toggle.dart';
@@ -358,32 +359,45 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     return selectedUniversity;
   }
 
-  void _save() {
+  Future<void> _save() async {
     if (!mounted) return;
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
-    Future.delayed(const Duration(seconds: 1), () {
+    final profile = <String, String?>{
+      'name': _nameController.text.trim().isEmpty
+          ? null
+          : _nameController.text.trim(),
+      'university': _selectedUniversity,
+      'email': _emailController.text.trim().isEmpty
+          ? null
+          : _emailController.text.trim(),
+    };
+    try {
+      await LocalUserSessionStore.instance.updateProfile(
+        name: profile['name'],
+        university: profile['university'],
+        email: profile['email'],
+      );
+    } on Exception {
       if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _editMode = false;
-      });
-      if (mounted) {
-        Navigator.of(context).pop({
-          'name': _nameController.text.trim().isEmpty
-              ? null
-              : _nameController.text.trim(),
-          'university':
-              _selectedUniversity ??
-              (_universityController.text.trim().isEmpty
-                  ? null
-                  : _universityController.text.trim()),
-          'email': _emailController.text.trim().isEmpty
-              ? null
-              : _emailController.text.trim(),
-        });
-      }
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _isAmharic
+                ? 'መገለጫዎን ማስቀመጥ አልተቻለም።'
+                : 'Could not save your profile on this device.',
+          ),
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _editMode = false;
     });
+    Navigator.of(context).pop(profile);
   }
 
   @override

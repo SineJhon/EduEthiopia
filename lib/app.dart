@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'core/theme/app_theme.dart';
+import 'core/services/local_user_session_store.dart';
+import 'features/dashboard/dashboard_screen.dart';
 import 'features/welcome/welcome_screen.dart';
 
 class EduEthiopiaApp extends StatefulWidget {
@@ -12,6 +14,36 @@ class EduEthiopiaApp extends StatefulWidget {
 
 class _EduEthiopiaAppState extends State<EduEthiopiaApp> {
   bool _isAmharic = false;
+  bool _loadingSession = true;
+  LocalUserSession? _session;
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreSession();
+  }
+
+  Future<void> _restoreSession() async {
+    final session = await LocalUserSessionStore.instance.read();
+    if (!mounted) return;
+    setState(() {
+      _session = session?.isSignedIn == true ? session : null;
+      _loadingSession = false;
+    });
+  }
+
+  void _onSignedOut(BuildContext dashboardContext) {
+    setState(() => _session = null);
+    Navigator.of(dashboardContext).pushAndRemoveUntil<void>(
+      MaterialPageRoute(
+        builder: (_) => WelcomeScreen(
+          isAmharic: _isAmharic,
+          onLanguageChanged: (value) => setState(() => _isAmharic = value),
+        ),
+      ),
+      (_) => false,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -24,10 +56,24 @@ class _EduEthiopiaAppState extends State<EduEthiopiaApp> {
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
           themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
-          home: WelcomeScreen(
-            isAmharic: _isAmharic,
-            onLanguageChanged: (value) => setState(() => _isAmharic = value),
-          ),
+          home: _loadingSession
+              ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+              : _session != null
+              ? DashboardScreen(
+                  isAmharic: _isAmharic,
+                  userName: _session!.name,
+                  university: _session!.university,
+                  userEmail: _session!.email,
+                  onLanguageChanged: (value) =>
+                      setState(() => _isAmharic = value),
+                  onSignedOut: _onSignedOut,
+                )
+              : WelcomeScreen(
+                  isAmharic: _isAmharic,
+                  onLanguageChanged: (value) =>
+                      setState(() => _isAmharic = value),
+                  onSignedOut: _onSignedOut,
+                ),
         );
       },
     );

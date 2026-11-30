@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../core/design/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/localization/app_strings.dart';
+import '../../core/services/local_user_session_store.dart';
 import '../../core/widgets/language_toggle.dart';
 import '../../core/widgets/theme_toggle.dart';
 import '../../core/widgets/sidebar/app_drawer.dart';
@@ -22,6 +23,8 @@ class DashboardScreen extends StatefulWidget {
     this.onLanguageChanged,
     this.userName,
     this.university,
+    this.userEmail,
+    this.onSignedOut,
     super.key,
   });
 
@@ -29,6 +32,8 @@ class DashboardScreen extends StatefulWidget {
   final ValueChanged<bool>? onLanguageChanged;
   final String? userName;
   final String? university;
+  final String? userEmail;
+  final ValueChanged<BuildContext>? onSignedOut;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -38,8 +43,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   late bool _isAmharic = widget.isAmharic;
   String _selectedCategory = 'Freshman';
-  String? _userName;
-  String? _university;
+  late String? _userName = widget.userName;
+  late String? _university = widget.university;
+  late String? _userEmail = widget.userEmail;
 
   static const _categories = ['Freshman', 'Pre-Engineering', 'Others'];
 
@@ -148,14 +154,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
         strings: strings,
         userName: _userName,
         university: _university,
+        userEmail: _userEmail,
         onLanguageChanged: (value) => widget.onLanguageChanged?.call(value),
         onThemeChanged: AppThemeController.toggle,
-        onSignOut: () =>
-            Navigator.of(context).popUntil((route) => route.isFirst),
-        onProfileUpdated: (data) => setState(() {
-          _userName = data['name'];
-          _university = data['university'];
-        }),
+        onSignOut: _signOut,
+        onProfileUpdated: (data) {
+          setState(() {
+            _userName = data['name'];
+            _university = data['university'];
+            _userEmail = data['email'];
+          });
+          LocalUserSessionStore.instance
+              .updateProfile(
+                name: data['name'],
+                university: data['university'],
+                email: data['email'],
+              )
+              .catchError((_) {});
+        },
         onClose: () => _scaffoldKey.currentState?.closeDrawer(),
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -201,8 +217,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           isAmharic: _isAmharic,
                           category: _selectedCategory,
                           categoryLabel: _categoryLabel,
-                          userName: widget.userName,
-                          university: widget.university,
+                          userName: _userName,
+                          university: _university,
                           onContinue: _continueLastModule,
                         ),
                         const SizedBox(height: 18),
@@ -222,6 +238,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _signOut() async {
+    try {
+      await LocalUserSessionStore.instance.signOut();
+    } on Exception {
+      // Still allow the user to leave the dashboard if local storage fails.
+    }
+    if (!mounted) return;
+    final onSignedOut = widget.onSignedOut;
+    if (onSignedOut != null) {
+      onSignedOut(context);
+    } else {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
   }
 
   void _openModule(LearningModule module, {String? subject, String? unitId}) {

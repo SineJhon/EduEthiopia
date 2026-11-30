@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 import '../../core/localization/app_strings.dart';
+import '../../core/services/local_user_session_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/animated/animated_widgets.dart';
 import '../../core/widgets/language_toggle.dart';
@@ -9,10 +10,16 @@ import '../../core/widgets/theme_toggle.dart';
 import '../dashboard/dashboard_screen.dart';
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({this.isAmharic = false, this.onLanguageChanged, super.key});
+  const AuthScreen({
+    this.isAmharic = false,
+    this.onLanguageChanged,
+    this.onSignedOut,
+    super.key,
+  });
 
   final bool isAmharic;
   final ValueChanged<bool>? onLanguageChanged;
+  final ValueChanged<BuildContext>? onSignedOut;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -87,24 +94,56 @@ class _AuthScreenState extends State<AuthScreen>
     });
   }
 
-  void _submit(AppStrings strings) {
+  Future<void> _submit(AppStrings strings) async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _submitting = true);
-    Future.delayed(const Duration(seconds: 1), () {
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+
+    final email = _emailController.text.trim();
+    final previousSession = await LocalUserSessionStore.instance.read();
+    final sameAccount =
+        previousSession?.email.toLowerCase() == email.toLowerCase();
+    final profile = LocalUserSession(
+      name: _isSignUp
+          ? _fullNameController.text.trim()
+          : (sameAccount ? previousSession!.name : email.split('@').first),
+      university: _isSignUp
+          ? _selectedUniversity
+          : (sameAccount ? previousSession!.university : null),
+      email: email,
+      isSignedIn: true,
+    );
+
+    try {
+      await LocalUserSessionStore.instance.write(profile);
+    } on Exception {
       if (!mounted) return;
       setState(() => _submitting = false);
-      slideFadePushReplacement<void>(
-        context,
-        (_) => DashboardScreen(
-          isAmharic: _isAmharic,
-          onLanguageChanged: widget.onLanguageChanged,
-          userName: _isSignUp
-              ? _fullNameController.text.trim()
-              : (_emailController.text.trim().split('@').first),
-          university: _isSignUp ? _selectedUniversity : null,
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _isAmharic
+                ? 'የመግቢያ መረጃውን በመሣሪያው ላይ ማስቀመጥ አልተቻለም።'
+                : 'Could not save your session on this device.',
+          ),
         ),
       );
-    });
+      return;
+    }
+
+    if (!mounted) return;
+    setState(() => _submitting = false);
+    slideFadePushReplacement<void>(
+      context,
+      (_) => DashboardScreen(
+        isAmharic: _isAmharic,
+        onLanguageChanged: widget.onLanguageChanged,
+        onSignedOut: widget.onSignedOut,
+        userName: profile.name,
+        university: profile.university,
+        userEmail: profile.email,
+      ),
+    );
   }
 
   @override

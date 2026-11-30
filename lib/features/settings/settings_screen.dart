@@ -11,11 +11,13 @@ class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     this.isAmharic = false,
     this.onLanguageChanged,
+    this.onSignOut,
     super.key,
   });
 
   final bool isAmharic;
   final ValueChanged<bool>? onLanguageChanged;
+  final VoidCallback? onSignOut;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -155,8 +157,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 iconColor: AppColors.burgundy,
                 title: strings.signOut,
                 subtitle: 'Sign out of your account',
-                onTap: () =>
-                    Navigator.of(context).popUntil((route) => route.isFirst),
+                onTap:
+                    widget.onSignOut ??
+                    () =>
+                        Navigator.of(context)
+                            .popUntil((route) => route.isFirst),
                 delay: 500,
               ),
               const SizedBox(height: 40),
@@ -166,7 +171,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
   }
-
 }
 
 class _SettingsTile extends StatelessWidget {

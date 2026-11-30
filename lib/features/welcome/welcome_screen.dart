@@ -12,11 +12,13 @@ class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({
     required this.isAmharic,
     required this.onLanguageChanged,
+    this.onSignedOut,
     super.key,
   });
 
   final bool isAmharic;
   final ValueChanged<bool> onLanguageChanged;
+  final ValueChanged<BuildContext>? onSignedOut;
 
   @override
   State<WelcomeScreen> createState() => _WelcomeScreenState();
@@ -29,6 +31,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       (_) => AuthScreen(
         isAmharic: widget.isAmharic,
         onLanguageChanged: widget.onLanguageChanged,
+        onSignedOut: widget.onSignedOut,
       ),
     );
   }

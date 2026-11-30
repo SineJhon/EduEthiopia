@@ -13,6 +13,7 @@ class AppDrawer extends StatefulWidget {
     required this.strings,
     required this.userName,
     required this.university,
+    required this.userEmail,
     required this.onLanguageChanged,
     required this.onThemeChanged,
     required this.onSignOut,
@@ -25,6 +26,7 @@ class AppDrawer extends StatefulWidget {
   final AppStrings strings;
   final String? userName;
   final String? university;
+  final String? userEmail;
   final ValueChanged<bool> onLanguageChanged;
   final VoidCallback onThemeChanged;
   final VoidCallback onSignOut;
@@ -38,24 +40,28 @@ class AppDrawer extends StatefulWidget {
 class _AppDrawerState extends State<AppDrawer> {
   int _selectedIndex = 0;
 
-  void _navigateTo(BuildContext context, int index) {
+  Future<void> _navigateTo(BuildContext context, int index) async {
     setState(() => _selectedIndex = index);
-    Navigator.of(context).pop();
+    final navigator = Navigator.of(context);
+    final onProfileUpdated = widget.onProfileUpdated;
+    navigator.pop();
 
     switch (index) {
       case 0:
         break;
       case 1:
-        Navigator.of(context).push(
+        final updatedProfile = await navigator.push<Map<String, String?>>(
           MaterialPageRoute(
             builder: (_) => EditProfileScreen(
               isAmharic: widget.isAmharic,
               onLanguageChanged: widget.onLanguageChanged,
               userName: widget.userName,
               university: widget.university,
+              userEmail: widget.userEmail,
             ),
           ),
         );
+        if (updatedProfile != null) onProfileUpdated(updatedProfile);
       case 2:
         Navigator.of(context).push(
           MaterialPageRoute(
@@ -71,6 +77,7 @@ class _AppDrawerState extends State<AppDrawer> {
             builder: (_) => SettingsScreen(
               isAmharic: widget.isAmharic,
               onLanguageChanged: widget.onLanguageChanged,
+              onSignOut: widget.onSignOut,
             ),
           ),
         );
