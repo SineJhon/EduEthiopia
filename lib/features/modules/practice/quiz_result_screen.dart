@@ -6,9 +6,10 @@ import 'quiz_data.dart';
 import 'quiz_models.dart';
 
 class QuizResultScreen extends StatelessWidget {
-  const QuizResultScreen({required this.result, super.key});
+  const QuizResultScreen({required this.result, this.keepQuizScreen = false, super.key});
 
   final QuizAttemptResult result;
+  final bool keepQuizScreen;
 
   @override
   Widget build(BuildContext context) {
@@ -117,7 +118,7 @@ class QuizResultScreen extends StatelessWidget {
                     child: OutlinedButton(
                       onPressed: () {
                         Navigator.of(context).pop(); // leave result screen
-                        Navigator.of(context).pop(); // leave quiz screen -> back to units
+                        if (!keepQuizScreen) Navigator.of(context).pop();
                       },
                       child: const Text('Back to Units'),
                     ),
@@ -127,7 +128,7 @@ class QuizResultScreen extends StatelessWidget {
                     child: FilledButton(
                       onPressed: () {
                         Navigator.of(context).pop(); // leave result screen
-                        Navigator.of(context).pop(); // leave quiz screen -> back to units
+                        if (!keepQuizScreen) Navigator.of(context).pop();
                       },
                       child: const Text('Retry Unit'),
                     ),

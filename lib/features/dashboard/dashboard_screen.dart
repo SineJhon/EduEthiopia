@@ -744,6 +744,7 @@ class _CategoryGrid extends StatelessWidget {
           context,
           (_) => MindMapScreen(
             isAmharic: isAmharic,
+            category: category,
             onLanguageChanged: (value) {},
           ),
         ),

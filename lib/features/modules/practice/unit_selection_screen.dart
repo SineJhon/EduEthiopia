@@ -50,12 +50,23 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
     if (initialUnit.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        slideFadePush<void>(
-          context,
-          (_) => QuizScreen(subject: widget.subject, unit: initialUnit.first),
-        );
+        _launchInitialQuiz(initialUnit.first);
       });
     }
+  }
+
+  Future<void> _launchInitialQuiz(QuizUnit unit) async {
+    final result = await slideFadePush<QuizAttemptResult>(
+      context,
+      (_) => QuizScreen(
+        subject: widget.subject,
+        unit: unit,
+        onCompleted: (attempt) {
+          if (mounted) Navigator.of(context).pop(attempt);
+        },
+      ),
+    );
+    if (mounted && result != null) Navigator.of(context).pop(result);
   }
 
   @override

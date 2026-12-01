@@ -14,11 +14,13 @@ class QuizScreen extends StatefulWidget {
   const QuizScreen({
     required this.subject,
     required this.unit,
+    this.onCompleted,
     super.key,
   });
 
   final String subject;
   final QuizUnit unit;
+  final ValueChanged<QuizAttemptResult>? onCompleted;
 
   @override
   State<QuizScreen> createState() => _QuizScreenState();
@@ -94,10 +96,16 @@ class _QuizScreenState extends State<QuizScreen> {
     );
     await QuizProgressService.instance.saveAttempt(result);
     if (!mounted) return;
-    slideFadePush<void>(
+    await slideFadePush<void>(
       context,
-      (_) => QuizResultScreen(result: result),
+      (_) => QuizResultScreen(
+        result: result,
+        keepQuizScreen: widget.onCompleted != null,
+      ),
     );
+    if (mounted) {
+      widget.onCompleted?.call(result);
+    }
   }
   @override
   Widget build(BuildContext context) {

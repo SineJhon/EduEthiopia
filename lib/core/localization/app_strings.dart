@@ -53,6 +53,12 @@ class AppStrings {
       isAmharic ? 'የትምህርት ቪዲዮዎች' : 'Lessons and study videos';
   String get examsDescription =>
       isAmharic ? 'ሚድ፣ ፍጻሜ እና COC' : 'Mid, Final, and COC';
+
+  String get mindMapTitle => isAmharic ? 'የትምህርቶች ሕጂ' : 'Mind Map';
+  String get mindMapEyebrow =>
+      isAmharic ? 'ትምህርቶችን ይመታቸው' : 'Organize your study';
+  String get mindMapHint =>
+      isAmharic ? 'ቅጂን ይጫኑ፣ ይመልከቱ።' : 'Tap a branch to explore.';
   String get aiDescription =>
       isAmharic ? 'የትምህርት AI እገዛ' : 'Ask, understand, improve';
   String get settingsTitle => isAmharic ? 'የመተግበሪያ ቅንብሮች' : 'App settings';
@@ -97,4 +103,44 @@ class AppStrings {
   String get recoveryNotice => isAmharic
       ? 'የይለፍ ቃል መመለሻ በኋላ ይገናኛል።'
       : 'Password recovery will connect to the backend.';
+
+  // ── Roadmap / Mind Map ────────────────────────────────────────────────
+  String get roadmapTitle => isAmharic ? 'የምክሮ መረጃ ሕጂ' : 'Study Roadmap';
+  String get roadmapEyebrow =>
+      isAmharic ? 'አደጋ መተግበሪያዎን ይምረጡ' : 'Choose your department';
+  String get roadmapStart =>
+      isAmharic ? 'ይጀምሩ' : 'Start Roadmap';
+  String get roadmapResume =>
+      isAmharic ? 'ቀጥታ ይጕበኙ' : 'Resume Roadmap';
+  String get roadmapProgress =>
+      isAmharic ? 'አረጋግብ' : 'Progress';
+  String get roadmapLocked =>
+      isAmharic ? 'የተዘጋጀ' : 'Locked';
+  String get roadmapActive =>
+      isAmharic ? 'ይጠቀሙበት' : 'Active';
+  String get roadmapCompleted =>
+      isAmharic ? 'ተጠቀመች' : 'Completed';
+  String get roadmapXP => isAmharic ? 'XP' : 'XP';
+  String get roadmapLevel => isAmharic ? 'ደረጃ' : 'Level';
+  String get roadmapStreak =>
+      isAmharic ? 'ቀናት መቆጣት' : 'Study Streak';
+  String get roadmapWeek => isAmharic ? 'ወር' : 'Week';
+  String get roadmapStudyNotes =>
+      isAmharic ? 'ማስታወሻ ይኖርቡ' : 'Read Study Notes';
+  String get roadmapPracticeQuiz =>
+      isAmharic ? 'ጥያቄዎች ይጠቀሙ' : 'Practice Quiz';
+  String get roadmapMidTerm =>
+      isAmharic ? 'ሚድ ፈተና' : 'Mid-Term Exam';
+  String get roadmapFinals =>
+      isAmharic ? 'ፍጻሜ ፈተናዎች' : 'Final Exams';
+  String get roadmapPassed =>
+      isAmharic ? 'ተቀበሉ!' : 'Passed!';
+  String get roadmapNeedMore =>
+      isAmharic ? 'ትምህርት ይፍጠሩ፣ ይህንን ይሞክሩ።' : 'Keep studying, then retry.';
+  String get roadmapUnlockNext =>
+      isAmharic ? 'ቀጣዪውን ክፍል ኹኑ' : 'Unlock the next checkpoint';
+  String get roadmapReset =>
+      isAmharic ? 'እንደገና ይጀምሩ' : 'Restart Roadmap';
+  String get roadmapFailed =>
+      isAmharic ? 'አልተቀበለም' : 'Not Passed';
 }
