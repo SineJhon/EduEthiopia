@@ -229,6 +229,31 @@ export 'quiz_unit_cpp_ch6.dart';
 import 'quiz_unit_cpp_ch7.dart';
 export 'quiz_unit_cpp_ch7.dart';
 
+import 'quiz_unit_applied_math_ch1.dart';
+export 'quiz_unit_applied_math_ch1.dart';
+import 'quiz_unit_applied_math_ch2.dart';
+export 'quiz_unit_applied_math_ch2.dart';
+import 'quiz_unit_applied_math_ch3.dart';
+export 'quiz_unit_applied_math_ch3.dart';
+import 'quiz_unit_applied_math_ch4.dart';
+export 'quiz_unit_applied_math_ch4.dart';
+import 'quiz_unit_applied_math_ch5.dart';
+export 'quiz_unit_applied_math_ch5.dart';
+import 'quiz_unit_applied_math_ch6.dart';
+export 'quiz_unit_applied_math_ch6.dart';
+import 'quiz_unit_applied_math_ch7.dart';
+export 'quiz_unit_applied_math_ch7.dart';
+import 'quiz_unit_applied_math_ch8.dart';
+export 'quiz_unit_applied_math_ch8.dart';
+import 'quiz_unit_applied_math_ch9.dart';
+export 'quiz_unit_applied_math_ch9.dart';
+import 'quiz_unit_applied_math_ch10.dart';
+export 'quiz_unit_applied_math_ch10.dart';
+import 'quiz_unit_applied_math_ch11.dart';
+export 'quiz_unit_applied_math_ch11.dart';
+import 'quiz_unit_applied_math_ch12.dart';
+export 'quiz_unit_applied_math_ch12.dart';
+
 /// All available units, keyed by subject then unit id.
 ///
 /// The Practice & Quiz subject list uses the existing subject names; this map
@@ -281,6 +306,20 @@ final Map<String, List<QuizUnit>> quizUnitsBySubject = {
     mcedCh3EthicalDecisionMaking,
     mcedCh4StateGovernmentCitizenship,
     mcedCh5ConstitutionDemocracyHumanRights,
+  ],
+  'Applied Mathematics I': [
+    appliedMathCh1Vectors,
+    appliedMathCh2Matrices,
+    appliedMathCh3Limits,
+    appliedMathCh4Derivatives,
+    appliedMathCh5DerivativeApplications,
+    appliedMathCh6Integration,
+    appliedMathCh7IntegrationTechniques,
+    appliedMathCh8ImproperIntegrals,
+    appliedMathCh9Area,
+    appliedMathCh10Volume,
+    appliedMathCh11ArcLength,
+    appliedMathCh12SurfaceArea,
   ],
   'C++ Programming': [
     cppCh1Introduction,
