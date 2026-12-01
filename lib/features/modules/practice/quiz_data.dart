@@ -214,6 +214,21 @@ export 'quiz_unit_biology_ch9.dart';
 import 'quiz_unit_biology_ch10.dart';
 export 'quiz_unit_biology_ch10.dart';
 
+import 'quiz_unit_cpp_ch1.dart';
+export 'quiz_unit_cpp_ch1.dart';
+import 'quiz_unit_cpp_ch2.dart';
+export 'quiz_unit_cpp_ch2.dart';
+import 'quiz_unit_cpp_ch3.dart';
+export 'quiz_unit_cpp_ch3.dart';
+import 'quiz_unit_cpp_ch4.dart';
+export 'quiz_unit_cpp_ch4.dart';
+import 'quiz_unit_cpp_ch5.dart';
+export 'quiz_unit_cpp_ch5.dart';
+import 'quiz_unit_cpp_ch6.dart';
+export 'quiz_unit_cpp_ch6.dart';
+import 'quiz_unit_cpp_ch7.dart';
+export 'quiz_unit_cpp_ch7.dart';
+
 /// All available units, keyed by subject then unit id.
 ///
 /// The Practice & Quiz subject list uses the existing subject names; this map
@@ -266,6 +281,15 @@ final Map<String, List<QuizUnit>> quizUnitsBySubject = {
     mcedCh3EthicalDecisionMaking,
     mcedCh4StateGovernmentCitizenship,
     mcedCh5ConstitutionDemocracyHumanRights,
+  ],
+  'C++ Programming': [
+    cppCh1Introduction,
+    cppCh2Basics,
+    cppCh3ControlConstructs,
+    cppCh4Functions,
+    cppCh5ArraysStructures,
+    cppCh6Pointers,
+    cppCh7FileOperations,
   ],
   'General Biology': [
     biologyCh1Introduction,
