@@ -332,42 +332,52 @@ class _DrawerTile extends StatelessWidget {
         color: tileColor,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
-        leading: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: selected
-                ? colorScheme.primary
-                : effectiveIconColor.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(10),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 3,
           ),
-          child: Icon(
-            icon,
-            color: selected ? colorScheme.onPrimary : effectiveIconColor,
-            size: 20,
+          leading: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: selected
+                  ? colorScheme.primary
+                  : effectiveIconColor.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              icon,
+              color: selected ? colorScheme.onPrimary : effectiveIconColor,
+              size: 20,
+            ),
           ),
+          title: Text(
+            title,
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 14,
+              color: effectiveTitleColor,
+            ),
+          ),
+          subtitle: Text(
+            subtitle,
+            style: TextStyle(
+              fontSize: 11.5,
+              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
+            ),
+          ),
+          selected: selected,
+          selectedTileColor: Colors.transparent,
+          onTap: onTap,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          dense: false,
         ),
-        title: Text(
-          title,
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            fontSize: 14,
-            color: effectiveTitleColor,
-          ),
-        ),
-        subtitle: Text(
-          subtitle,
-          style: TextStyle(
-            fontSize: 11.5,
-            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
-          ),
-        ),
-        selected: selected,
-        selectedTileColor: Colors.transparent,
-        onTap: onTap,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        dense: false,
       ),
     ).animate().fadeIn(duration: 300.ms, delay: (index * 50).ms);
   }

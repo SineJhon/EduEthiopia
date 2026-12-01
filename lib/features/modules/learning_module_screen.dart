@@ -6,6 +6,7 @@ import '../../core/design/app_typography.dart';
 import '../../core/design/category_config.dart';
 import '../../core/design/reusable_widgets.dart';
 import '../../core/localization/app_strings.dart';
+import '../../core/mid_exam_catalog.dart';
 import '../../core/widgets/animated/page_transition.dart';
 import '../../core/widgets/language_toggle.dart';
 import '../../core/widgets/theme_toggle.dart';
@@ -62,7 +63,8 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
     if (widget.module == LearningModule.notes) {
       _selectedNoteSubject = widget.resumeSubject;
     } else if (widget.module == LearningModule.modules ||
-        widget.module == LearningModule.videos) {
+        widget.module == LearningModule.videos ||
+        widget.module == LearningModule.midExams) {
       _selectedResourceSubject = widget.resumeSubject;
     }
     if (widget.module == LearningModule.practice &&
@@ -328,6 +330,12 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
     final title = selectedSubject ?? _title(strings);
     final items = widget.module == LearningModule.notes
         ? (_selectedNoteSubject == null ? _items() : _noteFiles())
+        : widget.module == LearningModule.midExams &&
+              _selectedResourceSubject != null
+        ? MidExamCatalog.filesFor(
+            _categoryName,
+            _selectedResourceSubject!,
+          ).map(MidExamCatalog.titleFor).toList(growable: false)
         : widget.module == LearningModule.modules &&
               _selectedResourceSubject != null
         ? (_modulePdfAsset(_selectedResourceSubject!) == null
@@ -343,11 +351,16 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.surface,
         leading:
-            widget.module == LearningModule.notes &&
-                _selectedNoteSubject != null
+            (widget.module == LearningModule.notes &&
+                    _selectedNoteSubject != null) ||
+                (widget.module == LearningModule.midExams &&
+                    _selectedResourceSubject != null)
             ? IconButton(
                 tooltip: 'Back',
-                onPressed: () => setState(() => _selectedNoteSubject = null),
+                onPressed: () => setState(() {
+                  _selectedNoteSubject = null;
+                  _selectedResourceSubject = null;
+                }),
                 icon: const Icon(Icons.arrow_back_rounded),
               )
             : null,
@@ -389,6 +402,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
               onSelected: (category) => setState(() {
                 _categoryName = category;
                 _selectedNoteSubject = null;
+                _selectedResourceSubject = null;
                 widget.onLocationChanged?.call({
                   'category': category,
                   'subject': null,
@@ -556,6 +570,38 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                                 'subject': item,
                                 'unitId': null,
                               });
+                              return;
+                            }
+                            if (widget.module == LearningModule.midExams &&
+                                _selectedResourceSubject == null) {
+                              setState(() => _selectedResourceSubject = item);
+                              widget.onLocationChanged?.call({
+                                'category': _categoryName,
+                                'subject': item,
+                                'unitId': null,
+                              });
+                              return;
+                            }
+                            if (widget.module == LearningModule.midExams &&
+                                _selectedResourceSubject != null) {
+                              final file = MidExamCatalog.filesFor(
+                                _categoryName,
+                                _selectedResourceSubject!,
+                              ).firstWhere(
+                                (candidate) =>
+                                    MidExamCatalog.titleFor(candidate) == item,
+                              );
+                              slideFadePush<void>(
+                                context,
+                                (_) => PdfReaderScreen(
+                                  title: item,
+                                  assetPath: MidExamCatalog.assetPath(
+                                    _categoryName,
+                                    _selectedResourceSubject!,
+                                    file,
+                                  ),
+                                ),
+                              );
                               return;
                             }
                             if (widget.module == LearningModule.notes &&

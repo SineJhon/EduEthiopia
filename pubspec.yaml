@@ -124,6 +124,28 @@ flutter:
     - assets/notes/Others/Entrepreneurship/
     - assets/notes/Others/Introduction to Emerging Technologies/
     - assets/notes/Others/History of Ethiopia/
+    - assets/mid/Freshman/Communicative English Language Skills/
+    - assets/mid/Freshman/General Psychology/
+    - assets/mid/Freshman/Geography/
+    - assets/mid/Freshman/Logic and Critical Thinking/
+    - assets/mid/Freshman/Mathematics for Natural Science/
+    - assets/mid/Freshman/Physics/
+    - assets/mid/Others/Anthropology/
+    - assets/mid/Others/Communicative English II/
+    - assets/mid/Others/Entrepreneurship/
+    - assets/mid/Others/General Biology/
+    - assets/mid/Others/General Chemistry/
+    - assets/mid/Others/History of Ethiopia/
+    - assets/mid/Others/Introduction to Emerging Technologies/
+    - assets/mid/Others/Moral and Civics/
+    - assets/mid/Pre-Engineering/Anthropology/
+    - assets/mid/Pre-Engineering/Applied Mathematics I/
+    - assets/mid/Pre-Engineering/C++ Programming/
+    - assets/mid/Pre-Engineering/Communicative English II/
+    - assets/mid/Pre-Engineering/Entrepreneurship/
+    - assets/mid/Pre-Engineering/History of Ethiopia/
+    - assets/mid/Pre-Engineering/Introduction to Emerging Technologies/
+    - assets/mid/Pre-Engineering/Moral and Civics/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
