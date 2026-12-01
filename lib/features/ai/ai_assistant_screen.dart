@@ -1,13 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/course_catalog.dart';
-import '../../core/localization/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/animated/page_transition.dart';
 import '../../core/widgets/language_toggle.dart';
 import '../../core/widgets/theme_toggle.dart';
+import '../modules/learning_module_screen.dart';
 import '../modules/practice/quiz_data.dart';
 import '../modules/practice/quiz_screen.dart';
+import '../modules/study_knowledge_base.dart';
 
 class AiAssistantScreen extends StatefulWidget {
   const AiAssistantScreen({
@@ -30,6 +33,10 @@ enum _Action {
   ideas,
   example,
   practice,
+  deeper,
+  notes,
+  videos,
+  modules,
   unitList,
   subjectList,
   departmentList,
@@ -49,21 +56,15 @@ class _Message {
   final List<_Choice> choices;
 }
 
-class _Match {
-  const _Match(this.subject, this.unit, this.question, this.score);
-  final String subject;
-  final QuizUnit unit;
-  final QuizQuestion question;
-  final int score;
-}
-
 class _AiAssistantScreenState extends State<AiAssistantScreen> {
   late bool _amharic = widget.isAmharic;
   final _input = TextEditingController();
   final _scroll = ScrollController();
+  final _knowledgeBase = StudyKnowledgeBase.shared;
   final List<_Message> _messages = [];
   String? _department;
   String? _subject;
+  String? _lastQuestion;
   QuizUnit? _unit;
   bool _searching = false;
 
@@ -89,8 +90,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       ..add(
         _Message(
           _t(
-            'Hi! I’m your study companion. I can help you explore your courses, understand topics, work through examples, and open practice. Which department are you in?',
-            'ሰላም! የትምህርት አጋርዎ ነኝ። የትምህርት ክፍሎችን ለመረዳት፣ ምሳሌዎችን ለመስራት እና ልምምድ ለመክፈት እረዳዎታለሁ። በየትኛው ክፍል ነዎት?',
+            'Hi! Ask about any course topic. I search the study notes and practice questions, then show the most relevant material with its source.',
+            'ሰላም! ስለ ማንኛውም የትምህርት ርዕስ ይጠይቁ። በማስታወሻዎችና በልምምድ ጥያቄዎች ውስጥ ፈልጌ ተዛማጅ ይዘቱንና ምንጩን አሳያለሁ።',
           ),
           choices: [
             for (final d in courseSubjectsByDepartment.keys)
@@ -101,10 +102,15 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   }
 
   String _departmentLabel(String value) {
-    if (!_amharic || value == 'Freshman' || value == 'Pre-Engineering') {
-      return value;
+    if (!_amharic) return value;
+    switch (value) {
+      case 'Freshman':
+        return 'ፍሬሽማን';
+      case 'Pre-Engineering':
+        return 'ፕሪ-ኢንጂነሪንግ';
+      default:
+        return 'ሌሎች';
     }
-    return 'ሌሎች';
   }
 
   List<String> _subjects(String department) =>
@@ -115,25 +121,78 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   List<_Choice> _subjectChoices(String department) => [
     for (final name in _subjects(department))
       _Choice(name, _Action.subject, name),
-    _Choice(_t('Change department', 'ክፍል ቀይር'), _Action.departmentList),
+    _Choice('Change department', _Action.departmentList),
   ];
 
   List<_Choice> _unitChoices(List<QuizUnit> units) => [
     for (final unit in units) _Choice(unit.title, _Action.unit, unit.unitId),
-    _Choice(_t('Change subject', 'ትምህርት ቀይር'), _Action.subjectList),
+    _Choice('Change subject', _Action.subjectList),
   ];
 
   List<_Choice> _unitActions(QuizUnit unit) => [
-    _Choice(_t('Key ideas', 'ዋና ሐሳቦች'), _Action.ideas, unit.unitId),
-    _Choice(_t('Worked example', 'የተሰራ ምሳሌ'), _Action.example, unit.unitId),
-    _Choice(
-      _t('Practice this unit', 'ይህን ክፍል ተለማመድ'),
-      _Action.practice,
-      unit.unitId,
-    ),
-    _Choice(_t('Choose another unit', 'ሌላ ክፍል ምረጥ'), _Action.unitList),
-    _Choice(_t('Change subject', 'ትምህርት ቀይር'), _Action.subjectList),
+    _Choice('Key ideas', _Action.ideas, unit.unitId),
+    _Choice('Worked example', _Action.example, unit.unitId),
+    _Choice('Practice this unit', _Action.practice, unit.unitId),
+    _Choice('Choose another unit', _Action.unitList),
+    _Choice('Change subject', _Action.subjectList),
+    ..._resourceChoices(),
   ];
+
+  List<_Choice> _resourceChoices() {
+    final subject = _subject;
+    return [
+      _Choice(
+        subject == null ? 'Open notes' : 'Notes: $subject',
+        _Action.notes,
+      ),
+      _Choice(subject == null ? 'Videos' : 'Videos: $subject', _Action.videos),
+      _Choice(
+        subject == null ? 'Modules' : 'Module: $subject',
+        _Action.modules,
+      ),
+    ];
+  }
+
+  String _choiceLabel(_Choice choice) {
+    switch (choice.action) {
+      case _Action.department:
+        return _departmentLabel(choice.value);
+      case _Action.subject:
+        return choice.value.isEmpty
+            ? _t('Choose a subject', 'ትምህርት ይምረጡ')
+            : choice.value;
+      case _Action.unit:
+        return choice.label;
+      case _Action.ideas:
+        return _t('Key ideas', 'ዋና ሐሳቦች');
+      case _Action.example:
+        return _t('Worked example', 'የተሰራ ምሳሌ');
+      case _Action.practice:
+        return choice.value.isEmpty
+            ? _t('Practice questions', 'የልምምድ ጥያቄዎች')
+            : _t('Practice this unit', 'ይህን ክፍል ተለማመድ');
+      case _Action.deeper:
+        return _t('Explain more', 'በጥልቀት አብራራ');
+      case _Action.notes:
+        return _subject == null
+            ? _t('Open notes', 'ማስታወሻዎችን ክፈት')
+            : _t('Notes: $_subject', 'ማስታወሻ፦ $_subject');
+      case _Action.videos:
+        return _subject == null
+            ? _t('Videos', 'ቪዲዮዎች')
+            : _t('Videos: $_subject', 'ቪዲዮዎች፦ $_subject');
+      case _Action.modules:
+        return _subject == null
+            ? _t('Modules', 'ሞጁሎች')
+            : _t('Module: $_subject', 'ሞጁል፦ $_subject');
+      case _Action.unitList:
+        return _t('Choose another unit', 'ሌላ ክፍል ምረጥ');
+      case _Action.subjectList:
+        return _t('Change subject', 'ትምህርት ቀይር');
+      case _Action.departmentList:
+        return _t('Change department', 'ክፍል ቀይር');
+    }
+  }
 
   void _turn(String userText, _Message answer) {
     setState(() {
@@ -197,8 +256,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         final outline = units.map((u) => '• ${u.title}').join('\n');
         response = _Message(
           _t(
-            '${choice.value} has ${units.length} units. We’ll study one unit at a time: first the main ideas, then clear explanations and examples, followed by a quick check of your understanding.\n\nCourse overview:\n$outline\n\nWhich unit should we start with?',
-            '${choice.value} ውስጥ ${units.length} ክፍሎች አሉ። በየክፍሉ ዋና ሐሳቦችን፣ ማብራሪያዎችን፣ ምሳሌዎችን እና አጭር ማረጋገጫ እንሰራለን።\n\nየትምህርት አጠቃላይ እይታ:\n$outline\n\nከየትኛው ክፍል እንጀምር?',
+            '${choice.value} has ${units.length} units. We’ll work through the main ideas, examples, and practice one unit at a time.\n\nCourse units:\n$outline\n\nChoose a unit to begin.',
+            '${choice.value} ውስጥ ${units.length} ክፍሎች አሉ። ዋና ሐሳቦችን፣ ምሳሌዎችን እና ልምምዶችን በእያንዳንዱ ክፍል እንማራለን።\n\nየትምህርት ክፍሎች:\n$outline\n\nለመጀመር አንድ ክፍል ይምረጡ።',
           ),
           choices: _unitChoices(units),
         );
@@ -228,8 +287,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             .join('\n\n');
         response = _Message(
           _t(
-            'Key ideas from ${unit.title}:\n\n$ideas',
-            'የ${unit.title} ዋና ሐሳቦች:\n\n$ideas',
+            'Key ideas from ${unit.title}:\n\n${ideas.isEmpty ? 'No key ideas are available for this unit yet.' : ideas}',
+            'ከ${unit.title} ዋና ሐሳቦች:\n\n${ideas.isEmpty ? 'ለዚህ ክፍል ዋና ሐሳቦች ገና አልተጨመሩም።' : ideas}',
           ),
           choices: _unitActions(unit),
         );
@@ -246,26 +305,55 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         if (q == null) return;
         final page = q.sourcePage == null
             ? ''
-            : '\n\nSource page: ${q.sourcePage}';
+            : '\n\n${_t('Source page', 'ምንጭ ገጽ')}: ${q.sourcePage}';
         response = _Message(
-          'Let’s work through an example from ${unit.title}:\n\n${q.question}\n\nAnswer: ${q.correctOption.text}\n\n${q.explanation}$page',
+          _t(
+            'Let’s work through an example from ${unit.title}:\n\n${q.question}\n\nAnswer: ${q.correctOption.text}\n\n${q.explanation}$page',
+            'ከ${unit.title} ምሳሌ እንስራ:\n\n${q.question}\n\nመልስ: ${q.correctOption.text}\n\n${q.explanation}$page',
+          ),
           choices: _unitActions(unit),
         );
         break;
       case _Action.practice:
         final unit = _unitById(choice.value);
         final subject = _subject;
-        if (unit == null || subject == null) return;
+        if (unit == null || subject == null) {
+          _openLearningResource(LearningModule.practice, choice);
+          return;
+        }
         _turn(
-          choice.label,
+          _choiceLabel(choice),
           _Message(
-            'Opening ${unit.title} practice. Come back here whenever you want to review.',
+            _t(
+              'Opening practice for ${unit.title}. Come back here whenever you want to review.',
+              'የ${unit.title} ልምምድ እየከፈትን ነው። ለመድገም በፈለጉ ጊዜ ወደዚህ ይመለሱ።',
+            ),
           ),
         );
         slideFadePush<void>(
           context,
           (_) => QuizScreen(subject: subject, unit: unit),
         );
+        return;
+      case _Action.deeper:
+        final prompt = _lastQuestion;
+        if (prompt == null) return;
+        unawaited(
+          _requestAnswer(
+            prompt,
+            userText: _choiceLabel(choice),
+            detailed: true,
+          ),
+        );
+        return;
+      case _Action.notes:
+        _openLearningResource(LearningModule.notes, choice);
+        return;
+      case _Action.videos:
+        _openLearningResource(LearningModule.videos, choice);
+        return;
+      case _Action.modules:
+        _openLearningResource(LearningModule.modules, choice);
         return;
       case _Action.unitList:
         if (_subject == null) return;
@@ -276,12 +364,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         break;
       case _Action.subjectList:
         if (_department == null) {
-          _choose(
-            _Choice(
-              _t('Choose department', 'ክፍል ይምረጡ'),
-              _Action.departmentList,
-            ),
-          );
+          _choose(_Choice('Choose department', _Action.departmentList));
           return;
         }
         _subject = null;
@@ -307,131 +390,187 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         );
         break;
     }
-    _turn(choice.label, response);
+    _turn(_choiceLabel(choice), response);
   }
 
-  Future<void> _send() async {
+  void _openLearningResource(LearningModule module, _Choice choice) {
+    final subject = _subject;
+    if (subject == null) {
+      final choices = _department == null
+          ? [
+              for (final department in courseSubjectsByDepartment.keys)
+                _Choice(
+                  _departmentLabel(department),
+                  _Action.department,
+                  department,
+                ),
+            ]
+          : _subjectChoices(_department!);
+      _turn(
+        _choiceLabel(choice),
+        _Message(
+          _t(
+            'Choose a subject first to open its learning resources.',
+            'የትምህርት ሀብቶቹን ለመክፈት መጀመሪያ ትምህርት ይምረጡ።',
+          ),
+          choices: choices,
+        ),
+      );
+      return;
+    }
+    final category = _department ?? 'Freshman';
+    final resumeSubject = subject;
+    final message = switch (choice.action) {
+      _Action.notes => _t(
+        'Opening $subject notes.',
+        'የ$subject ማስታወሻዎችን እየከፈትኩ ነው።',
+      ),
+      _Action.videos => _t(
+        'Opening videos for $subject. Video lessons are still being added.',
+        'የ$subject ቪዲዮዎችን እየከፈትኩ ነው። የቪዲዮ ትምህርቶች እየተጨመሩ ነው።',
+      ),
+      _Action.modules => _t(
+        'Opening the $subject module.',
+        'የ$subject ሞጁልን እየከፈትኩ ነው።',
+      ),
+      _ => _t('Opening practice questions.', 'የልምምድ ጥያቄዎችን እየከፈትኩ ነው።'),
+    };
+    _turn(_choiceLabel(choice), _Message(message));
+    slideFadePush<void>(
+      context,
+      (_) => LearningModuleScreen(
+        module: module,
+        isAmharic: _amharic,
+        category: category,
+        resumeSubject: resumeSubject,
+        onLanguageChanged: _changeLanguage,
+      ),
+    );
+  }
+
+  List<_Choice> _answerChoices({required bool detailed}) => [
+    if (!detailed && _lastQuestion != null)
+      _Choice('Explain more', _Action.deeper),
+    ..._resourceChoices(),
+    _Choice(
+      _unit == null ? 'Practice questions' : 'Practice this unit',
+      _Action.practice,
+      _unit?.unitId ?? '',
+    ),
+  ];
+
+  void _send() {
     final prompt = _input.text.trim();
     if (prompt.isEmpty || _searching) return;
     _input.clear();
+    unawaited(_requestAnswer(prompt, userText: prompt));
+  }
+
+  Future<void> _requestAnswer(
+    String prompt, {
+    required String userText,
+    bool detailed = false,
+  }) async {
+    if (prompt.isEmpty || _searching) return;
+    _lastQuestion = prompt;
     setState(() {
       _searching = true;
-      _messages.add(_Message(prompt, assistant: false));
+      _messages.add(_Message(userText, assistant: false));
     });
     _scrollToEnd();
-    await Future<void>.delayed(const Duration(milliseconds: 120));
-    if (!mounted) return;
-    final match = _findMatch(prompt);
-    final answer = match == null ? _fallback() : _reply(match);
+    try {
+      final matches = await _knowledgeBase.search(
+        prompt,
+        preferredSubject: _subject,
+        preferredUnitId: _unit?.unitId,
+        limit: detailed ? 5 : 3,
+      );
+      if (!mounted) return;
+      final answer = matches.isEmpty
+          ? _fallback()
+          : _answerFrom(matches, detailed: detailed);
+      setState(() {
+        _searching = false;
+        _messages.add(
+          _Message(answer, choices: _answerChoices(detailed: detailed)),
+        );
+      });
+      _scrollToEnd();
+    } on FlutterError catch (error) {
+      if (!mounted) return;
+      _showKnowledgeError(error);
+    } on FormatException catch (error) {
+      if (!mounted) return;
+      _showKnowledgeError(error);
+    } on StateError catch (error) {
+      if (!mounted) return;
+      _showKnowledgeError(error);
+    }
+  }
+
+  String _answerFrom(
+    List<StudyKnowledgeMatch> matches, {
+    required bool detailed,
+  }) {
+    final lines = <String>[
+      _t(
+        'I found these relevant details in your course materials:',
+        'በየትምህርት ይዘቶችዎ ውስጥ የሚከተሉትን ተዛማጅ መረጃዎች አገኘሁ:',
+      ),
+    ];
+    for (var index = 0; index < matches.length; index++) {
+      final document = matches[index].document;
+      final sourceKind = document.kind == StudyKnowledgeKind.notes
+          ? _t('Course notes', 'የትምህርት ማስታወሻ')
+          : _t('Question bank', 'የጥያቄ ባንክ');
+      final page = document.sourcePage == null
+          ? ''
+          : ' • ${_t('page', 'ገጽ')} ${document.sourcePage}';
+      final location = document.kind == StudyKnowledgeKind.notes
+          ? '${document.unitTitle} • ${document.topicTitle} • ${document.heading}'
+          : document.unitTitle;
+      lines.add(
+        '${index + 1}. ${document.heading}\n${_excerpt(document.content, detailed: detailed)}\n${_t('Source', 'ምንጭ')}: ${document.subject} • $location • $sourceKind$page',
+      );
+    }
+    return lines.join('\n\n');
+  }
+
+  String _excerpt(String content, {required bool detailed}) {
+    final maxLength = detailed ? 2400 : 1600;
+    if (content.length <= maxLength) return content;
+    final boundary = content.lastIndexOf(' ', maxLength);
+    final end = boundary > maxLength ~/ 2 ? boundary : maxLength;
+    return '${content.substring(0, end).trimRight()}…';
+  }
+
+  void _showKnowledgeError(Object error) {
+    debugPrint('Could not load local study content: $error');
     setState(() {
       _searching = false;
       _messages.add(
         _Message(
-          answer,
-          choices: _unit == null
-              ? [
-                  if (_subject != null)
-                    _Choice(_t('Choose a unit'), _Action.unitList),
-                  _Choice(_t('Change subject'), _Action.subjectList),
-                ]
-              : _unitActions(_unit!),
+          _t(
+            'I couldn’t load the local course library. Please try again.',
+            'የአካባቢውን የትምህርት ይዘት መክፈት አልቻልኩም። እንደገና ይሞክሩ።',
+          ),
         ),
       );
     });
     _scrollToEnd();
   }
 
-  Iterable<QuizUnit> _searchableUnits() {
-    if (_subject != null) return quizUnitsForSubject(_subject!);
-    if (_department != null) {
-      return _subjects(_department!).expand(quizUnitsForSubject);
-    }
-    return quizUnitsBySubject.values.expand((units) => units);
-  }
-
-  _Match? _findMatch(String prompt) {
-    const ignored = {
-      'about',
-      'after',
-      'again',
-      'also',
-      'and',
-      'are',
-      'can',
-      'does',
-      'explain',
-      'from',
-      'help',
-      'how',
-      'into',
-      'what',
-      'when',
-      'where',
-      'which',
-      'with',
-      'would',
-      'your',
-      'this',
-      'that',
-      'have',
-      'tell',
-      'please',
-    };
-    final terms = RegExp(r'[a-zA-Z0-9]{4,}')
-        .allMatches(prompt.toLowerCase())
-        .map((m) => m.group(0)!)
-        .where((word) => !ignored.contains(word))
-        .toSet();
-    if (terms.isEmpty) return null;
-    _Match? best;
-    for (final unit in _searchableUnits()) {
-      for (final q in unit.questions) {
-        final text = [
-          q.question,
-          q.explanation,
-          ...q.options.map((o) => o.text),
-        ].join(' ').toLowerCase();
-        final hits = terms.where(text.contains).length;
-        final strong = terms.any(
-          (word) => word.length >= 6 && text.contains(word),
-        );
-        if (hits == 0 || (hits < 2 && !strong)) continue;
-        String? subject;
-        for (final entry in quizUnitsBySubject.entries) {
-          if (entry.value.any((u) => u.unitId == unit.unitId)) {
-            subject = entry.key;
-            break;
-          }
-        }
-        if (subject != null && (best == null || hits > best.score)) {
-          best = _Match(subject, unit, q, hits);
-        }
-      }
-    }
-    return best;
-  }
-
-  String _reply(_Match match) {
-    final context = _unit?.unitId == match.unit.unitId
-        ? match.unit.title
-        : '${match.subject} • ${match.unit.title}';
-    final page = match.question.sourcePage == null
-        ? ''
-        : '\n\nSource page: ${match.question.sourcePage}';
-    return 'I found a related explanation in $context:\n\n${match.question.question}\n\nAnswer: ${match.question.correctOption.text}\n\n${match.question.explanation}$page';
-  }
-
   String _fallback() {
     final context = _unit?.title ?? _subject ?? _department;
     if (context == null) {
       return _t(
-        'I can search the course questions and explanations built into the app. Choose your department and subject, or ask about a specific course concept.',
-        'በመተግበሪያው ያሉ ጥያቄዎችንና ማብራሪያዎችን መፈለግ እችላለሁ። ክፍልዎንና ትምህርትዎን ይምረጡ ወይም የትምህርት ርዕስ ይጠይቁ።',
+        'I couldn’t find a close match in the course notes or question bank. The local material is in English, so try an English key term or choose a course to narrow the search.',
+        'በማስታወሻዎችና በጥያቄ ባንኩ ውስጥ ተዛማጅ ይዘት አላገኘሁም። የአካባቢው ይዘት በእንግሊዝኛ ስለሆነ የእንግሊዝኛ ቁልፍ ቃል ይጠቀሙ ወይም ፍለጋውን ለማጥበብ ትምህርት ይምረጡ።',
       );
     }
     return _t(
-      'I couldn’t find a close match in the built-in explanations for $context. Try naming the concept, formula, or example. I can also show key ideas, work through an example, or open this unit’s practice.',
-      'በ$context ውስጥ ተዛማጅ ማብራሪያ አላገኘሁም። ጽንሰ ሐሳቡን፣ ፎርሙላውን ወይም ምሳሌውን ይጻፉ። ዋና ሐሳቦችን ማየት፣ ምሳሌ መስራት ወይም ልምምድ መክፈት ይችላሉ።',
+      'I couldn’t find a close match for $context. Try the exact course term, or use the unit actions to review its key ideas, examples, or practice.',
+      'ለ$context ተዛማጅ ይዘት አላገኘሁም። የአካባቢው ይዘት በእንግሊዝኛ ስለሆነ የእንግሊዝኛ ቁልፍ ቃል ይሞክሩ ወይም ዋና ሐሳቦችን፣ ምሳሌዎችን ወይም ልምምድን ለማየት የክፍሉን ምርጫዎች ይጠቀሙ።',
     );
   }
 
@@ -439,10 +578,21 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     setState(() {
       _department = null;
       _subject = null;
+      _lastQuestion = null;
       _unit = null;
       _welcome();
     });
     _scrollToEnd();
+  }
+
+  void _changeLanguage(bool value) {
+    setState(() {
+      _amharic = value;
+      if (_messages.length == 1 && _messages.single.assistant) {
+        _welcome();
+      }
+    });
+    widget.onLanguageChanged?.call(value);
   }
 
   String get _path {
@@ -452,25 +602,21 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       if (_unit != null) _unit!.title,
     ];
     return parts.isEmpty
-        ? _t('Choose your study path', 'የትምህርት መንገድዎን ይምረጡ')
+        ? _t('Choose a course to get started', 'ለመጀመር ትምህርት ይምረጡ')
         : parts.join(' • ');
   }
 
   @override
   Widget build(BuildContext context) {
-    final strings = AppStrings(_amharic);
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              strings.aiTitle,
-              style: const TextStyle(fontWeight: FontWeight.w900),
-            ),
-            Text(_t('Your personal study guide')),
-          ],
+        toolbarHeight: 56,
+        title: Text(
+          _t('Study assistant', 'የጥናት እገዛ'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
         ),
         actions: [
           IconButton(
@@ -478,13 +624,11 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             onPressed: _reset,
             icon: const Icon(Icons.refresh_rounded),
           ),
-          const ThemeToggle(),
+          ThemeToggle(isAmharic: _amharic),
           LanguageToggle(
+            compact: true,
             isAmharic: _amharic,
-            onChanged: (value) {
-              setState(() => _amharic = value);
-              widget.onLanguageChanged?.call(value);
-            },
+            onChanged: _changeLanguage,
           ),
           const SizedBox(width: 8),
         ],
@@ -494,16 +638,16 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           children: [
             Container(
               width: double.infinity,
-              margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: scheme.primaryContainer.withValues(alpha: 0.55),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(13),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.route_rounded, color: scheme.primary, size: 19),
-                  const SizedBox(width: 10),
+                  Icon(Icons.route_rounded, color: scheme.primary, size: 17),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       _path,
@@ -511,7 +655,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: scheme.onPrimaryContainer,
-                        fontSize: 12,
+                        fontSize: 11,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -522,7 +666,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             Expanded(
               child: ListView.builder(
                 controller: _scroll,
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
                 itemCount: _messages.length + (_searching ? 1 : 0),
                 itemBuilder: (context, index) {
                   if (_searching && index == _messages.length) {
@@ -531,6 +675,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                   return _MessageRow(
                     message: _messages[index],
                     onChoice: _choose,
+                    choiceLabel: _choiceLabel,
+                    choicesEnabled: !_searching,
                   );
                 },
               ),
@@ -549,9 +695,16 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 }
 
 class _MessageRow extends StatelessWidget {
-  const _MessageRow({required this.message, required this.onChoice});
+  const _MessageRow({
+    required this.message,
+    required this.onChoice,
+    required this.choiceLabel,
+    required this.choicesEnabled,
+  });
   final _Message message;
   final ValueChanged<_Choice> onChoice;
+  final String Function(_Choice) choiceLabel;
+  final bool choicesEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -559,7 +712,7 @@ class _MessageRow extends StatelessWidget {
     final assistant = message.assistant;
     final width = MediaQuery.sizeOf(context).width;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Column(
         crossAxisAlignment: assistant
             ? CrossAxisAlignment.start
@@ -573,7 +726,7 @@ class _MessageRow extends StatelessWidget {
             children: [
               if (assistant) ...[
                 CircleAvatar(
-                  radius: 15,
+                  radius: 16,
                   backgroundColor: AppColors.burgundy.withValues(alpha: 0.12),
                   foregroundColor: AppColors.burgundy,
                   child: const Icon(Icons.auto_awesome_rounded, size: 16),
@@ -581,7 +734,7 @@ class _MessageRow extends StatelessWidget {
                 const SizedBox(width: 8),
               ],
               ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: width * 0.78),
+                constraints: BoxConstraints(maxWidth: width * 0.8),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: assistant
@@ -596,8 +749,8 @@ class _MessageRow extends StatelessWidget {
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 15,
-                      vertical: 12,
+                      horizontal: 14,
+                      vertical: 11,
                     ),
                     child: SelectableText(
                       message.text,
@@ -629,12 +782,16 @@ class _MessageRow extends StatelessWidget {
                   children: [
                     for (final choice in message.choices)
                       ActionChip(
-                        onPressed: () => onChoice(choice),
+                        onPressed: choicesEnabled
+                            ? () => onChoice(choice)
+                            : null,
                         avatar: Icon(_icon(choice.action), size: 16),
-                        label: Text(choice.label),
+                        label: Text(choiceLabel(choice)),
                         labelStyle: const TextStyle(
                           fontWeight: FontWeight.w600,
                         ),
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         side: BorderSide(color: scheme.outlineVariant),
                         backgroundColor: scheme.surface,
                         shape: RoundedRectangleBorder(
@@ -667,6 +824,14 @@ class _MessageRow extends StatelessWidget {
         return Icons.calculate_outlined;
       case _Action.practice:
         return Icons.quiz_outlined;
+      case _Action.deeper:
+        return Icons.auto_awesome_outlined;
+      case _Action.notes:
+        return Icons.menu_book_outlined;
+      case _Action.videos:
+        return Icons.play_circle_outline_rounded;
+      case _Action.modules:
+        return Icons.library_books_outlined;
     }
   }
 }
@@ -687,7 +852,7 @@ class _Composer extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+      padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
       decoration: BoxDecoration(
         color: scheme.surface,
         border: Border(top: BorderSide(color: scheme.outlineVariant)),
@@ -704,9 +869,7 @@ class _Composer extends StatelessWidget {
               textInputAction: TextInputAction.send,
               onSubmitted: (_) => onSend(),
               decoration: InputDecoration(
-                hintText: amharic
-                    ? 'ጥያቄዎን ይጻፉ…'
-                    : 'Ask about a topic or type a question…',
+                hintText: amharic ? 'ጥያቄዎን ይጻፉ…' : 'Ask about a course topic…',
                 prefixIcon: const Icon(Icons.edit_note_rounded),
                 filled: true,
                 fillColor: scheme.surfaceContainerLow,
@@ -717,6 +880,14 @@ class _Composer extends StatelessWidget {
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(22),
                   borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(22),
+                  borderSide: BorderSide(color: scheme.outlineVariant),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(22),
+                  borderSide: BorderSide(color: scheme.primary, width: 1.4),
                 ),
               ),
             ),

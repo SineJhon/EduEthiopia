@@ -12,6 +12,7 @@ import '../../core/widgets/theme_toggle.dart';
 import 'communicative_english_notes_screen.dart';
 import 'pdf_reader_screen.dart';
 import 'practice/unit_selection_screen.dart';
+import 'study_knowledge_base.dart';
 
 enum LearningModule {
   modules,
@@ -51,6 +52,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
   late bool _isAmharic = widget.isAmharic;
   late String _categoryName = widget.category;
   String? _selectedNoteSubject;
+  String? _selectedResourceSubject;
 
   static const _categories = ['Freshman', 'Pre-Engineering', 'Others'];
 
@@ -59,6 +61,9 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
     super.initState();
     if (widget.module == LearningModule.notes) {
       _selectedNoteSubject = widget.resumeSubject;
+    } else if (widget.module == LearningModule.modules ||
+        widget.module == LearningModule.videos) {
+      _selectedResourceSubject = widget.resumeSubject;
     }
     if (widget.module == LearningModule.practice &&
         widget.resumeSubject != null) {
@@ -319,12 +324,18 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings(_isAmharic);
-    final title =
-        widget.module == LearningModule.notes && _selectedNoteSubject != null
-        ? _selectedNoteSubject!
-        : _title(strings);
+    final selectedSubject = _selectedNoteSubject ?? _selectedResourceSubject;
+    final title = selectedSubject ?? _title(strings);
     final items = widget.module == LearningModule.notes
         ? (_selectedNoteSubject == null ? _items() : _noteFiles())
+        : widget.module == LearningModule.modules &&
+              _selectedResourceSubject != null
+        ? (_modulePdfAsset(_selectedResourceSubject!) == null
+              ? const <String>[]
+              : [_selectedResourceSubject!])
+        : widget.module == LearningModule.videos &&
+              _selectedResourceSubject != null
+        ? const <String>[]
         : _items();
     final category = _category;
 
@@ -348,7 +359,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTypography.headlineSmall.copyWith(
-                  fontSize: _selectedNoteSubject == null ? 18 : 15,
+                  fontSize: selectedSubject == null ? 18 : 15,
                   fontWeight: FontWeight.w700,
                   color: Theme.of(context).colorScheme.onSurface,
                 ),
@@ -494,9 +505,28 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
               child: items.isEmpty
                   ? EmptyState(
                       icon: category.icon,
-                      title: 'No content available',
+                      title:
+                          widget.module == LearningModule.videos &&
+                              _selectedResourceSubject != null
+                          ? '${_selectedResourceSubject!} videos'
+                          : widget.module == LearningModule.modules &&
+                                _selectedResourceSubject != null
+                          ? 'No module for ${_selectedResourceSubject!} yet'
+                          : widget.module == LearningModule.notes &&
+                                _selectedNoteSubject != null
+                          ? 'No notes for ${_selectedNoteSubject!} yet'
+                          : 'No content available',
                       message:
-                          'Content for this section will be available soon.',
+                          widget.module == LearningModule.videos &&
+                              _selectedResourceSubject != null
+                          ? 'Video lessons for this subject are being added.'
+                          : widget.module == LearningModule.modules &&
+                                _selectedResourceSubject != null
+                          ? 'The ${_selectedResourceSubject!} module is not available yet.'
+                          : widget.module == LearningModule.notes &&
+                                _selectedNoteSubject != null
+                          ? 'Notes for this subject are not available yet.'
+                          : 'Content for this section will be available soon.',
                     )
                   : ListView.separated(
                       physics: const BouncingScrollPhysics(),
@@ -581,85 +611,9 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                                   context,
                                   (_) => CommunicativeEnglishNotesScreen(
                                     assetPath:
-                                        _selectedNoteSubject ==
-                                            'General Psychology'
-                                        ? 'assets/content/general_psychology/notes.json'
-                                        : _selectedNoteSubject == 'Geography'
-                                        ? 'assets/content/geography/notes.json'
-                                        : _selectedNoteSubject ==
-                                              'Logic and Critical Thinking'
-                                        ? 'assets/content/logic_critical_thinking/notes.json'
-                                        : _selectedNoteSubject ==
-                                              'Mathematics for Natural Science'
-                                        ? 'assets/content/mathematics_natural_science/notes.json'
-                                        : _selectedNoteSubject == 'Physics'
-                                        ? 'assets/content/physics/notes.json'
-                                        : _selectedNoteSubject ==
-                                              'Physical Fitness'
-                                        ? 'assets/content/physical_fitness/notes.json'
-                                        : _categoryName == 'Pre-Engineering' &&
-                                              _selectedNoteSubject ==
-                                                  'Anthropology'
-                                        ? 'assets/content/anthropology_preengineering/notes.json'
-                                        : _categoryName == 'Others' &&
-                                              _selectedNoteSubject ==
-                                                  'Anthropology'
-                                        ? 'assets/content/anthropology_preengineering/notes.json'
-                                        : _categoryName == 'Pre-Engineering' &&
-                                              _selectedNoteSubject ==
-                                                  'Applied Mathematics I'
-                                        ? 'assets/content/applied_mathematics_i/notes.json'
-                                        : _categoryName == 'Pre-Engineering' &&
-                                              _selectedNoteSubject ==
-                                                  'C++ Programming'
-                                        ? 'assets/content/cpp_programming/notes.json'
-                                        : _categoryName == 'Pre-Engineering' &&
-                                              _selectedNoteSubject ==
-                                                  'Communicative English II'
-                                        ? 'assets/content/communicative_english_ii/notes.json'
-                                        : _categoryName == 'Others' &&
-                                              _selectedNoteSubject ==
-                                                  'Communicative English II'
-                                        ? 'assets/content/communicative_english_ii/notes.json'
-                                        : _categoryName == 'Others' &&
-                                              _selectedNoteSubject ==
-                                                  'Entrepreneurship'
-                                        ? 'assets/content/entrepreneurship_preengineering/notes.json'
-                                        : _categoryName == 'Others' &&
-                                              _selectedNoteSubject ==
-                                                  'General Biology'
-                                        ? 'assets/content/general_biology_others/notes.json'
-                                        : _categoryName == 'Others' &&
-                                              _selectedNoteSubject ==
-                                                  'General Chemistry'
-                                        ? 'assets/content/general_chemistry_others/notes.json'
-                                        : _categoryName == 'Others' &&
-                                              _selectedNoteSubject ==
-                                                  'History of Ethiopia'
-                                        ? 'assets/content/history_ethiopia_preengineering/notes.json'
-                                        : _categoryName == 'Others' &&
-                                              _selectedNoteSubject == 'Introduction to Emerging Technologies'
-                                        ? 'assets/content/emerging_technologies/notes.json'
-                                        : _categoryName == 'Others' &&
-                                              _selectedNoteSubject ==
-                                                  'Moral and Civics'
-                                        ? 'assets/content/moral_civics_preengineering/notes.json'
-                                        : _categoryName == 'Pre-Engineering' &&
-                                              _selectedNoteSubject ==
-                                                  'Entrepreneurship'
-                                        ? 'assets/content/entrepreneurship_preengineering/notes.json'
-                                        : _categoryName == 'Pre-Engineering' &&
-                                              _selectedNoteSubject ==
-                                                  'History of Ethiopia'
-                                        ? 'assets/content/history_ethiopia_preengineering/notes.json'
-                                        : _categoryName == 'Pre-Engineering' &&
-                                              _selectedNoteSubject == 'Introduction to Emerging Technologies'
-                                        ? 'assets/content/emerging_technologies/notes.json'
-                                        : _categoryName == 'Pre-Engineering' &&
-                                              _selectedNoteSubject ==
-                                                  'Moral and Civics'
-                                        ? 'assets/content/moral_civics_preengineering/notes.json'
-                                        : 'assets/content/communicative_english_1/notes.json',
+                                        StudyKnowledgeBase.notesAssetForSubject(
+                                          _selectedNoteSubject!,
+                                        ),
                                     appBarTitle: _selectedNoteSubject!,
                                     courseCode:
                                         _selectedNoteSubject ==

@@ -10,12 +10,135 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:eduethiopia/app.dart';
 import 'package:eduethiopia/core/theme/app_theme.dart';
+import 'package:eduethiopia/features/ai/ai_assistant_screen.dart';
 import 'package:eduethiopia/features/auth/auth_screen.dart';
 import 'package:eduethiopia/features/dashboard/dashboard_screen.dart';
 import 'package:eduethiopia/features/modules/communicative_english_notes_screen.dart';
 import 'package:eduethiopia/features/modules/learning_module_screen.dart';
 
 void main() {
+  testWidgets('AI assistant header stays compact and localizes its controls', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: AiAssistantScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Study assistant'), findsOneWidget);
+    expect(tester.getSize(find.byType(AppBar)).height, lessThanOrEqualTo(56));
+    expect(find.text('Your personal study guide'), findsNothing);
+    expect(find.byTooltip('Start over'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('ወደ አማርኛ ቀይር'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('የጥናት እገዛ'), findsOneWidget);
+    expect(
+      find.text(
+        'ሰላም! ስለ ማንኛውም የትምህርት ርዕስ ይጠይቁ። በማስታወሻዎችና በልምምድ ጥያቄዎች ውስጥ ፈልጌ ተዛማጅ ይዘቱንና ምንጩን አሳያለሁ።',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('ፍሬሽማን'), findsOneWidget);
+    expect(find.text('ፕሪ-ኢንጂነሪንግ'), findsOneWidget);
+    expect(find.text('ሌሎች'), findsOneWidget);
+    expect(find.byTooltip('ከመጀመሪያ ጀምር'), findsOneWidget);
+    expect(find.byTooltip('ወደ ጨለማ ገጽታ ቀይር'), findsOneWidget);
+
+    await tester.tap(find.text('ፍሬሽማን'));
+    await tester.pumpAndSettle();
+    expect(find.text('ጥሩ። በየትኛው ትምህርት ላግዝዎ?'), findsOneWidget);
+  });
+
+  testWidgets('AI assistant searches notes and question banks', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: AiAssistantScreen()));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byType(TextField),
+      'In psychology, what is learning and how does practice affect it?',
+    );
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('relatively permanent change in behavior'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Source: General Psychology'), findsWidgets);
+
+    await tester.enterText(
+      find.byType(TextField),
+      'In Pavlov\'s experiment, which is the unconditioned stimulus?',
+    );
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Correct answer: Food'), findsOneWidget);
+    expect(find.textContaining('Question bank • page 41'), findsOneWidget);
+    expect(find.text('Explain more'), findsOneWidget);
+    expect(find.text('Open notes'), findsOneWidget);
+    expect(find.text('Videos'), findsOneWidget);
+    expect(find.text('Modules'), findsOneWidget);
+    expect(find.text('Practice questions'), findsOneWidget);
+
+    await tester.tap(find.text('Explain more'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Correct answer: Food'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Videos').last);
+    await tester.tap(find.text('Videos').last);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Choose a subject first to open its learning resources.'),
+      findsOneWidget,
+    );
+    expect(find.byType(LearningModuleScreen), findsNothing);
+  });
+
+  testWidgets('AI resource actions open the selected subject', (
+    WidgetTester tester,
+  ) async {
+    Future<void> startPsychologyAssistant(String key) async {
+      await tester.pumpWidget(
+        MaterialApp(key: ValueKey(key), home: const AiAssistantScreen()),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Freshman'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('General Psychology'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField),
+        'In psychology, what is learning?',
+      );
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pumpAndSettle();
+    }
+
+    await startPsychologyAssistant('videos');
+    await tester.tap(find.text('Videos: General Psychology'));
+    await tester.pumpAndSettle();
+    expect(find.text('General Psychology videos'), findsOneWidget);
+    expect(
+      find.text('Video lessons for this subject are being added.'),
+      findsOneWidget,
+    );
+
+    await startPsychologyAssistant('notes');
+    await tester.tap(find.text('Notes: General Psychology'));
+    await tester.pumpAndSettle();
+    expect(find.text('General Psychology'), findsOneWidget);
+    expect(find.text('Chapter 1'), findsOneWidget);
+
+    await startPsychologyAssistant('modules');
+    await tester.tap(find.text('Module: General Psychology'));
+    await tester.pumpAndSettle();
+    expect(find.text('General Psychology'), findsWidgets);
+    expect(find.text('Communicative English Language Skills'), findsNothing);
+  });
+
   testWidgets('welcome screen displays the Edu Ethiopia entry point', (
     WidgetTester tester,
   ) async {
@@ -139,7 +262,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Communicative English Language Skills I'), findsOneWidget);
+    expect(
+      find.text('Communicative English Language Skills I'),
+      findsOneWidget,
+    );
     expect(find.text('Unit 1 - Study Skills'), findsOneWidget);
     expect(find.text('Unit 5 - Population'), findsOneWidget);
 
