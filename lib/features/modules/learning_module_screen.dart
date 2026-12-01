@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/course_catalog.dart';
 import '../../core/design/app_dimensions.dart';
 import '../../core/design/app_typography.dart';
 import '../../core/design/category_config.dart';
@@ -201,43 +202,9 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
     }
   }
 
-  List<String> _items(AppStrings strings) {
-    if (widget.module == LearningModule.coc) return [];
-
-    switch (_categoryName) {
-      case 'Pre-Engineering':
-        return [
-          'Anthropology',
-          'Applied Mathematics I',
-          'C++ Programming',
-          'Communicative English II',
-          'Entrepreneurship',
-          'History of Ethiopia',
-          'Introduction to Emerging Technologies',
-          'Moral and Civics',
-        ];
-      case 'Others':
-        return [
-          'Anthropology',
-          'Communicative English II',
-          'Entrepreneurship',
-          'General Biology',
-          'General Chemistry',
-          'History of Ethiopia',
-          'Introduction to Emerging Technologies',
-          'Moral and Civics',
-        ];
-      default:
-        return [
-          'Communicative English Language Skills',
-          'General Psychology',
-          'Geography',
-          'Logic and Critical Thinking',
-          'Mathematics for Natural Science',
-          'Physics',
-          'Physical Fitness',
-        ];
-    }
+  List<String> _items() {
+    if (widget.module == LearningModule.coc) return const [];
+    return courseSubjectsForDepartment(_categoryName);
   }
 
   List<String> _noteFiles() {
@@ -357,8 +324,8 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
         ? _selectedNoteSubject!
         : _title(strings);
     final items = widget.module == LearningModule.notes
-        ? (_selectedNoteSubject == null ? _items(strings) : _noteFiles())
-        : _items(strings);
+        ? (_selectedNoteSubject == null ? _items() : _noteFiles())
+        : _items();
     final category = _category;
 
     return Scaffold(
