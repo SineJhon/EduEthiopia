@@ -193,6 +193,27 @@ export 'quiz_unit_chemistry_ch7.dart';
 import 'quiz_unit_chemistry_ch8.dart';
 export 'quiz_unit_chemistry_ch8.dart';
 
+import 'quiz_unit_biology_ch1.dart';
+export 'quiz_unit_biology_ch1.dart';
+import 'quiz_unit_biology_ch2.dart';
+export 'quiz_unit_biology_ch2.dart';
+import 'quiz_unit_biology_ch3.dart';
+export 'quiz_unit_biology_ch3.dart';
+import 'quiz_unit_biology_ch4.dart';
+export 'quiz_unit_biology_ch4.dart';
+import 'quiz_unit_biology_ch5.dart';
+export 'quiz_unit_biology_ch5.dart';
+import 'quiz_unit_biology_ch6.dart';
+export 'quiz_unit_biology_ch6.dart';
+import 'quiz_unit_biology_ch7.dart';
+export 'quiz_unit_biology_ch7.dart';
+import 'quiz_unit_biology_ch8.dart';
+export 'quiz_unit_biology_ch8.dart';
+import 'quiz_unit_biology_ch9.dart';
+export 'quiz_unit_biology_ch9.dart';
+import 'quiz_unit_biology_ch10.dart';
+export 'quiz_unit_biology_ch10.dart';
+
 /// All available units, keyed by subject then unit id.
 ///
 /// The Practice & Quiz subject list uses the existing subject names; this map
@@ -245,6 +266,18 @@ final Map<String, List<QuizUnit>> quizUnitsBySubject = {
     mcedCh3EthicalDecisionMaking,
     mcedCh4StateGovernmentCitizenship,
     mcedCh5ConstitutionDemocracyHumanRights,
+  ],
+  'General Biology': [
+    biologyCh1Introduction,
+    biologyCh2Molecules,
+    biologyCh3CellularBasisLife,
+    biologyCh4CellularMetabolism,
+    biologyCh5GeneticsEvolution,
+    biologyCh6InfectionImmunity,
+    biologyCh7Classification,
+    biologyCh8Ecology,
+    biologyCh9BotanyZoology,
+    biologyCh10Applications,
   ],
   'General Chemistry': [
     chemCh1EssentialIdeas,
