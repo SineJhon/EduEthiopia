@@ -103,67 +103,33 @@ class _CommunicativeEnglishNotesScreenState
   }
 }
 
-class RoadmapUnitNotesScreen extends StatefulWidget {
-  const RoadmapUnitNotesScreen({
+class FocusedStudyNoteScreen extends StatefulWidget {
+  const FocusedStudyNoteScreen({
     required this.assetPath,
     required this.appBarTitle,
-    required this.courseCode,
     required this.unitIndex,
     super.key,
   });
 
   final String assetPath;
   final String appBarTitle;
-  final String courseCode;
   final int unitIndex;
 
   @override
-  State<RoadmapUnitNotesScreen> createState() => _RoadmapUnitNotesScreenState();
+  State<FocusedStudyNoteScreen> createState() => _FocusedStudyNoteScreenState();
 }
 
-class _RoadmapUnitNotesScreenState extends State<RoadmapUnitNotesScreen> {
-  Map<String, dynamic>? _content;
-  bool _loading = true;
-  String? _error;
+class _FocusedStudyNoteScreenState extends State<FocusedStudyNoteScreen> {
+  late final Future<Map<String, dynamic>> _content = _loadContent();
 
-  @override
-  void initState() {
-    super.initState();
-    _loadNotes();
-  }
-
-  Future<void> _loadNotes() async {
-    try {
-      final source = await rootBundle.loadString(widget.assetPath);
-      final content = Map<String, dynamic>.from(jsonDecode(source) as Map);
-      final units = content['units'] as List<dynamic>;
-      if (widget.unitIndex < 0 || widget.unitIndex >= units.length) {
-        if (!mounted) return;
-        setState(() {
-          _error = 'Notes for this unit are not available.';
-          _loading = false;
-        });
-        return;
-      }
-      if (!mounted) return;
-      setState(() {
-        _content = content;
-        _loading = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _error = 'Could not load the study notes.';
-        _loading = false;
-      });
-    }
+  Future<Map<String, dynamic>> _loadContent() async {
+    final source = await rootBundle.loadString(widget.assetPath);
+    return Map<String, dynamic>.from(jsonDecode(source) as Map);
   }
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final units = _content?['units'] as List<dynamic>? ?? const [];
-
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -174,42 +140,41 @@ class _RoadmapUnitNotesScreenState extends State<RoadmapUnitNotesScreen> {
         ),
         actions: const [ThemeToggle(), SizedBox(width: 8)],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(_error!, textAlign: TextAlign.center),
+      body: FutureBuilder<Map<String, dynamic>>(
+        future: _content,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return const Center(child: Text('Could not load the study notes.'));
+          }
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          final content = snapshot.data!;
+          final units = content['units'] as List<dynamic>;
+          if (widget.unitIndex < 0 || widget.unitIndex >= units.length) {
+            return const Center(child: Text('This note unit is unavailable.'));
+          }
+          final unit = Map<String, dynamic>.from(
+            units[widget.unitIndex] as Map,
+          );
+          return ListView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            children: [
+              Text(
+                content['subjectTitle'] as String,
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  color: colorScheme.onSurface,
+                ),
               ),
-            )
-          : ListView(
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-              children: [
-                Text(
-                  _content!['subjectTitle'] as String,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    color: colorScheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  widget.courseCode,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.primary,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                _ExpandedUnitCard(
-                  unit: Map<String, dynamic>.from(
-                    units[widget.unitIndex] as Map,
-                  ),
-                ),
-              ],
-            ),
+              const SizedBox(height: 18),
+              _UnitCard(unit: unit),
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -220,55 +185,38 @@ class _UnitCard extends StatelessWidget {
   final Map<String, dynamic> unit;
 
   @override
-  Widget build(BuildContext context) =>
-      _buildUnitCard(context, unit, initiallyExpanded: false);
-}
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final topics = (unit['topics'] as List<dynamic>)
+        .map((value) => Map<String, dynamic>.from(value as Map))
+        .toList();
 
-class _ExpandedUnitCard extends StatelessWidget {
-  const _ExpandedUnitCard({required this.unit});
-
-  final Map<String, dynamic> unit;
-
-  @override
-  Widget build(BuildContext context) =>
-      _buildUnitCard(context, unit, initiallyExpanded: true);
-}
-
-Widget _buildUnitCard(
-  BuildContext context,
-  Map<String, dynamic> unit, {
-  required bool initiallyExpanded,
-}) {
-  final colorScheme = Theme.of(context).colorScheme;
-  final topics = (unit['topics'] as List<dynamic>)
-      .map((value) => Map<String, dynamic>.from(value as Map))
-      .toList();
-
-  return Card(
-    margin: const EdgeInsets.only(bottom: 12),
-    clipBehavior: Clip.antiAlias,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
-      side: BorderSide(color: colorScheme.outlineVariant),
-    ),
-    child: ExpansionTile(
-      initiallyExpanded: initiallyExpanded,
-      tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-      title: Text(
-        unit['title'] as String,
-        style: TextStyle(
-          fontWeight: FontWeight.w900,
-          color: colorScheme.onSurface,
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: colorScheme.outlineVariant),
+      ),
+      child: ExpansionTile(
+        initiallyExpanded: false,
+        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        title: Text(
+          unit['title'] as String,
+          style: TextStyle(
+            fontWeight: FontWeight.w900,
+            color: colorScheme.onSurface,
+          ),
         ),
+        subtitle: Text(
+          '${topics.length} topics',
+          style: TextStyle(color: colorScheme.onSurfaceVariant),
+        ),
+        children: [for (final topic in topics) _TopicCard(topic: topic)],
       ),
-      subtitle: Text(
-        '${topics.length} topics',
-        style: TextStyle(color: colorScheme.onSurfaceVariant),
-      ),
-      children: [for (final topic in topics) _TopicCard(topic: topic)],
-    ),
-  );
+    );
+  }
 }
 
 class _TopicCard extends StatelessWidget {

@@ -10,11 +10,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:eduethiopia/app.dart';
 import 'package:eduethiopia/core/theme/app_theme.dart';
+import 'package:eduethiopia/core/study_notes_catalog.dart';
 import 'package:eduethiopia/features/ai/ai_assistant_screen.dart';
 import 'package:eduethiopia/features/auth/auth_screen.dart';
 import 'package:eduethiopia/features/dashboard/dashboard_screen.dart';
 import 'package:eduethiopia/features/modules/communicative_english_notes_screen.dart';
 import 'package:eduethiopia/features/modules/learning_module_screen.dart';
+import 'package:eduethiopia/features/modules/pdf_reader_screen.dart';
 
 void main() {
   testWidgets('AI assistant header stays compact and localizes its controls', (
@@ -288,12 +290,14 @@ void main() {
             body: TextButton(
               onPressed: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
-                  builder: (_) => const RoadmapUnitNotesScreen(
-                    assetPath:
-                        'assets/content/communicative_english_1/notes.json',
-                    appBarTitle: 'Communicative English · Unit 3 Notes',
-                    courseCode: 'Unit 3 Notes',
-                    unitIndex: 2,
+                  builder: (_) => LearningModuleScreen(
+                    module: LearningModule.notes,
+                    category: 'Pre-Engineering',
+                    resumeSubject: 'History of Ethiopia',
+                    resumeUnitId: StudyNotesCatalog.unitsFor(
+                      'Pre-Engineering',
+                      'History of Ethiopia',
+                    ).first.id,
                   ),
                 ),
               ),
@@ -305,13 +309,67 @@ void main() {
     );
 
     await tester.tap(find.text('Roadmap'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
 
-    expect(find.text('Unit 3 - Cultural Values'), findsOneWidget);
-    expect(find.text('Unit 1 - Study Skills'), findsNothing);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(PdfReaderScreen), findsOneWidget);
+    expect(find.text('Unit 1'), findsWidgets);
 
-    await tester.pageBack();
-    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.byType(PdfReaderScreen))).pop();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.text('Roadmap'), findsOneWidget);
+  });
+
+  testWidgets('unlabelled unit notes open a Notes-section resource', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => LearningModuleScreen(
+                    module: LearningModule.notes,
+                    category: 'Freshman',
+                    resumeSubject: 'Communicative English Language Skills',
+                    resumeUnitId: StudyNotesCatalog.unitsFor(
+                      'Freshman',
+                      'Communicative English Language Skills',
+                    ).first.id,
+                  ),
+                ),
+              ),
+              child: const Text('Roadmap'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Roadmap'));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+
+    expect(find.byType(PdfReaderScreen), findsOneWidget);
+    expect(find.text('Integrated Study Notes'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(PdfReaderScreen),
+        matching: find.text('Active and Passive Voice'),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+
+    Navigator.of(tester.element(find.byType(PdfReaderScreen))).pop();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
     expect(find.text('Roadmap'), findsOneWidget);
   });
 

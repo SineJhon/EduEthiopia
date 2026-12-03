@@ -62,7 +62,6 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
 
   String get _currentSubject {
     for (final node in _nodes) {
-      if (node.type == RoadmapNodeType.finalExam) continue;
       if (!_plan.completedNodeIds.contains(node.id)) return node.subject;
     }
     return _subjects.isEmpty ? '' : _subjects.first;
@@ -157,31 +156,20 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
   /// Open the exact notes checkpoint. On return, mark it as completed.
   Future<void> _openNotes(RoadmapNode node) async {
     final unitId = node.unitId;
-    final unitIndex = unitId == null
-        ? -1
-        : quizUnitsForSubject(node.subject)
-              .indexWhere((unit) => unit.unitId == unitId);
-    if (unitId != null && unitIndex < 0) {
-      throw StateError('Unit note checkpoints require a notes unit index.');
-    }
-    final isUnitNote = unitId != null;
-    final notesUnitIndex = RoadmapService.notesIndexForUnit(
-      node.subject,
-      unitIndex,
-    );
     await slideFadePush<void>(
       context,
-      (_) => isUnitNote
-          ? RoadmapUnitNotesScreen(
-              assetPath: StudyKnowledgeBase.notesAssetForSubject(node.subject),
-              appBarTitle: '${node.subject} · Unit ${unitIndex + 1} Notes',
-              courseCode: 'Unit ${unitIndex + 1} Notes',
-              unitIndex: notesUnitIndex,
-            )
-          : CommunicativeEnglishNotesScreen(
+      (_) => unitId == null
+          ? CommunicativeEnglishNotesScreen(
               assetPath: StudyKnowledgeBase.notesAssetForSubject(node.subject),
               appBarTitle: node.subject,
               courseCode: 'Integrated Study Notes',
+            )
+          : LearningModuleScreen(
+              module: LearningModule.notes,
+              isAmharic: _isAmharic,
+              category: widget.department,
+              resumeSubject: node.subject,
+              resumeUnitId: unitId,
             ),
     );
     if (!mounted) return;
@@ -296,6 +284,7 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
         module: LearningModule.finalExams,
         isAmharic: _isAmharic,
         category: widget.department,
+        resumeSubject: node.subject,
         onLanguageChanged: (value) {
           setState(() => _isAmharic = value);
           widget.onLanguageChanged?.call(value);

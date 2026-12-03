@@ -7,11 +7,13 @@ import '../../core/design/category_config.dart';
 import '../../core/design/reusable_widgets.dart';
 import '../../core/localization/app_strings.dart';
 import '../../core/mid_exam_catalog.dart';
+import '../../core/study_notes_catalog.dart';
 import '../../core/widgets/animated/page_transition.dart';
 import '../../core/widgets/language_toggle.dart';
 import '../../core/widgets/theme_toggle.dart';
 import 'communicative_english_notes_screen.dart';
 import 'pdf_reader_screen.dart';
+import 'practice/quiz_data.dart';
 import 'practice/unit_selection_screen.dart';
 import 'study_knowledge_base.dart';
 
@@ -57,14 +59,60 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
 
   static const _categories = ['Freshman', 'Pre-Engineering', 'Others'];
 
+  void _openRoadmapUnitNote() {
+    if (!mounted) return;
+    final subject = widget.resumeSubject!;
+    final noteUnits = StudyNotesCatalog.unitsFor(
+      _categoryName,
+      subject,
+    ).where((unit) => unit.id == widget.resumeUnitId).toList(growable: false);
+    final noteUnit = noteUnits.isEmpty ? null : noteUnits.first;
+    if (noteUnit != null && noteUnit.resourceTitles.isNotEmpty) {
+      final note = noteUnit.resourceTitles.first;
+      final assetPath = _noteAsset(note);
+      if (assetPath == null) return;
+      slideFadePushReplacement<void>(
+        context,
+        (_) => PdfReaderScreen(
+          title: note,
+          assetPath: assetPath,
+          showDownload: false,
+        ),
+      );
+      return;
+    }
+
+    const structuredPrefix = 'structured_';
+    final unitId = widget.resumeUnitId!;
+    if (!unitId.startsWith(structuredPrefix)) return;
+    final structuredUnitId = unitId.substring(structuredPrefix.length);
+    final unitIndex = quizUnitsForSubject(subject)
+        .indexWhere((unit) => unit.unitId == structuredUnitId);
+    if (unitIndex < 0) return;
+    slideFadePushReplacement<void>(
+      context,
+      (_) => FocusedStudyNoteScreen(
+        assetPath: StudyKnowledgeBase.notesAssetForSubject(subject),
+        appBarTitle: subject,
+        unitIndex: unitIndex,
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
     if (widget.module == LearningModule.notes) {
       _selectedNoteSubject = widget.resumeSubject;
+      if (widget.resumeSubject != null && widget.resumeUnitId != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _openRoadmapUnitNote();
+        });
+      }
     } else if (widget.module == LearningModule.modules ||
         widget.module == LearningModule.videos ||
-        widget.module == LearningModule.midExams) {
+        widget.module == LearningModule.midExams ||
+        widget.module == LearningModule.finalExams) {
       _selectedResourceSubject = widget.resumeSubject;
     }
     if (widget.module == LearningModule.practice &&
@@ -87,92 +135,6 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
       });
     }
   }
-
-  static const _additionalNoteFiles = <String, List<String>>{
-    'Anthropology': [
-      'Social Anthropology',
-      'Unit 2',
-      'Unit 3',
-      'Unit 4',
-      'Unit 5',
-      'Unit 6',
-      'Unit 7',
-    ],
-    'Communicative English II': ['English II Summary Note'],
-    'Applied Mathematics I': [
-      'Applied I - Begashaw Moltot',
-      'Derivatives and Its Application',
-      'Limit and Continuity',
-      'Matrices',
-      'Vector and Vector Space',
-    ],
-    'C++ Programming': [
-      'Chapter 1 — Computer Systems Overview',
-      'Chapter 2 — Fundamental of C++ Programming',
-      'Chapter 3 — Control Statements',
-      'Chapter 4 — Function',
-      'Chapter 5 — Arrays and Strings',
-      'Chapter 6 — Pointers',
-    ],
-    'General Chemistry': [
-      'Chapter 1',
-      'Chapter 2',
-      'Chapter 3',
-      'Chapter 4',
-      'Chapter 5',
-      'Chapter 6',
-    ],
-    'Introduction to Emerging Technologies': [
-      'Chapter 1 - Emerging Technologies',
-      'Chapter 2 - Data Science Study',
-      'Chapter 3 - Artificial Intelligence',
-      'Chapter 4 - Internet of Things',
-      'Chapter 5 - Augmented Reality',
-      'Chapter 6 - Ethics and Professionalism',
-      'Chapter 7 - Other Emerging Technologies',
-    ],
-    'General Biology': [
-      'Chapter 1',
-      'Chapter 2',
-      'Chapter 3',
-      'Chapter 4',
-      'Chapter 5',
-    ],
-    'Moral and Civics': [
-      'Chapter 1',
-      'Chapter 2',
-      'Chapter 3',
-      'Chapter 4 ( Part 1 )',
-      'Chapter 4 ( Part 2 )',
-      'Chapter 5 ( Part 1 )',
-      'Chapter 5 ( Part 2 )',
-    ],
-    'Entrepreneurship': [
-      'Chapter 1 - The Nature of Entrepreneurship Study Notes',
-      'Chapter 1 ( Part 2 ) - Entrepreneurship Study Notes',
-      'Chapter 2 - Business Planning Study Notes',
-      'Chapter 2 ( Part 2 ) - Business Planning Study Notes',
-      'Chapter 3 - Business Formation Study Notes',
-      'Chapter 3 ( Part 2 ) - Business Formation Study Notes',
-      'Chapter 4 - Product_Service Development Study Notes',
-      'Chapter 5 - Marketing Study Notes',
-      'Chapter 5 ( Part 2 ) - Marketing Study Notes',
-      'Chapter 6 - Business Financing Study Notes',
-      'Chapter 7 - Managing Growth and Transition',
-    ],
-    'History of Ethiopia': [
-      'Unit 1',
-      'Unit 2',
-      'Unit 3',
-      'Unit 4',
-      'Unit 5 ( Part One )',
-      'Unit 5 ( Part Two )',
-      'Unit 6 ( Part One )',
-      'Unit 6 ( Part Two )',
-      'Unit 7 ( Part One )',
-      'Unit 7 ( Part Two )',
-    ],
-  };
 
   LearningCategory get _category {
     switch (widget.module) {
@@ -215,112 +177,9 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
   }
 
   List<String> _noteFiles() {
-    if ((_categoryName == 'Pre-Engineering' || _categoryName == 'Others') &&
-        _selectedNoteSubject != null &&
-        _additionalNoteFiles.containsKey(_selectedNoteSubject)) {
-      return [
-        'Integrated Study Notes',
-        ..._additionalNoteFiles[_selectedNoteSubject]!,
-      ];
-    }
-    if (_categoryName == 'Others' && _selectedNoteSubject == 'Anthropology') {
-      return ['Integrated Study Notes'];
-    }
-    if (_categoryName == 'Others' &&
-        (_selectedNoteSubject == 'Entrepreneurship' ||
-            _selectedNoteSubject == 'General Biology' ||
-            _selectedNoteSubject == 'General Chemistry')) {
-      return ['Integrated Study Notes'];
-    }
-    if ((_categoryName == 'Pre-Engineering' || _categoryName == 'Others') &&
-        (_selectedNoteSubject == 'Anthropology' &&
-                _categoryName == 'Pre-Engineering' ||
-            (_categoryName == 'Others' &&
-                _selectedNoteSubject == 'Anthropology') ||
-            _selectedNoteSubject == 'Applied Mathematics I' ||
-            _selectedNoteSubject == 'C++ Programming' ||
-            _selectedNoteSubject == 'Communicative English II' ||
-            _selectedNoteSubject == 'Entrepreneurship' ||
-            _selectedNoteSubject == 'History of Ethiopia' ||
-            _selectedNoteSubject == 'Introduction to Emerging Technologies' ||
-            _selectedNoteSubject == 'Moral and Civics')) {
-      return ['Integrated Study Notes'];
-    }
-    if (_categoryName != 'Freshman') return [];
-    switch (_selectedNoteSubject) {
-      case 'Communicative English Language Skills':
-        return [
-          'Integrated Study Notes',
-          'Active and Passive Voice',
-          'Brief Notes for First Year Students',
-          'English Tenses In Context',
-          'Fundamentals of English Grammar',
-          'Passive Voice Excercise and Grammar Drills',
-        ];
-      case 'General Psychology':
-        return [
-          'Integrated Study Notes',
-          'Chapter 1',
-          'Chapter 2',
-          'Chapter 3',
-          'Chapter 4',
-          'Chapter 5',
-          'Chapter 6',
-          'Chapter 7',
-          'Chapter 8',
-          'Chapter 9',
-          'Chapter 10',
-          'Chapter 11',
-        ];
-      case 'Geography':
-        return [
-          'Integrated Study Notes',
-          'Chapter 1',
-          'Chapter 2',
-          'Chapter 3',
-          'Chapter 4',
-          'Chapter 5',
-          'Chapter 6',
-          'Chapter 7',
-          'Chapter 8',
-        ];
-      case 'Logic and Critical Thinking':
-        return [
-          'Integrated Study Notes',
-          'Chapter 1 - Part 1',
-          'Chapter 1 - Part 2',
-          'Chapter 2 - Part 1',
-          'Chapter 2 - Part 2',
-          'Chapter 2 - Part 3',
-          'Chapter 3',
-          'Chapter 4',
-          'Chapter 5 - Part 1',
-          'Chapter 5 - Part 2',
-          'Chapter 5 - Part 3',
-        ];
-      case 'Mathematics for Natural Science':
-        return [
-          'Integrated Study Notes',
-          'Mathematical Induction',
-          'Propositional Logic and Set Theory',
-          'Quantifiers and Quantified Arguments',
-          'Set Theory',
-        ];
-      case 'Physics':
-        return [
-          'Integrated Study Notes',
-          'Chapter 1',
-          'Fluid Mechanics Freshman Study Material',
-          'Freshman Physics Study Material',
-          'Heat and Thermodynamics Study Guide',
-          'Kinematics and Dynamics Study Guide',
-          'Physics Freshman Module Study Guide',
-        ];
-      case 'Physical Fitness':
-        return ['Integrated Study Notes'];
-      default:
-        return [];
-    }
+    final subject = _selectedNoteSubject;
+    if (subject == null) return const [];
+    return StudyNotesCatalog.filesFor(_categoryName, subject);
   }
 
   @override
@@ -328,7 +187,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
     final strings = AppStrings(_isAmharic);
     final selectedSubject = _selectedNoteSubject ?? _selectedResourceSubject;
     final title = selectedSubject ?? _title(strings);
-    final items = widget.module == LearningModule.notes
+    final moduleItems = widget.module == LearningModule.notes
         ? (_selectedNoteSubject == null ? _items() : _noteFiles())
         : widget.module == LearningModule.midExams &&
               _selectedResourceSubject != null
@@ -336,6 +195,9 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
             _categoryName,
             _selectedResourceSubject!,
           ).map(MidExamCatalog.titleFor).toList(growable: false)
+        : widget.module == LearningModule.finalExams &&
+              _selectedResourceSubject != null
+        ? const <String>[]
         : widget.module == LearningModule.modules &&
               _selectedResourceSubject != null
         ? (_modulePdfAsset(_selectedResourceSubject!) == null
@@ -345,6 +207,12 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
               _selectedResourceSubject != null
         ? const <String>[]
         : _items();
+    final items =
+        widget.module == LearningModule.notes && widget.resumeUnitId != null
+        ? moduleItems
+              .where((item) => item != 'Integrated Study Notes')
+              .toList(growable: false)
+        : moduleItems;
     final category = _category;
 
     return Scaffold(
@@ -354,6 +222,8 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
             (widget.module == LearningModule.notes &&
                     _selectedNoteSubject != null) ||
                 (widget.module == LearningModule.midExams &&
+                    _selectedResourceSubject != null) ||
+                (widget.module == LearningModule.finalExams &&
                     _selectedResourceSubject != null)
             ? IconButton(
                 tooltip: 'Back',
@@ -531,6 +401,9 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                           : widget.module == LearningModule.notes &&
                                 _selectedNoteSubject != null
                           ? 'No notes for ${_selectedNoteSubject!} yet'
+                          : widget.module == LearningModule.finalExams &&
+                                _selectedResourceSubject != null
+                          ? 'No final exams for ${_selectedResourceSubject!} yet'
                           : 'No content available',
                       message:
                           widget.module == LearningModule.videos &&
@@ -542,6 +415,9 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                           : widget.module == LearningModule.notes &&
                                 _selectedNoteSubject != null
                           ? 'Notes for this subject are not available yet.'
+                          : widget.module == LearningModule.finalExams &&
+                                _selectedResourceSubject != null
+                          ? 'Final exam papers for this subject are being added.'
                           : 'Content for this section will be available soon.',
                     )
                   : ListView.separated(
@@ -739,14 +615,20 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                               }
                               final noteAsset = _noteAsset(item);
                               if (noteAsset != null) {
-                                slideFadePush<void>(
-                                  context,
-                                  (_) => PdfReaderScreen(
-                                    title: item,
-                                    assetPath: noteAsset,
-                                    showDownload: false,
-                                  ),
-                                );
+                                Widget buildPdfReader(BuildContext context) =>
+                                    PdfReaderScreen(
+                                      title: item,
+                                      assetPath: noteAsset,
+                                      showDownload: false,
+                                    );
+                                if (widget.resumeUnitId != null) {
+                                  slideFadePushReplacement<void>(
+                                    context,
+                                    buildPdfReader,
+                                  );
+                                } else {
+                                  slideFadePush<void>(context, buildPdfReader);
+                                }
                               }
                               return;
                             }
@@ -804,7 +686,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
 
   String? _noteAsset(String note) {
     if (_categoryName == 'Pre-Engineering' || _categoryName == 'Others') {
-      final files = _additionalNoteFiles[_selectedNoteSubject];
+      final files = StudyNotesCatalog.additionalNoteFiles[_selectedNoteSubject];
       if (files == null || !files.contains(note)) return null;
       final folder = _categoryName == 'Pre-Engineering'
           ? 'PreEngineering'

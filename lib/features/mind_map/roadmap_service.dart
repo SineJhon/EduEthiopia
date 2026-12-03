@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/course_catalog.dart';
 import '../../core/mid_exam_catalog.dart';
+import '../../core/study_notes_catalog.dart';
 import '../modules/practice/quiz_data.dart';
 import 'roadmap_models.dart';
 
@@ -25,7 +26,7 @@ const String _legacyRoadmapFileName = 'eduethiopia_roadmap_progress.json';
 ///   - For each unit: unit notes, then a practice quiz
 ///   - Mid exercises after half the units when past papers are available
 ///
-/// After the last subject: a Finals checkpoint node.
+/// Each subject ends with its Finals checkpoint.
 /// Result of completing a node.
 class CompleteNodeResult {
   const CompleteNodeResult({
@@ -68,7 +69,20 @@ class RoadmapService {
     int order = 0;
     for (final subject in subjects) {
       final subjectSlug = _slug(subject);
-      final units = quizUnitsForSubject(subject);
+      final quizUnits = quizUnitsForSubject(subject);
+      final noteUnits = StudyNotesCatalog.unitsFor(department, subject);
+      final learningUnits = noteUnits.isEmpty
+          ? [
+              for (final unit in quizUnits)
+                StudyNoteUnit(
+                  id: 'structured_${unit.unitId}',
+                  title: unit.title,
+                  resourceTitles: const [],
+                  isStructured: true,
+                ),
+            ]
+          : noteUnits;
+      final quizByNoteUnit = _matchQuizUnits(learningUnits, quizUnits);
 
       // Start each subject with its integrated notes.
       nodes.add(
@@ -86,40 +100,44 @@ class RoadmapService {
       );
 
       final hasMidExercises =
-          units.length > 1 &&
+          learningUnits.length > 1 &&
           MidExamCatalog.filesFor(department, subject).isNotEmpty;
-      final halfwayUnitCount = units.length ~/ 2;
+      final halfwayUnitCount = learningUnits.length ~/ 2;
 
-      for (var unitIndex = 0; unitIndex < units.length; unitIndex++) {
-        final unit = units[unitIndex];
+      for (var unitIndex = 0; unitIndex < learningUnits.length; unitIndex++) {
+        final noteUnit = learningUnits[unitIndex];
+        final quizUnit = quizByNoteUnit[noteUnit.id];
+        final checkpointId = quizUnit?.unitId ?? noteUnit.id;
 
         nodes.add(
           _node(
-            id: '${subjectSlug}_${unit.unitId}_note',
+            id: '${subjectSlug}_${checkpointId}_note',
             subject: subject,
             type: RoadmapNodeType.integratedNote,
-            title: 'Unit ${unitIndex + 1} Notes',
-            description: 'Read notes for ${unit.title}',
-            unitId: unit.unitId,
+            title: '${noteUnit.title} Notes',
+            description: 'Read notes for ${noteUnit.title}',
+            unitId: noteUnit.id,
             orderIndex: order++,
             icon: Icons.menu_book_rounded,
             color: const Color(0xFF356B9A),
           ),
         );
 
-        nodes.add(
-          _node(
-            id: '${subjectSlug}_${unit.unitId}',
-            subject: subject,
-            type: RoadmapNodeType.practiceQuiz,
-            title: 'Unit ${unitIndex + 1} Practice',
-            description: 'Practice questions for ${unit.title}',
-            unitId: unit.unitId,
-            orderIndex: order++,
-            icon: Icons.quiz_rounded,
-            color: const Color(0xFF79508E),
-          ),
-        );
+        if (quizUnit != null) {
+          nodes.add(
+            _node(
+              id: '${subjectSlug}_${quizUnit.unitId}',
+              subject: subject,
+              type: RoadmapNodeType.practiceQuiz,
+              title: '${noteUnit.title} Practice',
+              description: 'Practice questions for ${noteUnit.title}',
+              unitId: quizUnit.unitId,
+              orderIndex: order++,
+              icon: Icons.quiz_rounded,
+              color: const Color(0xFF79508E),
+            ),
+          );
+        }
 
         if (hasMidExercises && unitIndex + 1 == halfwayUnitCount) {
           nodes.add(
@@ -137,25 +155,112 @@ class RoadmapService {
           );
         }
       }
-    }
 
-    // ── Finals checkpoint at the end ─────────────────────────────────────
-    nodes.add(
-      _node(
-        id: 'finals_checkpoint',
-        subject: 'Final Exams',
-        type: RoadmapNodeType.finalExam,
-        title: 'Final Exams',
-        description: 'Final checkpoint – complete all subjects',
-        unitId: null,
-        orderIndex: order++,
-        icon: Icons.fact_check_rounded,
-        color: const Color(0xFF176246),
-      ),
-    );
+      nodes.add(
+        _node(
+          id: '${subjectSlug}_finals_checkpoint',
+          subject: subject,
+          type: RoadmapNodeType.finalExam,
+          title: 'Finals',
+          description: 'Complete the $subject final exam',
+          unitId: null,
+          orderIndex: order++,
+          icon: Icons.fact_check_rounded,
+          color: const Color(0xFF176246),
+        ),
+      );
+    }
 
     return nodes;
   }
+
+  Map<String, QuizUnit> _matchQuizUnits(
+    List<StudyNoteUnit> noteUnits,
+    List<QuizUnit> quizUnits,
+  ) {
+    final assignments = <String, QuizUnit>{};
+    final usedUnitIds = <String>{};
+
+    for (final noteUnit in noteUnits) {
+      if (noteUnit.isStructured) {
+        final unitId = noteUnit.id.substring('structured_'.length);
+        final match = quizUnits.where((unit) => unit.unitId == unitId);
+        if (match.isNotEmpty) {
+          assignments[noteUnit.id] = match.first;
+          usedUnitIds.add(match.first.unitId);
+        }
+        continue;
+      }
+
+      final numberMatch = RegExp(r'^(?:unit|chapter)_(\d+)$')
+          .firstMatch(noteUnit.id);
+      if (numberMatch == null) continue;
+      final unitIndex = int.parse(numberMatch.group(1)!) - 1;
+      if (unitIndex < 0 || unitIndex >= quizUnits.length) continue;
+      final quizUnit = quizUnits[unitIndex];
+      assignments[noteUnit.id] = quizUnit;
+      usedUnitIds.add(quizUnit.unitId);
+    }
+
+    for (final noteUnit in noteUnits) {
+      if (assignments.containsKey(noteUnit.id)) continue;
+      final noteTokens = _matchTokens(noteUnit.title);
+      if (noteTokens.isEmpty) continue;
+
+      QuizUnit? bestMatch;
+      var bestScore = 0.0;
+      for (final quizUnit in quizUnits) {
+        if (usedUnitIds.contains(quizUnit.unitId)) continue;
+        final quizTokens = _matchTokens(quizUnit.title);
+        final sharedTokens = noteTokens.where(
+          (noteToken) => quizTokens.any(
+            (quizToken) =>
+                quizToken.startsWith(noteToken) ||
+                noteToken.startsWith(quizToken),
+          ),
+        );
+        final score = sharedTokens.length / noteTokens.length;
+        if (score > bestScore) {
+          bestScore = score;
+          bestMatch = quizUnit;
+        }
+      }
+      if (bestMatch != null && bestScore >= 0.5) {
+        assignments[noteUnit.id] = bestMatch;
+        usedUnitIds.add(bestMatch.unitId);
+      }
+    }
+
+    var nextQuizIndex = 0;
+    for (final noteUnit in noteUnits) {
+      if (assignments.containsKey(noteUnit.id)) continue;
+      while (nextQuizIndex < quizUnits.length &&
+          usedUnitIds.contains(quizUnits[nextQuizIndex].unitId)) {
+        nextQuizIndex++;
+      }
+      if (nextQuizIndex >= quizUnits.length) break;
+      final quizUnit = quizUnits[nextQuizIndex++];
+      assignments[noteUnit.id] = quizUnit;
+      usedUnitIds.add(quizUnit.unitId);
+    }
+
+    return assignments;
+  }
+
+  Set<String> _matchTokens(String value) => value
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
+      .split(RegExp(r'\s+'))
+      .where(
+        (token) =>
+            token.length > 2 &&
+            token != 'the' &&
+            token != 'and' &&
+            token != 'its' &&
+            token != 'for' &&
+            token != 'with',
+      )
+      .toSet();
 
   RoadmapNode _node({
     required String id,
@@ -182,13 +287,6 @@ class RoadmapService {
   }
 
   String _slug(String s) => s.toLowerCase().replaceAll(' ', '_');
-
-  static int notesIndexForUnit(String subject, int unitIndex) {
-    if (subject == 'Applied Mathematics I' && unitIndex >= 10) {
-      return unitIndex + 1;
-    }
-    return unitIndex;
-  }
 
   // ═══════════════════════════════════════════════════════════════════════════
   // Progress persistence
@@ -271,14 +369,39 @@ class RoadmapService {
         }
       }
     }
-    if (completedNodeIds.remove('midterm_checkpoint')) {
-      for (final node in buildRoadmap(plan.department)) {
-        if (node.type == RoadmapNodeType.midExam) {
+    final legacyMidExamCompleted = completedNodeIds.remove(
+      'midterm_checkpoint',
+    );
+    final legacyFinalsCompleted = completedNodeIds.remove('finals_checkpoint');
+    final roadmap = buildRoadmap(plan.department);
+    if (legacyMidExamCompleted) {
+      for (final node in roadmap) {
+        if (node.type != RoadmapNodeType.midExam) continue;
+        final precedingQuizzes = roadmap
+            .takeWhile((candidate) => candidate.id != node.id)
+            .where(
+              (candidate) =>
+                  candidate.subject == node.subject &&
+                  candidate.type == RoadmapNodeType.practiceQuiz,
+            );
+        if (precedingQuizzes.isNotEmpty &&
+            precedingQuizzes.every(
+              (quiz) => completedNodeIds.contains(quiz.id),
+            )) {
           completedNodeIds.add(node.id);
-          break;
         }
       }
     }
+    if (legacyFinalsCompleted) {
+      for (final node in roadmap) {
+        if (node.type == RoadmapNodeType.midExam ||
+            node.type == RoadmapNodeType.finalExam) {
+          completedNodeIds.add(node.id);
+        }
+      }
+    }
+    final validNodeIds = roadmap.map((node) => node.id).toSet();
+    completedNodeIds.removeWhere((id) => !validNodeIds.contains(id));
     final earnedBadgeIds = Set<String>.from(plan.earnedBadgeIds);
     if (earnedBadgeIds.remove('week_warrior')) {
       earnedBadgeIds.add(RoadmapBadges.subjectFinisher.id);
@@ -456,7 +579,6 @@ class RoadmapService {
       (n) => completed.contains(n.id),
     );
     if (node.type != RoadmapNodeType.midExam &&
-        node.type != RoadmapNodeType.finalExam &&
         subjectCompleted &&
         !earned.contains(RoadmapBadges.subjectFinisher.id)) {
       earned.add(RoadmapBadges.subjectFinisher.id);
