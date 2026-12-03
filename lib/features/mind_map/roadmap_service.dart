@@ -1,7 +1,7 @@
 // Service that builds the gamified roadmap and enforces gating rules.
 // It converts the app's existing subjects (courseSubjectsByDepartment) and
 // quiz units (quizUnitsBySubject) into a linear learning journey with
-// checkpoints: notes → practice quiz → next unit → mid-term → finals.
+// checkpoints: integrated notes → unit notes → practice → mid exercises → finals.
 // Progress is persisted locally so students can resume where they left off.
 
 import 'dart:convert';
@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/course_catalog.dart';
+import '../../core/mid_exam_catalog.dart';
 import '../modules/practice/quiz_data.dart';
 import 'roadmap_models.dart';
 
@@ -20,10 +21,10 @@ const String _legacyRoadmapFileName = 'eduethiopia_roadmap_progress.json';
 /// Builds a roadmap for a [department] as a list of [RoadmapNode].
 ///
 /// Structure per subject:
-///   - Node A: Integrated study note (read)
-///   - Node B..N: Practice quiz per unit (sequential, gated by passing score)
+///   - Integrated study note
+///   - For each unit: unit notes, then a practice quiz
+///   - Mid exercises after half the units when past papers are available
 ///
-/// After 50% of subjects: a Mid Exam checkpoint node.
 /// After the last subject: a Finals checkpoint node.
 /// Result of completing a node.
 class CompleteNodeResult {
@@ -69,13 +70,13 @@ class RoadmapService {
       final subjectSlug = _slug(subject);
       final units = quizUnitsForSubject(subject);
 
-      // ── Node A: read the subject's integrated note / module ──────────────
+      // Start each subject with its integrated notes.
       nodes.add(
         _node(
           id: '${subjectSlug}_note',
           subject: subject,
           type: RoadmapNodeType.integratedNote,
-          title: '$subject Study Notes',
+          title: 'Integrated Study Notes',
           description: 'Read the integrated $subject notes',
           unitId: null,
           orderIndex: order++,
@@ -84,39 +85,59 @@ class RoadmapService {
         ),
       );
 
-      // ── Nodes B..N: one practice quiz per unit, gated sequentially ──────
-      for (final unit in units) {
+      final hasMidExercises =
+          units.length > 1 &&
+          MidExamCatalog.filesFor(department, subject).isNotEmpty;
+      final halfwayUnitCount = units.length ~/ 2;
+
+      for (var unitIndex = 0; unitIndex < units.length; unitIndex++) {
+        final unit = units[unitIndex];
+
+        nodes.add(
+          _node(
+            id: '${subjectSlug}_${unit.unitId}_note',
+            subject: subject,
+            type: RoadmapNodeType.integratedNote,
+            title: 'Unit ${unitIndex + 1} Notes',
+            description: 'Read notes for ${unit.title}',
+            unitId: unit.unitId,
+            orderIndex: order++,
+            icon: Icons.menu_book_rounded,
+            color: const Color(0xFF356B9A),
+          ),
+        );
+
         nodes.add(
           _node(
             id: '${subjectSlug}_${unit.unitId}',
             subject: subject,
             type: RoadmapNodeType.practiceQuiz,
-            title: unit.title,
-            description: 'Unit ${_unitNumber(unit.unitId)} practice',
+            title: 'Unit ${unitIndex + 1} Practice',
+            description: 'Practice questions for ${unit.title}',
             unitId: unit.unitId,
             orderIndex: order++,
             icon: Icons.quiz_rounded,
             color: const Color(0xFF79508E),
           ),
         );
+
+        if (hasMidExercises && unitIndex + 1 == halfwayUnitCount) {
+          nodes.add(
+            _node(
+              id: '${subjectSlug}_mid_exercises',
+              subject: subject,
+              type: RoadmapNodeType.midExam,
+              title: 'Mid Exercises',
+              description: 'Try past papers for $subject',
+              unitId: null,
+              orderIndex: order++,
+              icon: Icons.assignment_rounded,
+              color: const Color(0xFF8E2437),
+            ),
+          );
+        }
       }
     }
-
-    // ── Mid-term checkpoint at the halfway point ─────────────────────────
-    nodes.insert(
-      (nodes.length * 0.5).round(),
-      _node(
-        id: 'midterm_checkpoint',
-        subject: 'Mid Exams',
-        type: RoadmapNodeType.midExam,
-        title: 'Mid-Term Exam Collection',
-        description: 'Halfway checkpoint – past papers collection',
-        unitId: null,
-        orderIndex: order++,
-        icon: Icons.assignment_rounded,
-        color: const Color(0xFF8E2437),
-      ),
-    );
 
     // ── Finals checkpoint at the end ─────────────────────────────────────
     nodes.add(
@@ -162,9 +183,11 @@ class RoadmapService {
 
   String _slug(String s) => s.toLowerCase().replaceAll(' ', '_');
 
-  String _unitNumber(String unitId) {
-    final digits = unitId.replaceAll(RegExp(r'[^0-9]'), '');
-    return digits.isNotEmpty ? digits : unitId;
+  static int notesIndexForUnit(String subject, int unitIndex) {
+    if (subject == 'Applied Mathematics I' && unitIndex >= 10) {
+      return unitIndex + 1;
+    }
+    return unitIndex;
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -240,6 +263,22 @@ class RoadmapService {
     final completedNodeIds = plan.completedNodeIds
         .map((id) => legacyIds[id] ?? id)
         .toSet();
+    for (final subject in subjects) {
+      final slug = _slug(subject);
+      for (final unit in quizUnitsForSubject(subject)) {
+        if (completedNodeIds.contains('${slug}_${unit.unitId}')) {
+          completedNodeIds.add('${slug}_${unit.unitId}_note');
+        }
+      }
+    }
+    if (completedNodeIds.remove('midterm_checkpoint')) {
+      for (final node in buildRoadmap(plan.department)) {
+        if (node.type == RoadmapNodeType.midExam) {
+          completedNodeIds.add(node.id);
+          break;
+        }
+      }
+    }
     final earnedBadgeIds = Set<String>.from(plan.earnedBadgeIds);
     if (earnedBadgeIds.remove('week_warrior')) {
       earnedBadgeIds.add(RoadmapBadges.subjectFinisher.id);
@@ -320,24 +359,6 @@ class RoadmapService {
     }
 
     // ── Cross-subject / checkpoint gates ─────────────────────────────────
-
-    // Mid-term: unlocks after 50% of note nodes are completed.
-    if (node.type == RoadmapNodeType.midExam) {
-      final noteCount = nodes
-          .where((n) => n.type == RoadmapNodeType.integratedNote)
-          .length;
-      final completedNotes = plan.completedNodeIds
-          .where(
-            (id) => nodes.any(
-              (n) => n.id == id && n.type == RoadmapNodeType.integratedNote,
-            ),
-          )
-          .length;
-      if (completedNotes < (noteCount ~/ 2)) {
-        return RoadmapNodeStatus.locked;
-      }
-      return RoadmapNodeStatus.active;
-    }
 
     // Finals: unlocks only when everything before is completed.
     if (node.type == RoadmapNodeType.finalExam) {

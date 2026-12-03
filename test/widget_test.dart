@@ -278,6 +278,43 @@ void main() {
     );
   });
 
+  testWidgets('focused unit notes return directly to the roadmap', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const RoadmapUnitNotesScreen(
+                    assetPath:
+                        'assets/content/communicative_english_1/notes.json',
+                    appBarTitle: 'Communicative English · Unit 3 Notes',
+                    courseCode: 'Unit 3 Notes',
+                    unitIndex: 2,
+                  ),
+                ),
+              ),
+              child: const Text('Roadmap'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Roadmap'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Unit 3 - Cultural Values'), findsOneWidget);
+    expect(find.text('Unit 1 - Study Skills'), findsNothing);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Roadmap'), findsOneWidget);
+  });
+
   testWidgets('dashboard fits a compact phone layout', (
     WidgetTester tester,
   ) async {

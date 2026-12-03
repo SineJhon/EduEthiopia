@@ -10,14 +10,15 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/design/app_colors.dart';
-import '../../core/design/app_dimensions.dart';
 import '../../core/localization/app_strings.dart';
 import '../../core/widgets/animated/page_transition.dart';
 import '../../core/widgets/language_toggle.dart';
 import '../../core/widgets/theme_toggle.dart';
+import '../modules/communicative_english_notes_screen.dart';
 import '../modules/learning_module_screen.dart';
-import '../modules/practice/unit_selection_screen.dart';
-import '../modules/practice/quiz_models.dart';
+import '../modules/practice/quiz_data.dart';
+import '../modules/practice/quiz_screen.dart';
+import '../modules/study_knowledge_base.dart';
 import 'department_selection_screen.dart';
 import 'roadmap_models.dart';
 import 'roadmap_service.dart';
@@ -53,11 +54,15 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
   String? _selectedSubject;
   Timer? _midnightRefresh;
 
-  List<String> get _subjects =>
-      _nodes.map((node) => node.subject).toSet().toList();
+  List<String> get _subjects => _nodes
+      .where((node) => node.type != RoadmapNodeType.finalExam)
+      .map((node) => node.subject)
+      .toSet()
+      .toList();
 
   String get _currentSubject {
     for (final node in _nodes) {
+      if (node.type == RoadmapNodeType.finalExam) continue;
       if (!_plan.completedNodeIds.contains(node.id)) return node.subject;
     }
     return _subjects.isEmpty ? '' : _subjects.first;
@@ -149,20 +154,35 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
     }
   }
 
-  /// Open integrated study notes. On return, mark the note as completed.
+  /// Open the exact notes checkpoint. On return, mark it as completed.
   Future<void> _openNotes(RoadmapNode node) async {
+    final unitId = node.unitId;
+    final unitIndex = unitId == null
+        ? -1
+        : quizUnitsForSubject(node.subject)
+              .indexWhere((unit) => unit.unitId == unitId);
+    if (unitId != null && unitIndex < 0) {
+      throw StateError('Unit note checkpoints require a notes unit index.');
+    }
+    final isUnitNote = unitId != null;
+    final notesUnitIndex = RoadmapService.notesIndexForUnit(
+      node.subject,
+      unitIndex,
+    );
     await slideFadePush<void>(
       context,
-      (_) => LearningModuleScreen(
-        module: LearningModule.notes,
-        isAmharic: _isAmharic,
-        category: widget.department,
-        resumeSubject: node.subject,
-        onLanguageChanged: (value) {
-          setState(() => _isAmharic = value);
-          widget.onLanguageChanged?.call(value);
-        },
-      ),
+      (_) => isUnitNote
+          ? RoadmapUnitNotesScreen(
+              assetPath: StudyKnowledgeBase.notesAssetForSubject(node.subject),
+              appBarTitle: '${node.subject} · Unit ${unitIndex + 1} Notes',
+              courseCode: 'Unit ${unitIndex + 1} Notes',
+              unitIndex: notesUnitIndex,
+            )
+          : CommunicativeEnglishNotesScreen(
+              assetPath: StudyKnowledgeBase.notesAssetForSubject(node.subject),
+              appBarTitle: node.subject,
+              courseCode: 'Integrated Study Notes',
+            ),
     );
     if (!mounted) return;
     _completeNode(node);
@@ -176,12 +196,16 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
       return;
     }
 
+    final unit = quizUnitsForSubject(node.subject)
+        .firstWhere((unit) => unit.unitId == node.unitId);
     final result = await slideFadePush<QuizAttemptResult>(
       context,
-      (_) => UnitSelectionScreen(
+      (_) => QuizScreen(
         subject: node.subject,
-        isAmharic: _isAmharic,
-        initialUnitId: node.unitId,
+        unit: unit,
+        onCompleted: (attempt) {
+          if (mounted) Navigator.of(context).pop(attempt);
+        },
       ),
     );
     if (!mounted) return;
@@ -254,6 +278,7 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
         module: LearningModule.midExams,
         isAmharic: _isAmharic,
         category: widget.department,
+        resumeSubject: node.subject,
         onLanguageChanged: (value) {
           setState(() => _isAmharic = value);
           widget.onLanguageChanged?.call(value);
@@ -295,6 +320,95 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
             child: const Text('OK'),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showBadges() {
+    final scheme = Theme.of(context).colorScheme;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(sheetContext).height * 0.62,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                child: Row(
+                  children: [
+                    const Icon(Icons.workspace_premium_rounded),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _isAmharic ? 'ሽልማቶች' : 'Badges',
+                        style: Theme.of(sheetContext).textTheme.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                    Text(
+                      '${_plan.earnedBadgeIds.length}/${RoadmapBadges.all.length}',
+                      style: Theme.of(sheetContext).textTheme.labelLarge
+                          ?.copyWith(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w900,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                  itemCount: RoadmapBadges.all.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 4),
+                  itemBuilder: (context, index) {
+                    final badge = RoadmapBadges.all[index];
+                    final earned = _plan.earnedBadgeIds.contains(badge.id);
+                    final color = earned ? badge.color : scheme.outline;
+                    return ListTile(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      tileColor: earned
+                          ? color.withValues(alpha: 0.08)
+                          : scheme.surfaceContainerLowest,
+                      leading: CircleAvatar(
+                        backgroundColor: color.withValues(alpha: 0.14),
+                        child: Icon(badge.icon, color: color),
+                      ),
+                      title: Text(
+                        badge.title,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: earned
+                              ? scheme.onSurface
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      subtitle: Text(
+                        badge.description,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: earned
+                          ? Text(
+                              '+${badge.xpReward} XP',
+                              style: TextStyle(
+                                color: color,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            )
+                          : Icon(Icons.lock_outline_rounded, color: color),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -574,6 +688,9 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
   }
 
   void _editRoadmap() {
+    final today = DateTime.now().toIso8601String().split('T').first;
+    final checkedIn = _plan.lastStudyDate == today;
+    final colorScheme = Theme.of(context).colorScheme;
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -589,6 +706,62 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
                     ?.copyWith(fontWeight: FontWeight.w900),
               ),
               const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Row(
+                  children: [
+                    _buildMenuStat(sheetContext, '${_plan.xp}', 'XP'),
+                    _buildMenuStat(
+                      sheetContext,
+                      '${_plan.level}',
+                      _isAmharic ? 'ደረጃ' : 'Level',
+                    ),
+                    _buildMenuStat(
+                      sheetContext,
+                      '${_plan.streak}',
+                      _isAmharic ? 'ተከታታይ ቀን' : 'Day streak',
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                leading: const Icon(Icons.local_fire_department_rounded),
+                title: Text(_isAmharic ? 'የዛሬ ጥናት' : 'Daily check-in'),
+                subtitle: Text(
+                  checkedIn
+                      ? (_isAmharic ? 'ዛሬ ተጠናቋል' : 'Done today')
+                      : (_isAmharic ? '+5 XP ያግኙ' : 'Claim +5 XP'),
+                ),
+                trailing: Icon(
+                  checkedIn ? Icons.check_circle_rounded : Icons.chevron_right,
+                  color: checkedIn ? colorScheme.primary : null,
+                ),
+                enabled: !checkedIn,
+                onTap: checkedIn
+                    ? null
+                    : () {
+                        Navigator.of(sheetContext).pop();
+                        _checkIn();
+                      },
+              ),
+              ListTile(
+                leading: const Icon(Icons.workspace_premium_outlined),
+                title: Text(_isAmharic ? 'ሽልማቶች' : 'Badges'),
+                subtitle: Text(
+                  _isAmharic
+                      ? '${_plan.earnedBadgeIds.length} ያገኙት'
+                      : '${_plan.earnedBadgeIds.length} earned',
+                ),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _showBadges();
+                },
+              ),
               ListTile(
                 leading: const Icon(Icons.school_outlined),
                 title: const Text('Change department'),
@@ -608,6 +781,32 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildMenuStat(BuildContext context, String value, String label) {
+    return Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            value,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              color: Theme.of(context).colorScheme.primary,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -670,9 +869,9 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
           physics: const BouncingScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            // ── Progress, daily reward, and next checkpoint ─────────────
-            _buildHeader(context, colorScheme, percent, completedCount, total),
-            _buildContinueCard(context),
+            // ── Progress and next checkpoint ────────────────────────────
+            _buildHeader(context, colorScheme, percent, _nextNode),
+            const SizedBox(height: 12),
             _buildSubjectSelector(context),
             if (subjectNodes.isNotEmpty)
               _buildCheckpointHeading(context, subjectNodes),
@@ -684,18 +883,34 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
                 child: Text('No roadmap available for ${widget.department}'),
               )
             else
-              ...subjectNodes.map(
-                (node) => _RoadmapNodeTile(
-                  key: ValueKey(node.id),
-                  node: node,
-                  status: _nodeStatus(node),
-                  isCompleted: _plan.completedNodeIds.contains(node.id),
-                  isLast: false,
-                  strings: _strings,
-                  onTap: () => _onNodeTap(node),
-                ),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  const spacing = 10.0;
+                  final columns = constraints.maxWidth < 340 ? 1 : 2;
+                  final tileWidth =
+                      (constraints.maxWidth - spacing * (columns - 1)) /
+                      columns;
+                  return Wrap(
+                    spacing: spacing,
+                    runSpacing: spacing,
+                    children: subjectNodes.asMap().entries.map((entry) {
+                      final node = entry.value;
+                      return SizedBox(
+                        width: tileWidth,
+                        child: _RoadmapNodeTile(
+                          key: ValueKey(node.id),
+                          node: node,
+                          levelNumber: entry.key + 1,
+                          status: _nodeStatus(node),
+                          isCompleted: _plan.completedNodeIds.contains(node.id),
+                          isAmharic: _isAmharic,
+                          onTap: () => _onNodeTap(node),
+                        ),
+                      );
+                    }).toList(),
+                  );
+                },
               ),
-            _buildBadgesRow(context),
           ],
         ),
       ),
@@ -733,15 +948,6 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _isAmharic ? 'የትምህርት መንገድ' : 'COURSE PATH',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: colorScheme.primary,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
                   _selectedSubject ?? '',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -768,11 +974,10 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
     BuildContext context,
     ColorScheme colorScheme,
     double percent,
-    int completed,
-    int total,
+    RoadmapNode? nextNode,
   ) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
@@ -785,9 +990,9 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: colorScheme.primary.withValues(alpha: 0.2),
-            blurRadius: 22,
-            offset: const Offset(0, 10),
+            color: colorScheme.primary.withValues(alpha: 0.13),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
@@ -797,22 +1002,23 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
           Row(
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(13),
                 ),
                 child: const Icon(
                   Icons.auto_stories_rounded,
                   color: Colors.white,
-                  size: 22,
+                  size: 21,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       widget.department,
@@ -828,45 +1034,50 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
                         color: Colors.white.withValues(alpha: 0.72),
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: 1.1,
+                        letterSpacing: 1,
                       ),
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.local_fire_department_rounded,
-                      color: Color(0xFFFFC26B),
-                      size: 18,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      _isAmharic
-                          ? '${_plan.streak} ቀን'
-                          : '${_plan.streak} day streak',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w900,
+              const SizedBox(width: 8),
+              Tooltip(
+                message: _isAmharic
+                    ? '${_plan.streak} ቀን ተከታታይ'
+                    : '${_plan.streak}-day streak',
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.local_fire_department_rounded,
+                        color: Color(0xFFFFC26B),
+                        size: 17,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 4),
+                      Text(
+                        '${_plan.streak}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 14),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -875,7 +1086,7 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
                   _isAmharic ? 'እድገትዎ' : 'Your progress',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.82),
-                    fontSize: 14,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -884,14 +1095,14 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
                 '${percent.toStringAsFixed(0)}%',
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 30,
+                  fontSize: 24,
                   height: 1,
                   fontWeight: FontWeight.w900,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 11),
+          const SizedBox(height: 8),
           TweenAnimationBuilder<double>(
             tween: Tween<double>(
               begin: 0,
@@ -903,44 +1114,29 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
               borderRadius: BorderRadius.circular(8),
               child: LinearProgressIndicator(
                 value: value,
-                minHeight: 9,
+                minHeight: 6,
                 backgroundColor: Colors.white.withValues(alpha: 0.25),
                 color: Colors.white,
               ),
             ),
           ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _ProgressPill(
-                icon: Icons.check_circle_outline_rounded,
-                label: '$completed / $total',
-              ),
-              _ProgressPill(icon: Icons.bolt_rounded, label: '${_plan.xp} XP'),
-              _ProgressPill(
-                icon: Icons.workspace_premium_outlined,
-                label: 'Level ${_plan.level}',
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          _buildCheckInRow(colorScheme),
+          _buildNextStep(context, nextNode, colorScheme),
         ],
       ),
     );
   }
 
-  Widget _buildCheckInRow(ColorScheme scheme) {
-    final today = DateTime.now();
-    final checkedIn =
-        _plan.lastStudyDate == today.toIso8601String().split('T').first;
+  Widget _buildNextStep(
+    BuildContext context,
+    RoadmapNode? node,
+    ColorScheme colorScheme,
+  ) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.13),
-        borderRadius: BorderRadius.circular(18),
+        color: Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
       ),
       child: Row(
@@ -949,727 +1145,577 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: const Color(0xFFFFC26B).withValues(alpha: 0.2),
-              shape: BoxShape.circle,
+              color: Colors.white.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(
-              Icons.local_fire_department_rounded,
-              color: Color(0xFFFFC26B),
-              size: 21,
+            child: Icon(
+              node?.nodeIcon ??
+                  (node == null
+                      ? Icons.emoji_events_rounded
+                      : Icons.play_arrow_rounded),
+              color: Colors.white,
+              size: 20,
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  _isAmharic ? 'የዛሬ ጥናት ምልክት' : 'Daily study check-in',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12,
+                  node == null
+                      ? (_isAmharic ? 'ጉዞው ተጠናቋል' : 'JOURNEY COMPLETE')
+                      : (_isAmharic ? 'ቀጣይ እርምጃ' : 'UP NEXT'),
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.72),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.8,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 1),
                 Text(
-                  _isAmharic ? '+5 XP ያግኙ' : 'Earn +5 XP',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.75),
-                    fontWeight: FontWeight.w600,
-                    fontSize: 11,
+                  node?.title ??
+                      (_isAmharic
+                          ? 'ሁሉንም የትምህርት ክፍሎች ጨርሰዋል'
+                          : 'All checkpoints completed'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ],
             ),
           ),
-          FilledButton.tonalIcon(
-            onPressed: checkedIn ? null : _checkIn,
-            icon: Icon(
-              checkedIn ? Icons.check_rounded : Icons.bolt_rounded,
-              size: 16,
+          const SizedBox(width: 8),
+          if (node == null)
+            const Icon(Icons.check_circle_rounded, color: Colors.white)
+          else
+            FilledButton(
+              onPressed: () => _onNodeTap(node),
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: colorScheme.primary,
+                padding: const EdgeInsets.symmetric(horizontal: 13),
+                minimumSize: const Size(0, 40),
+                visualDensity: VisualDensity.compact,
+              ),
+              child: Text(
+                _isAmharic ? 'ቀጥል' : 'Continue',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
-            label: Text(
-              checkedIn
-                  ? (_isAmharic ? 'ተጠናቋል' : 'Done')
-                  : (_isAmharic ? 'ይውሰዱ' : 'Claim'),
-            ),
-            style: FilledButton.styleFrom(
-              foregroundColor: scheme.primary,
-              backgroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              minimumSize: const Size(0, 38),
-            ),
-          ),
         ],
       ),
     );
+  }
+
+  Future<void> _showSubjectPicker(
+    List<String> subjects,
+    String currentSubject,
+    Map<String, List<RoadmapNode>> nodesBySubject,
+    Map<String, int> completedBySubject,
+  ) async {
+    var query = '';
+    var searchReset = 0;
+    final selectedSubject = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final colorScheme = Theme.of(context).colorScheme;
+          final filteredSubjects = subjects
+              .where(
+                (subject) =>
+                    subject.toLowerCase().contains(query.trim().toLowerCase()),
+              )
+              .toList();
+
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: DraggableScrollableSheet(
+              initialChildSize: 0.7,
+              minChildSize: 0.48,
+              maxChildSize: 0.88,
+              expand: false,
+              builder: (context, scrollController) => Container(
+                decoration: BoxDecoration(
+                  color: colorScheme.surface,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(28),
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    const SizedBox(height: 12),
+                    Container(
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.35,
+                        ),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 18, 12, 12),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: colorScheme.primaryContainer,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              Icons.auto_stories_rounded,
+                              color: colorScheme.onPrimaryContainer,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Text(
+                              _isAmharic ? 'ኮርስ ይምረጡ' : 'Choose a course',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: MaterialLocalizations.of(context)
+                                .closeButtonTooltip,
+                            onPressed: () => Navigator.of(context).pop(),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                      child: TextField(
+                        key: ValueKey(searchReset),
+                        autofocus: true,
+                        textInputAction: TextInputAction.search,
+                        onChanged: (value) =>
+                            setSheetState(() => query = value),
+                        decoration: InputDecoration(
+                          hintText: _isAmharic ? 'ኮርስ ፈልግ' : 'Search courses',
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          suffixIcon: query.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: _isAmharic ? 'አጽዳ' : 'Clear search',
+                                  onPressed: () {
+                                    setSheetState(() {
+                                      query = '';
+                                      searchReset++;
+                                    });
+                                  },
+                                  icon: const Icon(Icons.close_rounded),
+                                ),
+                          filled: true,
+                          fillColor: colorScheme.surfaceContainerHighest
+                              .withValues(alpha: 0.55),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: filteredSubjects.isEmpty
+                          ? Center(
+                              child: Text(
+                                _isAmharic
+                                    ? 'ምንም ኮርስ አልተገኘም'
+                                    : 'No courses found',
+                                style: TextStyle(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            )
+                          : ListView.separated(
+                              controller: scrollController,
+                              padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                              itemCount: filteredSubjects.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 4),
+                              itemBuilder: (context, index) {
+                                final subject = filteredSubjects[index];
+                                final isSelected = subject == currentSubject;
+                                final courseNodes = nodesBySubject[subject]!;
+                                final completed =
+                                    completedBySubject[subject] ?? 0;
+                                return Material(
+                                  animationDuration: const Duration(
+                                    milliseconds: 180,
+                                  ),
+                                  color: isSelected
+                                      ? colorScheme.primaryContainer.withValues(
+                                          alpha: 0.42,
+                                        )
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(14),
+                                    onTap: () =>
+                                        Navigator.of(sheetContext).pop(subject),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 9,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            width: 30,
+                                            height: 30,
+                                            decoration: BoxDecoration(
+                                              color: isSelected
+                                                  ? colorScheme.primary
+                                                        .withValues(alpha: 0.14)
+                                                  : colorScheme
+                                                        .surfaceContainerHighest,
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: Icon(
+                                              Icons.menu_book_rounded,
+                                              size: 16,
+                                              color: isSelected
+                                                  ? colorScheme.primary
+                                                  : colorScheme
+                                                        .onSurfaceVariant,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Text(
+                                              subject,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: colorScheme.onSurface,
+                                                fontSize: 14,
+                                                fontWeight: isSelected
+                                                    ? FontWeight.w800
+                                                    : FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: isSelected
+                                                  ? colorScheme.primary
+                                                        .withValues(alpha: 0.1)
+                                                  : colorScheme
+                                                        .surfaceContainerHighest,
+                                              borderRadius:
+                                                  BorderRadius.circular(20),
+                                            ),
+                                            child: Text(
+                                              '$completed/${courseNodes.length}',
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .labelSmall
+                                                  ?.copyWith(
+                                                    color: isSelected
+                                                        ? colorScheme.primary
+                                                        : colorScheme
+                                                              .onSurfaceVariant,
+                                                    fontWeight: FontWeight.w800,
+                                                  ),
+                                            ),
+                                          ),
+                                          if (isSelected) ...[
+                                            const SizedBox(width: 8),
+                                            Icon(
+                                              Icons.check_rounded,
+                                              color: colorScheme.primary,
+                                              size: 18,
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    if (selectedSubject == null || !mounted) return;
+    setState(() => _selectedSubject = selectedSubject);
   }
 
   Widget _buildSubjectSelector(BuildContext context) {
     final subjects = _subjects;
     if (subjects.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(2, 22, 2, 10),
+    final selectedSubject = subjects.contains(_selectedSubject)
+        ? _selectedSubject!
+        : subjects.first;
+    final colorScheme = Theme.of(context).colorScheme;
+    final nodesBySubject = {
+      for (final subject in subjects)
+        subject: _nodes.where((node) => node.subject == subject).toList(),
+    };
+    final completedBySubject = {
+      for (final subject in subjects)
+        subject: nodesBySubject[subject]!
+            .where((node) => _plan.completedNodeIds.contains(node.id))
+            .length,
+    };
+    final selectedNodes = nodesBySubject[selectedSubject]!;
+    final completed = completedBySubject[selectedSubject] ?? 0;
+
+    return Material(
+      color: colorScheme.surface,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => _showSubjectPicker(
+          subjects,
+          selectedSubject,
+          nodesBySubject,
+          completedBySubject,
+        ),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: colorScheme.primary.withValues(alpha: 0.18),
+            ),
+          ),
           child: Row(
             children: [
               Expanded(
-                child: Text(
-                  _isAmharic ? 'የትምህርት ኮርሶች' : 'Your courses',
-                  style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w900),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _isAmharic ? 'የተመረጠ ኮርስ' : 'SELECTED COURSE',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.7,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 180),
+                      transitionBuilder: (child, animation) =>
+                          FadeTransition(opacity: animation, child: child),
+                      child: Text(
+                        selectedSubject,
+                        key: ValueKey(selectedSubject),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              Text(
-                _isAmharic ? 'ለመቀየር ይንኩ' : 'Tap to switch',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                decoration: BoxDecoration(
+                  color: colorScheme.primary.withValues(alpha: 0.09),
+                  borderRadius: BorderRadius.circular(20),
                 ),
+                child: Text(
+                  '$completed/${selectedNodes.length}',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: colorScheme.primary,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 7),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                color: colorScheme.primary,
               ),
             ],
           ),
         ),
-        SizedBox(
-          height: 112,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            itemCount: subjects.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
-            itemBuilder: (context, index) {
-              final subject = subjects[index];
-              final nodes = _nodes
-                  .where((node) => node.subject == subject)
-                  .toList();
-              final completed = nodes
-                  .where((node) => _plan.completedNodeIds.contains(node.id))
-                  .length;
-              return _SubjectProgressCard(
-                subject: subject,
-                completed: completed,
-                total: nodes.length,
-                selected: subject == _selectedSubject,
-                onTap: () => setState(() => _selectedSubject = subject),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildContinueCard(BuildContext context) {
-    final node = _nextNode;
-    final colorScheme = Theme.of(context).colorScheme;
-    final accent = node?.accentColor ?? colorScheme.primary;
-    final title = node == null
-        ? (_isAmharic ? 'ጥሩ ስራ! ጉዞውን ጨርሰዋል' : 'You did it! Journey complete')
-        : node.title;
-    final subtitle =
-        node?.description ??
-        (_isAmharic
-            ? 'ሁሉንም የትምህርት ክፍሎች አጠናቀዋል።'
-            : 'You have completed every checkpoint.');
-
-    return Container(
-      margin: const EdgeInsets.only(top: 14),
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: accent.withValues(alpha: 0.2)),
-        boxShadow: [
-          BoxShadow(
-            color: accent.withValues(alpha: 0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(24),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(24),
-          onTap: node == null ? null : () => _onNodeTap(node),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.auto_awesome_rounded,
-                            color: accent,
-                            size: 16,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            node == null
-                                ? (_isAmharic
-                                      ? 'ጉዞው ተጠናቋል'
-                                      : 'JOURNEY COMPLETE')
-                                : (_isAmharic ? 'ቀጣይ እርምጃ' : 'YOUR NEXT STEP'),
-                            style: TextStyle(
-                              color: accent,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(
-                              fontWeight: FontWeight.w900,
-                              height: 1.15,
-                            ),
-                      ),
-                      if (subtitle.isNotEmpty) ...[
-                        const SizedBox(height: 5),
-                        Text(
-                          subtitle,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: colorScheme.onSurfaceVariant),
-                        ),
-                      ],
-                      const SizedBox(height: 13),
-                      FilledButton.icon(
-                        onPressed: node == null ? null : () => _onNodeTap(node),
-                        icon: Icon(
-                          node == null
-                              ? Icons.check_rounded
-                              : Icons.play_arrow_rounded,
-                          size: 18,
-                        ),
-                        label: Text(
-                          node == null
-                              ? (_isAmharic ? 'ጨርሷል' : 'All done')
-                              : (_isAmharic ? 'ቀጥል' : 'Continue learning'),
-                        ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: accent,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Container(
-                  width: 58,
-                  height: 58,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    node?.nodeIcon ??
-                        (node == null
-                            ? Icons.emoji_events_rounded
-                            : Icons.play_arrow_rounded),
-                    color: accent,
-                    size: 28,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBadgesRow(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return ExpansionTile(
-      tilePadding: const EdgeInsets.symmetric(horizontal: AppDimensions.md),
-      title: const Text(
-        'Badges',
-        style: TextStyle(fontWeight: FontWeight.w800),
-      ),
-      subtitle: Text('${_plan.earnedBadgeIds.length} earned'),
-      leading: const Icon(Icons.workspace_premium_outlined),
-      children: RoadmapBadges.all.map((badge) {
-        final earned = _plan.earnedBadgeIds.contains(badge.id);
-        final color = earned ? badge.color : scheme.outline;
-        return ListTile(
-          dense: true,
-          leading: Icon(badge.icon, color: color),
-          title: Text(
-            badge.title,
-            style: TextStyle(
-              color: earned ? scheme.onSurface : scheme.onSurfaceVariant,
-            ),
-          ),
-          trailing: earned
-              ? Text(
-                  '+${badge.xpReward} XP',
-                  style: TextStyle(color: color, fontWeight: FontWeight.w800),
-                )
-              : Icon(Icons.circle_outlined, color: scheme.outline),
-        );
-      }).toList(),
-    );
-  }
-}
-
-class _ProgressPill extends StatelessWidget {
-  const _ProgressPill({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: Colors.white.withValues(alpha: 0.86)),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
       ),
     );
   }
 }
 
-class _SubjectProgressCard extends StatelessWidget {
-  const _SubjectProgressCard({
-    required this.subject,
-    required this.completed,
-    required this.total,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String subject;
-  final int completed;
-  final int total;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final progress = total == 0 ? 0.0 : completed / total;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: '$subject, $completed of $total checkpoints complete',
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        width: 205,
-        decoration: BoxDecoration(
-          color: selected ? colorScheme.primaryContainer : colorScheme.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected
-                ? colorScheme.primary.withValues(alpha: 0.55)
-                : colorScheme.outlineVariant,
-            width: selected ? 1.5 : 1,
-          ),
-          boxShadow: [
-            if (selected)
-              BoxShadow(
-                color: colorScheme.primary.withValues(alpha: 0.1),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(20),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        selected
-                            ? Icons.menu_book_rounded
-                            : Icons.auto_stories_outlined,
-                        size: 17,
-                        color: colorScheme.primary,
-                      ),
-                      const Spacer(),
-                      Text(
-                        '$completed/$total',
-                        style: TextStyle(
-                          color: colorScheme.primary,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 7),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        subject,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              height: 1.1,
-                            ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 7),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: progress,
-                      minHeight: 5,
-                      backgroundColor: colorScheme.onSurface.withValues(
-                        alpha: 0.08,
-                      ),
-                      color: colorScheme.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A single checkpoint row on the roadmap.
+/// A compact level tile on the roadmap.
 class _RoadmapNodeTile extends StatelessWidget {
   const _RoadmapNodeTile({
     super.key,
     required this.node,
+    required this.levelNumber,
     required this.status,
     required this.isCompleted,
-    required this.isLast,
-    required this.strings,
+    required this.isAmharic,
     required this.onTap,
   });
 
   final RoadmapNode node;
+  final int levelNumber;
   final RoadmapNodeStatus status;
   final bool isCompleted;
-  final bool isLast;
-  final AppStrings strings;
+  final bool isAmharic;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final accent = node.accentColor ?? colorScheme.primary;
-
-    bool isActive;
-    Color bgColor;
-    Color textColor;
-    IconData statusIcon;
-    Color iconColor;
+    final isOpen = status == RoadmapNodeStatus.active && !isCompleted;
+    final isFailed = status == RoadmapNodeStatus.failed;
+    late final Color backgroundColor;
+    late final Color foregroundColor;
+    late final Color borderColor;
+    late final Color markerColor;
+    late final IconData statusIcon;
 
     if (isCompleted) {
-      isActive = false;
-      bgColor = accent.withValues(alpha: 0.10);
-      textColor = accent;
-      statusIcon = Icons.check_circle_rounded;
-      iconColor = accent;
-    } else if (status == RoadmapNodeStatus.active) {
-      isActive = true;
-      bgColor = colorScheme.primaryContainer;
-      textColor = colorScheme.onPrimaryContainer;
+      backgroundColor = accent.withValues(alpha: 0.09);
+      foregroundColor = accent;
+      borderColor = accent.withValues(alpha: 0.25);
+      markerColor = accent.withValues(alpha: 0.14);
+      statusIcon = Icons.check_rounded;
+    } else if (isOpen) {
+      backgroundColor = colorScheme.primaryContainer;
+      foregroundColor = colorScheme.onPrimaryContainer;
+      borderColor = colorScheme.primary.withValues(alpha: 0.38);
+      markerColor = colorScheme.primary.withValues(alpha: 0.14);
       statusIcon = Icons.play_arrow_rounded;
-      iconColor = colorScheme.onPrimaryContainer;
-    } else if (status == RoadmapNodeStatus.failed) {
-      isActive = true; // can retry
-      bgColor = Colors.red.withValues(alpha: 0.10);
-      textColor = Colors.red.shade800;
-      statusIcon = Icons.cancel_rounded;
-      iconColor = Colors.red.shade800;
+    } else if (isFailed) {
+      backgroundColor = Colors.red.withValues(alpha: 0.08);
+      foregroundColor = Colors.red.shade800;
+      borderColor = Colors.red.withValues(alpha: 0.25);
+      markerColor = Colors.red.withValues(alpha: 0.12);
+      statusIcon = Icons.refresh_rounded;
     } else {
-      isActive = false;
-      bgColor = colorScheme.surfaceContainerLowest;
-      textColor = colorScheme.onSurfaceVariant;
+      backgroundColor = colorScheme.surfaceContainerLow;
+      foregroundColor = colorScheme.onSurfaceVariant;
+      borderColor = colorScheme.outlineVariant.withValues(alpha: 0.65);
+      markerColor = colorScheme.surfaceContainerHighest;
       statusIcon = Icons.lock_rounded;
-      iconColor = colorScheme.onSurfaceVariant;
     }
 
-    return Container(
-          margin: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.md,
-            vertical: AppDimensions.xs,
+    return Material(
+      color: backgroundColor,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Ink(
+          height: 104,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: backgroundColor,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: borderColor),
           ),
           child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Material(
-                color: bgColor,
-                borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
-                  onTap: onTap,
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppDimensions.md),
-                    child: Row(
-                      children: [
-                        // Node content
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    width: 40,
-                                    height: 40,
-                                    decoration: BoxDecoration(
-                                      color: isActive
-                                          ? accent.withValues(alpha: 0.15)
-                                          : colorScheme.surfaceContainerLowest,
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Icon(
-                                      statusIcon,
-                                      color: iconColor,
-                                      size: 20,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          node.title,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 14,
-                                            color: textColor,
-                                          ),
-                                        ),
-                                        if (node.description != null &&
-                                            node.description!.isNotEmpty) ...[
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            node.description!,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              color: textColor.withValues(
-                                                alpha: 0.7,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                  if (isCompleted)
-                                    Icon(
-                                      Icons.done_rounded,
-                                      color: accent,
-                                      size: 18,
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              if (status == RoadmapNodeStatus.active &&
-                                  !isCompleted)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: accent.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(
-                                      color: accent.withValues(alpha: 0.4),
-                                      width: 1,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.play_arrow_rounded,
-                                        size: 12,
-                                        color: accent,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        strings.roadmapActive,
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w800,
-                                          color: accent,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              else if (isCompleted)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primary.withValues(
-                                      alpha: 0.1,
-                                    ),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.done_rounded,
-                                        size: 12,
-                                        color: AppColors.primary,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        strings.roadmapCompleted,
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w800,
-                                          color: AppColors.primary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              else if (status == RoadmapNodeStatus.failed)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.red.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(
-                                      color: Colors.red.withValues(alpha: 0.4),
-                                      width: 1,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.cancel_rounded,
-                                        size: 12,
-                                        color: Colors.red.shade800,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'Retry',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w800,
-                                          color: Colors.red.shade800,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              else
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: colorScheme.surfaceContainerLowest,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.lock_rounded,
-                                        size: 12,
-                                        color: colorScheme.onSurfaceVariant,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        strings.roadmapLocked,
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w800,
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
+              Row(
+                children: [
+                  Text(
+                    '${isAmharic ? 'ደረጃ' : 'LEVEL'} '
+                    '${levelNumber.toString().padLeft(2, '0')}',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: foregroundColor,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.8,
                     ),
                   ),
+                  const Spacer(),
+                  if (isOpen)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: markerColor,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(statusIcon, color: foregroundColor, size: 14),
+                          const SizedBox(width: 3),
+                          Text(
+                            isAmharic ? 'ክፍት' : 'OPEN',
+                            style: TextStyle(
+                              color: foregroundColor,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        color: markerColor,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(statusIcon, color: foregroundColor, size: 15),
+                    ),
+                ],
+              ),
+              Text(
+                node.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: foregroundColor,
+                  fontSize: 14,
+                  height: 1.15,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ],
           ),
-        )
-        .animate()
-        .fade(duration: 400.ms, delay: (indexDelay * 60).ms)
-        .slideY(
-          begin: 0.1,
-          end: 0,
-          duration: 500.ms,
-          delay: (indexDelay * 60).ms,
-        );
-  }
-
-  int get indexDelay {
-    // Simple deterministic delay based on node order (used for stagger).
-    return 0;
+        ),
+      ),
+    ).animate().fade(duration: 280.ms, delay: ((levelNumber - 1) * 25).ms);
   }
 }
 

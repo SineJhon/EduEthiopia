@@ -357,10 +357,12 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                     _selectedResourceSubject != null)
             ? IconButton(
                 tooltip: 'Back',
-                onPressed: () => setState(() {
-                  _selectedNoteSubject = null;
-                  _selectedResourceSubject = null;
-                }),
+                onPressed: widget.resumeSubject != null
+                    ? () => Navigator.of(context).pop()
+                    : () => setState(() {
+                        _selectedNoteSubject = null;
+                        _selectedResourceSubject = null;
+                      }),
                 icon: const Icon(Icons.arrow_back_rounded),
               )
             : null,
@@ -584,13 +586,15 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                             }
                             if (widget.module == LearningModule.midExams &&
                                 _selectedResourceSubject != null) {
-                              final file = MidExamCatalog.filesFor(
-                                _categoryName,
-                                _selectedResourceSubject!,
-                              ).firstWhere(
-                                (candidate) =>
-                                    MidExamCatalog.titleFor(candidate) == item,
-                              );
+                              final file =
+                                  MidExamCatalog.filesFor(
+                                    _categoryName,
+                                    _selectedResourceSubject!,
+                                  ).firstWhere(
+                                    (candidate) =>
+                                        MidExamCatalog.titleFor(candidate) ==
+                                        item,
+                                  );
                               slideFadePush<void>(
                                 context,
                                 (_) => PdfReaderScreen(
