@@ -1,7 +1,7 @@
 // Data models for the gamified Study Roadmap (Mind Map).
 // The roadmap turns the app's existing subjects, notes, and quizzes into a
-// linear, gated learning journey: department → week → subject → units →
-// mid-terms → finals. Progress is persisted locally so students can resume.
+// linear, gated learning journey: department → subject → units → checkpoints.
+// Progress is persisted locally so students can resume.
 
 import 'package:flutter/material.dart';
 
@@ -9,7 +9,6 @@ import 'package:flutter/material.dart';
 class RoadmapNode {
   const RoadmapNode({
     required this.id,
-    required this.week,
     required this.subject,
     required this.type,
     required this.title,
@@ -20,30 +19,35 @@ class RoadmapNode {
     this.accentColor,
   });
 
-  /// Stable node identifier, e.g. `week1_subject_notes`.
+  /// Stable node identifier, e.g. `subject_notes`.
   final String id;
-  /// 1-based week number this node belongs to.
-  final int week;
+
   /// Subject this node belongs to.
   final String subject;
+
   /// What kind of checkpoint this is.
   final RoadmapNodeType type;
+
   /// Display title.
   final String title;
+
   /// Short subtitle / hint shown under the title.
   final String? description;
+
   /// Quiz unit id when [type] is practice or note-linked content.
   final String? unitId;
-  /// Position within the week (used to order nodes).
+
+  /// Position in the roadmap (used to order nodes).
   final int orderIndex;
+
   /// Icon for the node (defaults by type if null).
   final IconData? nodeIcon;
+
   /// Accent color for the node (defaults by type if null).
   final Color? accentColor;
 
   RoadmapNode copyWith({
     String? id,
-    int? week,
     String? subject,
     RoadmapNodeType? type,
     String? title,
@@ -55,7 +59,6 @@ class RoadmapNode {
   }) {
     return RoadmapNode(
       id: id ?? this.id,
-      week: week ?? this.week,
       subject: subject ?? this.subject,
       type: type ?? this.type,
       title: title ?? this.title,
@@ -72,10 +75,13 @@ class RoadmapNode {
 enum RoadmapNodeType {
   /// Read the subject's integrated study note / module PDF.
   integratedNote,
+
   /// Practice quiz for a unit (gated by passing score).
   practiceQuiz,
+
   /// Mid-term exam question collection (halfway gate).
   midExam,
+
   /// Final exams (end gate).
   finalExam,
 }
@@ -84,10 +90,13 @@ enum RoadmapNodeType {
 enum RoadmapNodeStatus {
   /// Not yet unlocked.
   locked,
+
   /// Currently available to study / attempt.
   active,
+
   /// Completed successfully.
   completed,
+
   /// Attempted but did not meet the passing threshold (can retry).
   failed,
 }
@@ -96,14 +105,12 @@ enum RoadmapNodeStatus {
 class StudyPlan {
   const StudyPlan({
     required this.department,
-    required this.currentWeek,
     required this.completedNodeIds,
     required this.quizScoresByUnit,
     this.xp = 0,
     this.level = 1,
     this.streak = 0,
     this.lastStudyDate,
-    this.studyDaysPerWeek = 7,
     this.isRoadmapStarted = false,
     this.midExamUnlocked = false,
     this.finalsUnlocked = false,
@@ -112,26 +119,31 @@ class StudyPlan {
 
   /// Department the student chose (Freshman / Pre-Engineering / Others).
   final String department;
-  /// Current 1-based week index.
-  final int currentWeek;
+
   /// IDs of nodes the student has completed.
   final Set<String> completedNodeIds;
+
   /// Best percentage score per unit id.
   final Map<String, double> quizScoresByUnit;
+
   /// Total experience points earned.
   final int xp;
+
   /// Current level derived from XP.
   final int level;
+
   /// Consecutive days studied.
   final int streak;
+
   /// Last date the student studied (ISO string).
   final String? lastStudyDate;
-  /// Preferred number of study days within each roadmap week (1-7).
-  final int studyDaysPerWeek;
+
   /// Whether the roadmap journey has been started.
   final bool isRoadmapStarted;
+
   /// Whether the mid-term collection has been unlocked.
   final bool midExamUnlocked;
+
   /// Whether finals have been unlocked.
   final bool finalsUnlocked;
 
@@ -146,14 +158,12 @@ class StudyPlan {
 
   StudyPlan copyWith({
     String? department,
-    int? currentWeek,
     Set<String>? completedNodeIds,
     Map<String, double>? quizScoresByUnit,
     int? xp,
     int? level,
     int? streak,
     String? lastStudyDate,
-    int? studyDaysPerWeek,
     bool? isRoadmapStarted,
     bool? midExamUnlocked,
     bool? finalsUnlocked,
@@ -161,14 +171,14 @@ class StudyPlan {
   }) {
     return StudyPlan(
       department: department ?? this.department,
-      currentWeek: currentWeek ?? this.currentWeek,
-      completedNodeIds: completedNodeIds ?? Set<String>.from(this.completedNodeIds),
-      quizScoresByUnit: quizScoresByUnit ?? Map<String, double>.from(this.quizScoresByUnit),
+      completedNodeIds:
+          completedNodeIds ?? Set<String>.from(this.completedNodeIds),
+      quizScoresByUnit:
+          quizScoresByUnit ?? Map<String, double>.from(this.quizScoresByUnit),
       xp: xp ?? this.xp,
       level: level ?? this.level,
       streak: streak ?? this.streak,
       lastStudyDate: lastStudyDate ?? this.lastStudyDate,
-      studyDaysPerWeek: studyDaysPerWeek ?? this.studyDaysPerWeek,
       isRoadmapStarted: isRoadmapStarted ?? this.isRoadmapStarted,
       midExamUnlocked: midExamUnlocked ?? this.midExamUnlocked,
       finalsUnlocked: finalsUnlocked ?? this.finalsUnlocked,
@@ -179,14 +189,12 @@ class StudyPlan {
   Map<String, dynamic> toJson() {
     return {
       'department': department,
-      'currentWeek': currentWeek,
       'completedNodeIds': completedNodeIds.toList(),
       'quizScoresByUnit': quizScoresByUnit,
       'xp': xp,
       'level': level,
       'streak': streak,
       'lastStudyDate': lastStudyDate,
-      'studyDaysPerWeek': studyDaysPerWeek,
       'isRoadmapStarted': isRoadmapStarted,
       'midExamUnlocked': midExamUnlocked,
       'finalsUnlocked': finalsUnlocked,
@@ -197,27 +205,25 @@ class StudyPlan {
   factory StudyPlan.fromJson(Map<String, dynamic> json) {
     return StudyPlan(
       department: json['department'] as String? ?? 'Freshman',
-      currentWeek: (json['currentWeek'] as num?)?.toInt() ?? 1,
-      completedNodeIds: (json['completedNodeIds'] as List<dynamic>?)
+      completedNodeIds:
+          (json['completedNodeIds'] as List<dynamic>?)
               ?.cast<String>()
               .toSet() ??
           <String>{},
-      quizScoresByUnit: (json['quizScoresByUnit'] as Map<String, dynamic>?)
-              ?.map((k, v) => MapEntry(k, (v as num).toDouble())) ??
+      quizScoresByUnit:
+          (json['quizScoresByUnit'] as Map<String, dynamic>?)?.map(
+            (k, v) => MapEntry(k, (v as num).toDouble()),
+          ) ??
           <String, double>{},
       xp: (json['xp'] as num?)?.toInt() ?? 0,
       level: (json['level'] as num?)?.toInt() ?? 1,
       streak: (json['streak'] as num?)?.toInt() ?? 0,
       lastStudyDate: json['lastStudyDate'] as String?,
-      studyDaysPerWeek: ((json['studyDaysPerWeek'] as num?)?.toInt() ?? 7)
-          .clamp(1, 7)
-          .toInt(),
       isRoadmapStarted: json['isRoadmapStarted'] as bool? ?? false,
       midExamUnlocked: json['midExamUnlocked'] as bool? ?? false,
       finalsUnlocked: json['finalsUnlocked'] as bool? ?? false,
-      earnedBadgeIds: (json['earnedBadgeIds'] as List<dynamic>?)
-              ?.cast<String>()
-              .toSet() ??
+      earnedBadgeIds:
+          (json['earnedBadgeIds'] as List<dynamic>?)?.cast<String>().toSet() ??
           <String>{},
     );
   }
@@ -289,10 +295,10 @@ class RoadmapBadges {
     xpReward: 15,
   );
 
-  static final weekWarrior = RoadmapBadge(
-    id: 'week_warrior',
-    title: 'Week Warrior',
-    description: 'Complete all checkpoints in a single week.',
+  static final subjectFinisher = RoadmapBadge(
+    id: 'subject_finisher',
+    title: 'Subject Finisher',
+    description: 'Complete every checkpoint in a subject.',
     icon: Icons.local_fire_department_rounded,
     color: const Color(0xFFA46B26),
     xpReward: 25,
@@ -339,7 +345,7 @@ class RoadmapBadges {
     firstNote,
     firstQuiz,
     firstPass,
-    weekWarrior,
+    subjectFinisher,
     midTermConqueror,
     finalBoss,
     streak3,
@@ -365,10 +371,13 @@ class RoadmapThresholds {
 
   /// XP awarded for completing a note read.
   static const int xpReadNote = 10;
+
   /// XP awarded for passing a practice quiz.
   static const int xpPassQuiz = 25;
+
   /// XP awarded for unlocking mid-term.
   static const int xpMidTerm = 50;
+
   /// XP awarded for completing finals.
   static const int xpFinals = 100;
 }

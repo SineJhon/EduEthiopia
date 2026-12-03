@@ -1,6 +1,6 @@
 // Service that builds the gamified roadmap and enforces gating rules.
 // It converts the app's existing subjects (courseSubjectsByDepartment) and
-// quiz units (quizUnitsBySubject) into a linear week-by-week journey with
+// quiz units (quizUnitsBySubject) into a linear learning journey with
 // checkpoints: notes → practice quiz → next unit → mid-term → finals.
 // Progress is persisted locally so students can resume where they left off.
 
@@ -19,7 +19,7 @@ const String _legacyRoadmapFileName = 'eduethiopia_roadmap_progress.json';
 
 /// Builds a roadmap for a [department] as a list of [RoadmapNode].
 ///
-/// Structure per subject (one subject per week):
+/// Structure per subject:
 ///   - Node A: Integrated study note (read)
 ///   - Node B..N: Practice quiz per unit (sequential, gated by passing score)
 ///
@@ -65,51 +65,48 @@ class RoadmapService {
 
     final nodes = <RoadmapNode>[];
     int order = 0;
-    int week = 1;
-
     for (final subject in subjects) {
+      final subjectSlug = _slug(subject);
       final units = quizUnitsForSubject(subject);
 
       // ── Node A: read the subject's integrated note / module ──────────────
-      nodes.add(_node(
-        id: 'w${week}_${_slug(subject)}_note',
-        week: week,
-        subject: subject,
-        type: RoadmapNodeType.integratedNote,
-        title: '$subject Study Notes',
-        description: 'Read the integrated $subject notes',
-        unitId: null,
-        orderIndex: order++,
-        icon: Icons.menu_book_rounded,
-        color: const Color(0xFF356B9A),
-      ));
+      nodes.add(
+        _node(
+          id: '${subjectSlug}_note',
+          subject: subject,
+          type: RoadmapNodeType.integratedNote,
+          title: '$subject Study Notes',
+          description: 'Read the integrated $subject notes',
+          unitId: null,
+          orderIndex: order++,
+          icon: Icons.menu_book_rounded,
+          color: const Color(0xFF356B9A),
+        ),
+      );
 
       // ── Nodes B..N: one practice quiz per unit, gated sequentially ──────
       for (final unit in units) {
-        nodes.add(_node(
-          id: 'w${week}_${_slug(subject)}_${unit.unitId}',
-          week: week,
-          subject: subject,
-          type: RoadmapNodeType.practiceQuiz,
-          title: unit.title,
-          description: 'Unit ${_unitNumber(unit.unitId)} practice',
-          unitId: unit.unitId,
-          orderIndex: order++,
-          icon: Icons.quiz_rounded,
-          color: const Color(0xFF79508E),
-        ));
+        nodes.add(
+          _node(
+            id: '${subjectSlug}_${unit.unitId}',
+            subject: subject,
+            type: RoadmapNodeType.practiceQuiz,
+            title: unit.title,
+            description: 'Unit ${_unitNumber(unit.unitId)} practice',
+            unitId: unit.unitId,
+            orderIndex: order++,
+            icon: Icons.quiz_rounded,
+            color: const Color(0xFF79508E),
+          ),
+        );
       }
-
-      week++;
     }
 
     // ── Mid-term checkpoint at the halfway point ─────────────────────────
-    final midWeek = (week ~/ 2).clamp(1, week - 1);
     nodes.insert(
       (nodes.length * 0.5).round(),
       _node(
         id: 'midterm_checkpoint',
-        week: midWeek,
         subject: 'Mid Exams',
         type: RoadmapNodeType.midExam,
         title: 'Mid-Term Exam Collection',
@@ -125,7 +122,6 @@ class RoadmapService {
     nodes.add(
       _node(
         id: 'finals_checkpoint',
-        week: week,
         subject: 'Final Exams',
         type: RoadmapNodeType.finalExam,
         title: 'Final Exams',
@@ -142,7 +138,6 @@ class RoadmapService {
 
   RoadmapNode _node({
     required String id,
-    required int week,
     required String subject,
     required RoadmapNodeType type,
     required String title,
@@ -154,7 +149,6 @@ class RoadmapService {
   }) {
     return RoadmapNode(
       id: id,
-      week: week,
       subject: subject,
       type: type,
       title: title,
@@ -182,19 +176,26 @@ class RoadmapService {
     try {
       final file = await _fileFor(department);
       if (!await file.exists()) {
-        final legacy = File('${(await _documents).path}/$_legacyRoadmapFileName');
+        final legacy = File(
+          '${(await _documents).path}/$_legacyRoadmapFileName',
+        );
         if (!await legacy.exists()) return _freshPlan(department);
         final legacyJson = jsonDecode(await legacy.readAsString());
         if (legacyJson is! Map<String, dynamic>) return _freshPlan(department);
-        final legacyPlan = StudyPlan.fromJson(legacyJson);
+        final legacyPlan = _migrateLegacyNodeIds(
+          StudyPlan.fromJson(legacyJson),
+        );
         if (legacyPlan.department != department) return _freshPlan(department);
         await savePlan(legacyPlan);
         return legacyPlan;
       }
       final json = jsonDecode(await file.readAsString());
       if (json is! Map<String, dynamic>) return _freshPlan(department);
-      final plan = StudyPlan.fromJson(json);
-      return plan.department == department ? plan : _freshPlan(department);
+      final storedPlan = StudyPlan.fromJson(json);
+      if (storedPlan.department != department) return _freshPlan(department);
+      final plan = _migrateLegacyNodeIds(storedPlan);
+      if (!identical(plan, storedPlan)) await savePlan(plan);
+      return plan;
     } catch (_) {
       return _freshPlan(department);
     }
@@ -211,18 +212,50 @@ class RoadmapService {
   }
 
   StudyPlan _freshPlan(String department) => StudyPlan(
-        department: department,
-        currentWeek: 1,
-        completedNodeIds: <String>{},
-        quizScoresByUnit: <String, double>{},
-        xp: 0,
-        level: 1,
-        streak: 0,
-        isRoadmapStarted: false,
-        midExamUnlocked: false,
-        finalsUnlocked: false,
-        earnedBadgeIds: <String>{},
-      );
+    department: department,
+    completedNodeIds: <String>{},
+    quizScoresByUnit: <String, double>{},
+    xp: 0,
+    level: 1,
+    streak: 0,
+    isRoadmapStarted: false,
+    midExamUnlocked: false,
+    finalsUnlocked: false,
+    earnedBadgeIds: <String>{},
+  );
+
+  StudyPlan _migrateLegacyNodeIds(StudyPlan plan) {
+    final legacyIds = <String, String>{};
+    final subjects = courseSubjectsForDepartment(plan.department);
+    for (var index = 0; index < subjects.length; index++) {
+      final subject = subjects[index];
+      final slug = _slug(subject);
+      final oldPrefix = 'w${index + 1}_$slug';
+      legacyIds['${oldPrefix}_note'] = '${slug}_note';
+      for (final unit in quizUnitsForSubject(subject)) {
+        legacyIds['${oldPrefix}_${unit.unitId}'] = '${slug}_${unit.unitId}';
+      }
+    }
+
+    final completedNodeIds = plan.completedNodeIds
+        .map((id) => legacyIds[id] ?? id)
+        .toSet();
+    final earnedBadgeIds = Set<String>.from(plan.earnedBadgeIds);
+    if (earnedBadgeIds.remove('week_warrior')) {
+      earnedBadgeIds.add(RoadmapBadges.subjectFinisher.id);
+    }
+    final unchangedNodes =
+        completedNodeIds.length == plan.completedNodeIds.length &&
+        completedNodeIds.containsAll(plan.completedNodeIds);
+    final unchangedBadges =
+        earnedBadgeIds.length == plan.earnedBadgeIds.length &&
+        earnedBadgeIds.containsAll(plan.earnedBadgeIds);
+    if (unchangedNodes && unchangedBadges) return plan;
+    return plan.copyWith(
+      completedNodeIds: completedNodeIds,
+      earnedBadgeIds: earnedBadgeIds,
+    );
+  }
 
   // ═══════════════════════════════════════════════════════════════════════════
   // Gate / status computation
@@ -245,7 +278,8 @@ class RoadmapService {
     final prev = nodes[index - 1];
 
     // ── Same-subject chain must be sequential ─────────────────────────────
-    final sameSubjectChain = prev.subject == node.subject ||
+    final sameSubjectChain =
+        prev.subject == node.subject ||
         (prev.type == RoadmapNodeType.integratedNote &&
             node.type == RoadmapNodeType.practiceQuiz &&
             prev.subject == node.subject);
@@ -260,9 +294,11 @@ class RoadmapService {
       if (node.type == RoadmapNodeType.practiceQuiz) {
         final prevQuizIndex = nodes
             .sublist(0, index)
-            .lastIndexWhere((n) =>
-                n.type == RoadmapNodeType.practiceQuiz &&
-                n.subject == node.subject);
+            .lastIndexWhere(
+              (n) =>
+                  n.type == RoadmapNodeType.practiceQuiz &&
+                  n.subject == node.subject,
+            );
 
         if (prevQuizIndex != -1) {
           final prevUnitId = nodes[prevQuizIndex].unitId;
@@ -287,10 +323,16 @@ class RoadmapService {
 
     // Mid-term: unlocks after 50% of note nodes are completed.
     if (node.type == RoadmapNodeType.midExam) {
-      final noteCount =
-          nodes.where((n) => n.type == RoadmapNodeType.integratedNote).length;
-      final completedNotes = plan.completedNodeIds.where((id) =>
-          nodes.any((n) => n.id == id && n.type == RoadmapNodeType.integratedNote)).length;
+      final noteCount = nodes
+          .where((n) => n.type == RoadmapNodeType.integratedNote)
+          .length;
+      final completedNotes = plan.completedNodeIds
+          .where(
+            (id) => nodes.any(
+              (n) => n.id == id && n.type == RoadmapNodeType.integratedNote,
+            ),
+          )
+          .length;
       if (completedNotes < (noteCount ~/ 2)) {
         return RoadmapNodeStatus.locked;
       }
@@ -299,8 +341,9 @@ class RoadmapService {
 
     // Finals: unlocks only when everything before is completed.
     if (node.type == RoadmapNodeType.finalExam) {
-      final allBefore =
-          nodes.sublist(0, index).every((n) => plan.completedNodeIds.contains(n.id));
+      final allBefore = nodes
+          .sublist(0, index)
+          .every((n) => plan.completedNodeIds.contains(n.id));
       if (!allBefore) return RoadmapNodeStatus.locked;
       return RoadmapNodeStatus.active;
     }
@@ -386,12 +429,17 @@ class RoadmapService {
         break;
     }
 
-    // Badge: Week Warrior - all checkpoints in the same week completed
-    final weekNodes = nodes.where((n) => n.week == node.week).toList();
-    final weekCompleted = weekNodes.every((n) => completed.contains(n.id));
-    if (weekCompleted && !earned.contains('week_warrior')) {
-      earned.add('week_warrior');
-      newBadges.add(RoadmapBadges.weekWarrior);
+    // Badge: finish every checkpoint belonging to one subject.
+    final subjectNodes = nodes.where((n) => n.subject == node.subject).toList();
+    final subjectCompleted = subjectNodes.every(
+      (n) => completed.contains(n.id),
+    );
+    if (node.type != RoadmapNodeType.midExam &&
+        node.type != RoadmapNodeType.finalExam &&
+        subjectCompleted &&
+        !earned.contains(RoadmapBadges.subjectFinisher.id)) {
+      earned.add(RoadmapBadges.subjectFinisher.id);
+      newBadges.add(RoadmapBadges.subjectFinisher);
     }
 
     // Badge: Streak milestones
@@ -476,10 +524,7 @@ class RoadmapService {
         .split('T')
         .first;
     final newStreak = plan.lastStudyDate == yesterday ? plan.streak + 1 : 1;
-    return plan.copyWith(
-      streak: newStreak,
-      lastStudyDate: today,
-    );
+    return plan.copyWith(streak: newStreak, lastStudyDate: today);
   }
 
   /// Check in once per local calendar day and reward the study habit.

@@ -4,7 +4,7 @@ import 'department_selection_screen.dart';
 
 /// Mind Map entry point — now a gamified study roadmap.
 ///
-/// Tapping this from the dashboard opens a week-by-week learning journey:
+/// Tapping this from the dashboard opens a guided learning journey:
 /// department → subject → integrated notes → practice quizzes → mid-terms →
 /// finals. Each checkpoint is gated: students must pass a unit quiz (>=70%)
 /// before the next one unlocks.
