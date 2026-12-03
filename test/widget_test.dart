@@ -259,25 +259,103 @@ void main() {
   testWidgets('Communicative English integrated notes load offline', (
     WidgetTester tester,
   ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(
-      const MaterialApp(home: CommunicativeEnglishNotesScreen()),
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const CommunicativeEnglishNotesScreen(),
+                  ),
+                ),
+                child: const Text('Roadmap'),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
-    await tester.pumpAndSettle();
+    await tester.tap(find.text('Roadmap'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
 
     expect(
       find.text('Communicative English Language Skills I'),
       findsOneWidget,
     );
     expect(find.text('Unit 1 - Study Skills'), findsOneWidget);
-    expect(find.text('Unit 5 - Population'), findsOneWidget);
-
-    await tester.tap(find.text('Unit 1 - Study Skills'));
-    await tester.pumpAndSettle();
+    expect(find.text('Unit 5 - Population'), findsNothing);
+    expect(find.text('1 / 5'), findsOneWidget);
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.byKey(const ValueKey('notes-previous-unit')),
+          )
+          .onPressed,
+      isNull,
+    );
 
     expect(
       find.text('1.1 Listening: What is a lecture? and effective note-taking'),
-      findsOneWidget,
+      findsWidgets,
     );
+    expect(find.text('Why note-taking matters'), findsOneWidget);
+    expect(find.text('TOPICS'), findsNothing);
+    expect(find.byKey(const ValueKey('notes-topic-chip-1')), findsNothing);
+    expect(find.byType(SelectionArea), findsOneWidget);
+
+    final selectableNote = find.text('Why note-taking matters');
+    await tester.ensureVisible(selectableNote);
+    await tester.longPress(selectableNote);
+    await tester.pump();
+    expect(find.text('Copy'), findsOneWidget);
+
+    final highlightButton = find.byTooltip('Highlight as key idea').first;
+    await tester.ensureVisible(highlightButton);
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(highlightButton);
+    await tester.pump();
+    expect(find.text('KEY IDEA'), findsOneWidget);
+
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const ValueKey('notes-next-unit')))
+          .onPressed,
+      isNotNull,
+    );
+
+    for (var index = 0; index < 4; index++) {
+      await tester.tap(find.byKey(const ValueKey('notes-next-unit')));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('${index + 2} / 5'), findsOneWidget);
+    }
+    expect(find.text('5 / 5'), findsOneWidget);
+    expect(find.text('Unit 5 - Population'), findsOneWidget);
+    expect(find.text('Unit 1 - Study Skills'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('notes-previous-unit')));
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('4 / 5'), findsOneWidget);
+    expect(find.text('Unit 4 - Wildlife'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('notes-next-unit')));
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('5 / 5'), findsOneWidget);
+    final exitButton = find.byKey(const ValueKey('notes-exit'));
+    expect(find.text('Exit'), findsOneWidget);
+    expect(tester.widget<FilledButton>(exitButton).onPressed, isNotNull);
+    await tester.tap(exitButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Roadmap'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('focused unit notes return directly to the roadmap', (
