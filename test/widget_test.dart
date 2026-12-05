@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:eduethiopia/app.dart';
 import 'package:eduethiopia/core/final_exam_catalog.dart';
+import 'package:eduethiopia/core/mid_exam_catalog.dart';
 import 'package:eduethiopia/core/theme/app_theme.dart';
 import 'package:eduethiopia/core/study_notes_catalog.dart';
 import 'package:eduethiopia/features/ai/ai_assistant_screen.dart';
@@ -334,6 +335,43 @@ void main() {
     await tester.pump();
 
     expect(find.byTooltip('Download PDF'), findsNothing);
+  });
+
+  testWidgets('Physical Fitness mid exams are listed and open', (
+    WidgetTester tester,
+  ) async {
+    const subject = 'Physical Fitness';
+    const files = ['AMU 2017.pdf', 'HU 2011.pdf', 'JU 2012.pdf'];
+    expect(MidExamCatalog.filesFor('Freshman', subject), files);
+    for (final file in files) {
+      final data = await rootBundle.load(
+        MidExamCatalog.assetPath('Freshman', subject, file),
+      );
+      expect(data.lengthInBytes, greaterThan(0));
+    }
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: LearningModuleScreen(
+          module: LearningModule.midExams,
+          category: 'Freshman',
+          resumeSubject: subject,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('AMU 2017'), findsOneWidget);
+    expect(find.text('HU 2011'), findsOneWidget);
+    expect(find.text('JU 2012'), findsOneWidget);
+    await tester.tap(find.text('AMU 2017'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+
+    expect(find.byType(PdfReaderScreen), findsOneWidget);
+    expect(find.byTooltip('Download PDF'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('final exam papers open for the selected subject', (

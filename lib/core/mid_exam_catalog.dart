@@ -36,6 +36,7 @@ abstract final class MidExamCatalog {
         'Gdu collection.pdf', 'HmU collection.pdf', 'HWU collection.pdf',
         'JU collection.pdf', 'WKU.pdf', 'WSU collection.pdf',
       ],
+      'Physical Fitness': ['AMU 2017.pdf', 'HU 2011.pdf', 'JU 2012.pdf'],
     },
     'Pre-Engineering': {
       'Anthropology': [
