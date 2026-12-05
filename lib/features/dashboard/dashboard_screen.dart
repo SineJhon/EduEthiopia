@@ -542,180 +542,353 @@ class _StudyPassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final displayName = (userName?.trim().isNotEmpty ?? false)
+        ? userName!.trim()
+        : (isAmharic ? 'ተማሪ' : 'Student');
+    final displayUniversity = (university?.trim().isNotEmpty ?? false)
+        ? university!.trim()
+        : (isAmharic ? 'ዩኒቨርሲቲ' : 'University');
 
-    return Container(
-      height: 150,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF173B2C) : const Color(0xFF176246),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark
-              ? colorScheme.outlineVariant
-              : Colors.white.withValues(alpha: 0.22),
+    return Semantics(
+      container: true,
+      label: isAmharic
+          ? '$displayName፣ $displayUniversity፣ $categoryLabel'
+          : '$displayName, $displayUniversity, $categoryLabel',
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(26),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withValues(alpha: isDark ? 0.20 : 0.22),
+              blurRadius: 24,
+              offset: const Offset(0, 11),
+            ),
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.06),
+              blurRadius: 7,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: isDark ? 0.12 : 0.18),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -42,
-            top: -58,
-            child: Container(
-              width: 150,
-              height: 150,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.10),
-                  width: 18,
-                ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(26),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? const [Color(0xFF1B4933), Color(0xFF10291D)]
+                    : const [Color(0xFF16714C), Color(0xFF075638)],
+              ),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: isDark ? 0.16 : 0.23),
               ),
             ),
-          ),
-          Positioned(
-            right: 28,
-            bottom: -70,
-            child: Container(
-              width: 145,
-              height: 145,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: const Color(0xFFE3AF16).withValues(alpha: 0.16),
-                  width: 22,
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Stack(
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: 0.96),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.90),
-                        ),
-                      ),
-                      child: const Icon(
-                        Icons.person_rounded,
-                        color: Color(0xFF176246),
-                        size: 30,
+                Positioned(
+                  top: -64,
+                  right: -36,
+                  child: Container(
+                    width: 168,
+                    height: 168,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.07),
+                        width: 22,
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                  ),
+                ),
+                Positioned(
+                  bottom: -95,
+                  right: 58,
+                  child: Container(
+                    width: 174,
+                    height: 174,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: const Color(0xFFE3AF16).withValues(alpha: 0.11),
+                        width: 24,
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          Text(
-                            (userName?.trim().isNotEmpty ?? false)
-                                ? userName!.trim()
-                                : (isAmharic ? 'ተማሪ' : 'Student'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                          Container(
+                            width: 52,
+                            height: 52,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.15),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.3),
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.12),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.person_rounded,
                               color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w900,
+                              size: 30,
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            (university?.trim().isNotEmpty ?? false)
-                                ? university!.trim()
-                                : (isAmharic ? 'ዩኒቨርሲቲ' : 'University'),
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.72),
-                              fontSize: 10,
-                              height: 1.2,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  isAmharic ? 'እንኳን ደህና መጡ' : 'WELCOME BACK',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.78),
+                                    fontSize: 10,
+                                    letterSpacing: 1.15,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  displayName,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 25,
+                                    height: 1.08,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ],
                             ),
+                          ),
+                          const SizedBox(width: 10),
+                          _ProfileProgressRing(isAmharic: isAmharic),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _ProfileInfoChip(
+                            icon: Icons.school_rounded,
+                            label: displayUniversity,
+                          ),
+                          _ProfileInfoChip(
+                            icon: Icons.layers_rounded,
+                            label: categoryLabel,
+                            highlighted: true,
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      categoryLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.82),
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-                const Spacer(),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: onContinue,
-                  child: Container(
-                    height: 48,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.11),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.13),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            isAmharic
-                                ? 'ከቆመበት ይቀጥሉ'
-                                : 'Continue where you left off',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFE3AF16),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.arrow_forward_rounded,
-                            color: Color(0xFF123F30),
+                      const SizedBox(height: 18),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.local_fire_department_rounded,
+                            color: Color(0xFFFFD978),
                             size: 21,
                           ),
-                        ),
-                      ],
-                    ),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              isAmharic
+                                  ? 'የዛሬ ጥናትዎን ይጀምሩ'
+                                  : 'Start today’s study streak',
+                              maxLines: 2,
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.9),
+                                fontSize: 12,
+                                height: 1.2,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          _ProfileContinueButton(
+                            isAmharic: isAmharic,
+                            onTap: onContinue,
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileInfoChip extends StatelessWidget {
+  const _ProfileInfoChip({
+    required this.icon,
+    required this.label,
+    this.highlighted = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = highlighted ? const Color(0xFFFFE08A) : Colors.white;
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 220, minHeight: 36),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      decoration: BoxDecoration(
+        color: highlighted
+            ? const Color(0xFFE3AF16).withValues(alpha: 0.17)
+            : Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: foreground.withValues(alpha: highlighted ? 0.28 : 0.2),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: foreground),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: foreground,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _ProfileProgressRing extends StatelessWidget {
+  const _ProfileProgressRing({required this.isAmharic});
+
+  final bool isAmharic;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = isAmharic
+        ? 'የጥናት እድገት መረጃ አልተገኘም'
+        : 'Study progress is not available yet';
+    return Semantics(
+      label: label,
+      child: SizedBox(
+        width: 68,
+        height: 68,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            CircularProgressIndicator(
+              value: 0,
+              strokeWidth: 5,
+              backgroundColor: Colors.white.withValues(alpha: 0.2),
+              valueColor: const AlwaysStoppedAnimation<Color>(
+                Color(0xFFE3AF16),
+              ),
+            ),
+            Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    '—',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 17,
+                      height: 1,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    isAmharic ? 'ጥናት' : 'PROGRESS',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.78),
+                      fontSize: 7,
+                      letterSpacing: 0.45,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileContinueButton extends StatelessWidget {
+  const _ProfileContinueButton({required this.isAmharic, required this.onTap});
+
+  final bool isAmharic;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: isAmharic ? 'ከቆመበት ይቀጥሉ' : 'Continue where you left off',
+      child: Material(
+        color: const Color(0xFFE3AF16),
+        borderRadius: BorderRadius.circular(24),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(24),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  isAmharic ? 'ይቀጥሉ' : 'Continue',
+                  style: const TextStyle(
+                    color: Color(0xFF183D2F),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                const Icon(
+                  Icons.arrow_forward_rounded,
+                  color: Color(0xFF183D2F),
+                  size: 17,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

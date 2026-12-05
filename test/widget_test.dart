@@ -254,6 +254,35 @@ void main() {
     expect(find.text('University'), findsOneWidget);
   });
 
+  testWidgets('dashboard profile card fits long student details', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: DashboardScreen(
+          userName: 'Ayu Tesfaye Mekonnen',
+          university: 'Addis Ababa University',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('WELCOME BACK'), findsOneWidget);
+    expect(find.text('Ayu Tesfaye Mekonnen'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byTooltip('ወደ አማርኛ ቀይር'));
+    await tester.pumpAndSettle();
+    expect(find.text('እንኳን ደህና መጡ'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('learning sections render in light and dark themes', (
     WidgetTester tester,
   ) async {
