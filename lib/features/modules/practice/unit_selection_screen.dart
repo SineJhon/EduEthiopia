@@ -12,6 +12,7 @@ import 'quiz_screen.dart';
 class UnitSelectionScreen extends StatefulWidget {
   const UnitSelectionScreen({
     required this.subject,
+    this.displayTitle,
     this.isAmharic = false,
     this.initialUnitId,
     this.onUnitSelected,
@@ -19,6 +20,7 @@ class UnitSelectionScreen extends StatefulWidget {
   });
 
   final String subject;
+  final String? displayTitle;
   final bool isAmharic;
   final String? initialUnitId;
   final ValueChanged<String>? onUnitSelected;
@@ -78,7 +80,7 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(
-            widget.subject,
+            widget.displayTitle ?? widget.subject,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontWeight: FontWeight.w800),

@@ -238,6 +238,27 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
     }
   }
 
+  void _openCocPractice(String subject, String displayTitle) {
+    widget.onLocationChanged?.call({
+      'category': _categoryName,
+      'subject': subject,
+      'unitId': null,
+    });
+    slideFadePush<void>(
+      context,
+      (_) => UnitSelectionScreen(
+        subject: subject,
+        displayTitle: displayTitle,
+        isAmharic: _isAmharic,
+        onUnitSelected: (unitId) => widget.onLocationChanged?.call({
+          'category': _categoryName,
+          'subject': subject,
+          'unitId': unitId,
+        }),
+      ),
+    );
+  }
+
   List<String> _items() {
     if (widget.module == LearningModule.coc) return const [];
     return courseSubjectsForDepartment(_categoryName);
@@ -513,7 +534,15 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
             // Content list
             Expanded(
               child:
-                  widget.module == LearningModule.finalExams &&
+                  widget.module == LearningModule.coc
+                  ? _CocChoiceList(
+                      isAmharic: _isAmharic,
+                      onHealthTap: () =>
+                          _openCocPractice('Physical Fitness', 'Health'),
+                      onLawTap: () =>
+                          _openCocPractice('Moral and Civics', 'Law'),
+                    )
+                  : widget.module == LearningModule.finalExams &&
                       _selectedResourceSubject != null &&
                       _isLoadingFinalExams
                   ? const Center(child: CircularProgressIndicator())
@@ -1006,3 +1035,136 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
     return assets[course];
   }
 }
+
+class _CocChoiceList extends StatelessWidget {
+  const _CocChoiceList({
+    required this.isAmharic,
+    required this.onHealthTap,
+    required this.onLawTap,
+  });
+
+  final bool isAmharic;
+  final VoidCallback onHealthTap;
+  final VoidCallback onLawTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return ListView(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 2, 4, 18),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: colors.primaryContainer,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  Icons.workspace_premium_rounded,
+                  color: colors.primary,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                isAmharic ? 'የCOC ዘርፍ ይምረጡ' : 'Choose your COC area',
+                style: TextStyle(
+                  color: colors.onSurface,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -0.25,
+                ),
+              ),
+            ],
+          ),
+        ),
+        _CocChoiceCard(
+          title: isAmharic ? 'ጤና' : 'Health',
+          icon: Icons.health_and_safety_rounded,
+          accent: const Color(0xFF2A8A64),
+          onTap: onHealthTap,
+        ),
+        const SizedBox(height: 12),
+        _CocChoiceCard(
+          title: isAmharic ? 'ሕግ' : 'Law',
+          icon: Icons.gavel_rounded,
+          accent: const Color(0xFF7156A5),
+          onTap: onLawTap,
+        ),
+      ],
+    );
+  }
+}
+
+class _CocChoiceCard extends StatelessWidget {
+  const _CocChoiceCard({
+    required this.title,
+    required this.icon,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final String title;
+  final IconData icon;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final iconAccent = isDark ? Color.lerp(accent, Colors.white, 0.35)! : accent;
+
+    return Material(
+      color: Color.lerp(colors.surface, accent, isDark ? 0.12 : 0.055),
+      elevation: 3,
+      shadowColor: accent.withValues(alpha: isDark ? 0.16 : 0.12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(color: accent.withValues(alpha: isDark ? 0.42 : 0.24)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(22),
+        splashColor: accent.withValues(alpha: 0.12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
+          child: Row(
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: isDark ? 0.22 : 0.14),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: accent.withValues(alpha: 0.28)),
+                ),
+                child: Icon(icon, color: iconAccent, size: 29),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: colors.onSurface,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              Icon(Icons.arrow_forward_rounded, color: iconAccent, size: 22),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+

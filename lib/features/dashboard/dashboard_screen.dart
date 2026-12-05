@@ -943,16 +943,15 @@ class _CategoryGrid extends StatelessWidget {
         color: const Color(0xFF176246),
         onTap: () => onModuleTap(LearningModule.finalExams),
       ),
-      if (category == 'Freshman')
-        _StudyCardData(
-          title: isAmharic ? 'የCOC ፈተናዎች' : 'COC Exams',
-          subtitle: isAmharic ? 'ሙያ ብቃት ፈተና' : 'Competency exams',
-          icon: Icons.workspace_premium_rounded,
-          color: const Color(0xFFE3AF16),
-          onTap: () => onModuleTap(LearningModule.coc),
-        ),
+      _StudyCardData(
+        title: isAmharic ? 'የCOC ፈተናዎች' : 'COC Exams',
+        subtitle: isAmharic ? 'ጤና እና ሕግ' : 'Health and Law',
+        icon: Icons.workspace_premium_rounded,
+        color: const Color(0xFFE3AF16),
+        onTap: () => onModuleTap(LearningModule.coc),
+      ),
     ];
-    final cocCard = category == 'Freshman' ? examCards.removeLast() : null;
+    final cocCard = examCards.removeLast();
     final studentToolCards = [
       _StudyCardData(
         title: isAmharic ? 'የጣፋጭ GPA' : 'GPA Calculator',
@@ -1000,15 +999,13 @@ class _CategoryGrid extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             _buildCardGrid(examCards, cardWidth, spacing),
-            if (cocCard != null) ...[
-              const SizedBox(height: spacing),
-              _buildCardGrid(
-                [cocCard],
-                constraints.maxWidth,
-                spacing,
-                horizontal: true,
-              ),
-            ],
+            const SizedBox(height: spacing),
+            _buildCardGrid(
+              [cocCard],
+              constraints.maxWidth,
+              spacing,
+              horizontal: true,
+            ),
             const SizedBox(height: 24),
             _CategorySectionHeader(
               title: isAmharic ? 'የተማሪ መሳሪያዎች' : 'Student Tools',
