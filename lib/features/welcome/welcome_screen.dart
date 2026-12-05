@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/design/app_colors.dart';
 import '../../core/localization/app_strings.dart';
+import '../../core/widgets/language_toggle.dart';
 import '../../core/widgets/theme_toggle.dart';
 import '../../core/widgets/animated/page_transition.dart';
 import '../auth/auth_screen.dart';
@@ -72,42 +73,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           children: [
                             const ThemeToggle(),
                             const SizedBox(width: 8),
-                            OutlinedButton(
-                              onPressed: () =>
-                                  widget.onLanguageChanged(!widget.isAmharic),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: colorScheme.onSurface,
-                                side: BorderSide(
-                                  color: colorScheme.outlineVariant,
-                                ),
-                                backgroundColor: colorScheme.surface,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 10,
-                                ),
-                                minimumSize: const Size(104, 44),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.language_rounded,
-                                    size: 18,
-                                    color: colorScheme.primary,
-                                  ),
-                                  const SizedBox(width: 7),
-                                  Text(
-                                    strings.languageLabel,
-                                    style: GoogleFonts.inter(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                            LanguageToggle(
+                              isAmharic: widget.isAmharic,
+                              onChanged: widget.onLanguageChanged,
                             ),
                           ],
                         ),
@@ -443,7 +411,11 @@ class _WelcomeDrawer extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.language_rounded),
               title: Text(strings.languageLabel),
-              onTap: () => onLanguageChanged(!isAmharic),
+              trailing: LanguageToggle(
+                compact: true,
+                isAmharic: isAmharic,
+                onChanged: onLanguageChanged,
+              ),
             ),
             const Spacer(),
             const Divider(height: 1),
