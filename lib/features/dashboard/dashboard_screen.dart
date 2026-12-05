@@ -565,7 +565,7 @@ class _StudyPassCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(26),
           boxShadow: [
             BoxShadow(
-              color: AppColors.primary.withValues(alpha: isDark ? 0.20 : 0.22),
+              color: AppColors.primary.withValues(alpha: isDark ? 0.08 : 0.22),
               blurRadius: 24,
               offset: const Offset(0, 11),
             ),
@@ -584,7 +584,7 @@ class _StudyPassCard extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: isDark
-                    ? const [Color(0xFF1B4933), Color(0xFF10291D)]
+                    ? const [Color(0xFF293D31), Color(0xFF1A2A20)]
                     : const [Color(0xFF16714C), Color(0xFF075638)],
               ),
               border: Border.all(
@@ -617,7 +617,8 @@ class _StudyPassCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: const Color(0xFFE3AF16).withValues(alpha: 0.11),
+                        color: const Color(0xFFE3AF16)
+                            .withValues(alpha: isDark ? 0.07 : 0.11),
                         width: 24,
                       ),
                     ),
@@ -705,9 +706,11 @@ class _StudyPassCard extends StatelessWidget {
                       const SizedBox(height: 18),
                       Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.local_fire_department_rounded,
-                            color: Color(0xFFFFD978),
+                            color: isDark
+                                ? const Color(0xFFC6C5B9)
+                                : const Color(0xFFFFD978),
                             size: 21,
                           ),
                           const SizedBox(width: 7),
@@ -728,6 +731,7 @@ class _StudyPassCard extends StatelessWidget {
                           const SizedBox(width: 10),
                           _ProfileContinueButton(
                             isAmharic: isAmharic,
+                            isDark: isDark,
                             onTap: onContinue,
                           ),
                         ],
@@ -757,13 +761,18 @@ class _ProfileInfoChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = highlighted ? const Color(0xFFFFE08A) : Colors.white;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final foreground = highlighted
+        ? (isDark ? const Color(0xFFD0DBD3) : const Color(0xFFFFE08A))
+        : Colors.white;
     return Container(
       constraints: const BoxConstraints(maxWidth: 220, minHeight: 36),
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
       decoration: BoxDecoration(
         color: highlighted
-            ? const Color(0xFFE3AF16).withValues(alpha: 0.17)
+            ? (isDark
+                  ? const Color(0xFFB9C8BE).withValues(alpha: 0.12)
+                  : const Color(0xFFE3AF16).withValues(alpha: 0.17))
             : Colors.white.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
@@ -794,18 +803,29 @@ class _ProfileInfoChip extends StatelessWidget {
 }
 
 class _ProfileContinueButton extends StatelessWidget {
-  const _ProfileContinueButton({required this.isAmharic, required this.onTap});
+  const _ProfileContinueButton({
+    required this.isAmharic,
+    required this.isDark,
+    required this.onTap,
+  });
 
   final bool isAmharic;
+  final bool isDark;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final buttonColor = isDark
+        ? const Color(0xFFC9D4CC)
+        : const Color(0xFFE3AF16);
+    final contentColor = isDark
+        ? const Color(0xFF18211B)
+        : const Color(0xFF183D2F);
     return Semantics(
       button: true,
       label: isAmharic ? 'ከቆመበት ይቀጥሉ' : 'Continue where you left off',
       child: Material(
-        color: const Color(0xFFE3AF16),
+        color: buttonColor,
         borderRadius: BorderRadius.circular(24),
         child: InkWell(
           onTap: onTap,
@@ -817,16 +837,16 @@ class _ProfileContinueButton extends StatelessWidget {
               children: [
                 Text(
                   isAmharic ? 'ይቀጥሉ' : 'Continue',
-                  style: const TextStyle(
-                    color: Color(0xFF183D2F),
+                  style: TextStyle(
+                    color: contentColor,
                     fontSize: 13,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
                 const SizedBox(width: 6),
-                const Icon(
+                Icon(
                   Icons.arrow_forward_rounded,
-                  color: Color(0xFF183D2F),
+                  color: contentColor,
                   size: 17,
                 ),
               ],
@@ -1037,14 +1057,15 @@ class _CategorySectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accentColor = isDark ? colorScheme.primary : iconColor;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: iconColor.withValues(alpha: isDark ? 0.15 : 0.07),
+        color: accentColor.withValues(alpha: isDark ? 0.08 : 0.07),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: iconColor.withValues(alpha: isDark ? 0.28 : 0.14),
+          color: accentColor.withValues(alpha: isDark ? 0.16 : 0.14),
         ),
       ),
       child: Row(
@@ -1053,10 +1074,10 @@ class _CategorySectionHeader extends StatelessWidget {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: iconColor.withValues(alpha: isDark ? 0.24 : 0.15),
+              color: accentColor.withValues(alpha: isDark ? 0.16 : 0.15),
               borderRadius: BorderRadius.circular(13),
             ),
-            child: Icon(icon, color: iconColor, size: 21),
+            child: Icon(icon, color: accentColor, size: 21),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1122,7 +1143,9 @@ class _StudyCardState extends State<_StudyCard> {
     final shape = RoundedRectangleBorder(
       borderRadius: radius,
       side: BorderSide(
-        color: data.color.withValues(alpha: isDark ? 0.42 : 0.2),
+        color: isDark
+            ? colorScheme.outlineVariant.withValues(alpha: 0.58)
+            : data.color.withValues(alpha: 0.2),
       ),
     );
 
@@ -1136,7 +1159,9 @@ class _StudyCardState extends State<_StudyCard> {
           bottom: 0,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: data.color.withValues(alpha: isDark ? 0.18 : 0.10),
+              color: isDark
+                  ? const Color(0xFF2B3830)
+                  : data.color.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(20),
             ),
           ),
@@ -1162,15 +1187,15 @@ class _StudyCardState extends State<_StudyCard> {
                 }
               },
               borderRadius: radius,
-              splashColor: data.color.withValues(alpha: 0.10),
-              highlightColor: data.color.withValues(alpha: 0.05),
+              splashColor: (isDark ? colorScheme.primary : data.color)
+                  .withValues(alpha: 0.10),
+              highlightColor: (isDark ? colorScheme.primary : data.color)
+                  .withValues(alpha: 0.05),
               child: Ink(
                 decoration: BoxDecoration(
-                  color: Color.lerp(
-                    colorScheme.surface,
-                    data.color,
-                    isDark ? 0.13 : 0.08,
-                  ),
+                  color: isDark
+                      ? colorScheme.surfaceContainer
+                      : Color.lerp(colorScheme.surface, data.color, 0.08),
                   borderRadius: radius,
                 ),
                 child: Padding(
@@ -1180,13 +1205,13 @@ class _StudyCardState extends State<_StudyCard> {
                           children: [
                             Align(
                               alignment: Alignment.topRight,
-                              child: _buildArrow(),
+                              child: _buildArrow(context, isDark),
                             ),
                             Center(
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  _buildIcon(isDark),
+                                  _buildIcon(context, isDark),
                                   const SizedBox(height: 12),
                                   _buildLabels(colorScheme),
                                 ],
@@ -1197,11 +1222,11 @@ class _StudyCardState extends State<_StudyCard> {
                       : horizontal
                       ? Row(
                           children: [
-                            _buildIcon(isDark),
+                            _buildIcon(context, isDark),
                             const SizedBox(width: 14),
                             Expanded(child: _buildLabels(colorScheme)),
                             const SizedBox(width: 10),
-                            _buildArrow(),
+                            _buildArrow(context, isDark),
                           ],
                         )
                       : Column(
@@ -1209,7 +1234,10 @@ class _StudyCardState extends State<_StudyCard> {
                           children: [
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [_buildIcon(isDark), _buildArrow()],
+                              children: [
+                                _buildIcon(context, isDark),
+                                _buildArrow(context, isDark),
+                              ],
                             ),
                             const Spacer(),
                             _buildLabels(colorScheme),
@@ -1224,39 +1252,56 @@ class _StudyCardState extends State<_StudyCard> {
     );
   }
 
-  Widget _buildIcon(bool isDark) => Container(
-    width: compact ? 44 : 56,
-    height: compact ? 44 : 56,
-    decoration: BoxDecoration(
-      color: data.color.withValues(alpha: isDark ? 0.27 : 0.16),
-      borderRadius: BorderRadius.circular(compact ? 15 : 19),
-      border: Border.all(
-        color: data.color.withValues(alpha: isDark ? 0.4 : 0.18),
-      ),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.08),
-          blurRadius: compact ? 6 : 9,
-          offset: const Offset(0, 3),
+  Widget _buildIcon(BuildContext context, bool isDark) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      width: compact ? 44 : 56,
+      height: compact ? 44 : 56,
+      decoration: BoxDecoration(
+        color: isDark
+            ? colorScheme.surfaceContainer
+            : data.color.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(compact ? 15 : 19),
+        border: Border.all(
+          color: isDark
+              ? colorScheme.outlineVariant.withValues(alpha: 0.65)
+              : data.color.withValues(alpha: 0.18),
         ),
-      ],
-    ),
-    child: Icon(data.icon, color: data.color, size: compact ? 28 : 36),
-  );
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.08),
+            blurRadius: compact ? 6 : 9,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Icon(
+        data.icon,
+        color: isDark ? colorScheme.primary : data.color,
+        size: compact ? 28 : 36,
+      ),
+    );
+  }
 
-  Widget _buildArrow() => Container(
-    width: compact ? 20 : 34,
-    height: compact ? 20 : 34,
-    decoration: BoxDecoration(
-      color: data.color.withValues(alpha: 0.09),
-      shape: BoxShape.circle,
-    ),
-    child: Icon(
-      Icons.arrow_outward_rounded,
-      color: data.color,
-      size: compact ? 13 : 19,
-    ),
-  );
+  Widget _buildArrow(BuildContext context, bool isDark) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final accentColor = isDark ? colorScheme.primary : data.color;
+    return Container(
+      width: compact ? 20 : 34,
+      height: compact ? 20 : 34,
+      decoration: BoxDecoration(
+        color: isDark
+            ? colorScheme.surfaceContainer
+            : data.color.withValues(alpha: 0.09),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(
+        Icons.arrow_outward_rounded,
+        color: accentColor,
+        size: compact ? 13 : 19,
+      ),
+    );
+  }
 
   Widget _buildLabels(ColorScheme colorScheme) => Column(
     crossAxisAlignment: compact
