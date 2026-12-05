@@ -181,10 +181,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         onPressed: _openAiAssistant,
         backgroundColor: colorScheme.primary,
         foregroundColor: colorScheme.onPrimary,
-        icon: const Icon(Icons.auto_awesome_rounded),
-        label: Text(
-          _isAmharic ? 'AI እገዛ' : 'AI Assistant',
-          style: const TextStyle(fontWeight: FontWeight.w800),
+        extendedPadding: const EdgeInsets.symmetric(horizontal: 12),
+        extendedIconLabelSpacing: 6,
+        icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+        label: const Text(
+          'AI',
+          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
         ),
       ),
       body: SafeArea(
@@ -682,8 +684,6 @@ class _StudyPassCard extends StatelessWidget {
                               ],
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          _ProfileProgressRing(isAmharic: isAmharic),
                         ],
                       ),
                       const SizedBox(height: 16),
@@ -788,65 +788,6 @@ class _ProfileInfoChip extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _ProfileProgressRing extends StatelessWidget {
-  const _ProfileProgressRing({required this.isAmharic});
-
-  final bool isAmharic;
-
-  @override
-  Widget build(BuildContext context) {
-    final label = isAmharic
-        ? 'የጥናት እድገት መረጃ አልተገኘም'
-        : 'Study progress is not available yet';
-    return Semantics(
-      label: label,
-      child: SizedBox(
-        width: 68,
-        height: 68,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            CircularProgressIndicator(
-              value: 0,
-              strokeWidth: 5,
-              backgroundColor: Colors.white.withValues(alpha: 0.2),
-              valueColor: const AlwaysStoppedAnimation<Color>(
-                Color(0xFFE3AF16),
-              ),
-            ),
-            Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    '—',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      height: 1,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    isAmharic ? 'ጥናት' : 'PROGRESS',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.78),
-                      fontSize: 7,
-                      letterSpacing: 0.45,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -1007,11 +948,10 @@ class _CategoryGrid extends StatelessWidget {
           children: [
             _CategorySectionHeader(
               title: isAmharic ? 'ጥናት እና ትምህርት' : 'Study & Learning',
-              subtitle: isAmharic
-                  ? 'የትምህርት ሀብቶችዎ እዚህ ይገኛሉ'
-                  : 'Your courses and learning resources',
+              icon: Icons.auto_stories_rounded,
+              iconColor: AppColors.primary,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 18),
             _buildCardGrid(studyCards, cardWidth, spacing),
             const SizedBox(height: spacing),
             _buildCardGrid(
@@ -1023,11 +963,10 @@ class _CategoryGrid extends StatelessWidget {
             const SizedBox(height: 24),
             _CategorySectionHeader(
               title: isAmharic ? 'የፈተና ዝግጅት' : 'Exam Preparation',
-              subtitle: isAmharic
-                  ? 'ተለማመዱ እና ለፈተናዎ ይዘጋጁ'
-                  : 'Practice questions and past exams',
+              icon: Icons.fact_check_rounded,
+              iconColor: const Color(0xFF79508E),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 18),
             _buildCardGrid(examCards, cardWidth, spacing),
             if (cocCard != null) ...[
               const SizedBox(height: spacing),
@@ -1041,11 +980,10 @@ class _CategoryGrid extends StatelessWidget {
             const SizedBox(height: 24),
             _CategorySectionHeader(
               title: isAmharic ? 'የተማሪ መሳሪያዎች' : 'Student Tools',
-              subtitle: isAmharic
-                  ? 'ለትምህርትዎ ጠቃሚ መሳሪያዎች'
-                  : 'Useful tools for your academic journey',
+              icon: Icons.tune_rounded,
+              iconColor: const Color(0xFF356B9A),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 18),
             _buildCardGrid(
               studentToolCards,
               constraints.maxWidth,
@@ -1085,31 +1023,55 @@ class _CategoryGrid extends StatelessWidget {
 }
 
 class _CategorySectionHeader extends StatelessWidget {
-  const _CategorySectionHeader({required this.title, required this.subtitle});
+  const _CategorySectionHeader({
+    required this.title,
+    required this.icon,
+    required this.iconColor,
+  });
 
   final String title;
-  final String subtitle;
+  final IconData icon;
+  final Color iconColor;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: TextStyle(
-            color: colorScheme.onSurface,
-            fontSize: 18,
-            fontWeight: FontWeight.w900,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: iconColor.withValues(alpha: isDark ? 0.15 : 0.07),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: iconColor.withValues(alpha: isDark ? 0.28 : 0.14),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: iconColor.withValues(alpha: isDark ? 0.24 : 0.15),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(icon, color: iconColor, size: 21),
           ),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          subtitle,
-          style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 12),
-        ),
-      ],
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              title,
+              style: TextStyle(
+                color: colorScheme.onSurface,
+                fontSize: 17,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -0.2,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
