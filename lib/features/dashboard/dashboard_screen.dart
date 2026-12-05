@@ -588,7 +588,7 @@ class _StudyPassCard extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: isDark
-                    ? const [Color(0xFF293D31), Color(0xFF1A2A20)]
+                    ? const [Color(0xFF46534A), Color(0xFF354139)]
                     : const [Color(0xFF16714C), Color(0xFF075638)],
               ),
               border: Border.all(
@@ -767,7 +767,7 @@ class _ProfileInfoChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final foreground = highlighted
-        ? (isDark ? const Color(0xFFD0DBD3) : const Color(0xFFFFE08A))
+        ? (isDark ? AppColors.darkPrimary : const Color(0xFFFFE08A))
         : Colors.white;
     return Container(
       constraints: const BoxConstraints(maxWidth: 220, minHeight: 36),
@@ -775,7 +775,7 @@ class _ProfileInfoChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: highlighted
             ? (isDark
-                  ? const Color(0xFFB9C8BE).withValues(alpha: 0.12)
+                  ? AppColors.darkPrimary.withValues(alpha: 0.15)
                   : const Color(0xFFE3AF16).withValues(alpha: 0.17))
             : Colors.white.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
@@ -1150,7 +1150,7 @@ class _StudyCardState extends State<_StudyCard> {
       borderRadius: radius,
       side: BorderSide(
         color: isDark
-            ? colorScheme.outlineVariant.withValues(alpha: 0.58)
+            ? data.color.withValues(alpha: 0.28)
             : data.color.withValues(alpha: 0.2),
       ),
     );
@@ -1166,7 +1166,7 @@ class _StudyCardState extends State<_StudyCard> {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: isDark
-                  ? const Color(0xFF2B3830)
+                  ? const Color(0xFF39463D)
                   : data.color.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(20),
             ),
@@ -1193,14 +1193,12 @@ class _StudyCardState extends State<_StudyCard> {
                 }
               },
               borderRadius: radius,
-              splashColor: (isDark ? colorScheme.primary : data.color)
-                  .withValues(alpha: 0.10),
-              highlightColor: (isDark ? colorScheme.primary : data.color)
-                  .withValues(alpha: 0.05),
+              splashColor: data.color.withValues(alpha: 0.10),
+              highlightColor: data.color.withValues(alpha: 0.05),
               child: Ink(
                 decoration: BoxDecoration(
                   color: isDark
-                      ? colorScheme.surfaceContainer
+                      ? Color.lerp(colorScheme.surface, data.color, 0.075)!
                       : Color.lerp(colorScheme.surface, data.color, 0.08),
                   borderRadius: radius,
                 ),
@@ -1265,12 +1263,12 @@ class _StudyCardState extends State<_StudyCard> {
       height: compact ? 44 : 56,
       decoration: BoxDecoration(
         color: isDark
-            ? colorScheme.surfaceContainer
+            ? Color.lerp(colorScheme.surfaceContainer, data.color, 0.20)!
             : data.color.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(compact ? 15 : 19),
         border: Border.all(
           color: isDark
-              ? colorScheme.outlineVariant.withValues(alpha: 0.65)
+              ? data.color.withValues(alpha: 0.32)
               : data.color.withValues(alpha: 0.18),
         ),
         boxShadow: [
@@ -1283,7 +1281,9 @@ class _StudyCardState extends State<_StudyCard> {
       ),
       child: Icon(
         data.icon,
-        color: isDark ? colorScheme.primary : data.color,
+        color: isDark
+            ? Color.lerp(data.color, Colors.white, 0.42)!
+            : data.color,
         size: compact ? 28 : 36,
       ),
     );
@@ -1291,13 +1291,15 @@ class _StudyCardState extends State<_StudyCard> {
 
   Widget _buildArrow(BuildContext context, bool isDark) {
     final colorScheme = Theme.of(context).colorScheme;
-    final accentColor = isDark ? colorScheme.primary : data.color;
+    final accentColor = isDark
+        ? Color.lerp(data.color, Colors.white, 0.42)!
+        : data.color;
     return Container(
       width: compact ? 20 : 34,
       height: compact ? 20 : 34,
       decoration: BoxDecoration(
         color: isDark
-            ? colorScheme.surfaceContainer
+            ? Color.lerp(colorScheme.surfaceContainer, data.color, 0.16)!
             : data.color.withValues(alpha: 0.09),
         shape: BoxShape.circle,
       ),

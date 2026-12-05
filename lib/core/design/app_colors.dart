@@ -16,14 +16,14 @@ abstract class AppColors {
   static const primaryText = Color(0xFF202B25); // Dark charcoal
   static const secondaryText = Color(0xFF89958E); // Muted gray-green
 
-  static const darkBackground = Color(0xFF0A140F);
-  static const darkSurface = Color(0xFF17251C);
-  static const darkRaised = Color(0xFF1F3026);
-  static const darkField = Color(0xFF15221A);
-  static const darkText = Color(0xFFF0F5F0);
-  static const darkMutedText = Color(0xFFB4C2B8);
-  static const darkOutline = Color(0xFF3B5143);
-  static const darkPrimary = Color(0xFF72D7A0);
+  static const darkBackground = Color(0xFF171F1A);
+  static const darkSurface = Color(0xFF222C25);
+  static const darkRaised = Color(0xFF2D3831);
+  static const darkField = Color(0xFF252F29);
+  static const darkText = Color(0xFFE8EEE9);
+  static const darkMutedText = Color(0xFFB6C1B9);
+  static const darkOutline = Color(0xFF46534A);
+  static const darkPrimary = Color(0xFF82C99D);
   static const darkGold = Color(0xFFF2C94C);
   static const darkBurgundy = Color(0xFFE58A9C);
 
@@ -76,15 +76,15 @@ extension CategoryColor on String {
     if (Theme.of(context).brightness != Brightness.dark) return categoryBg;
     switch (toLowerCase()) {
       case 'modules':
-        return const Color(0xFF1B3428);
+        return const Color(0xFF26372C);
       case 'notes':
-        return const Color(0xFF1B2B3B);
+        return const Color(0xFF293642);
       case 'videos':
-        return const Color(0xFF372B1A);
+        return const Color(0xFF3A3327);
       case 'exams':
-        return const Color(0xFF312439);
+        return const Color(0xFF372E3D);
       default:
-        return const Color(0xFF1B3428);
+        return const Color(0xFF26372C);
     }
   }
 
