@@ -87,6 +87,7 @@ class _AppDrawerState extends State<AppDrawer> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final width = MediaQuery.of(context).size.width;
     final displayName = (widget.userName?.trim().isNotEmpty ?? false)
         ? widget.userName!.trim()
@@ -105,7 +106,20 @@ class _AppDrawerState extends State<AppDrawer> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
-              color: colorScheme.primary,
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF173B2C) : AppColors.primary,
+                borderRadius: const BorderRadius.only(
+                  bottomLeft: Radius.circular(24),
+                  bottomRight: Radius.circular(24),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: colorScheme.primary.withValues(alpha: 0.18),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -169,8 +183,11 @@ class _AppDrawerState extends State<AppDrawer> {
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
+                      color: Colors.white.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.16),
+                      ),
                     ),
                     child: Row(
                       children: [
@@ -292,7 +309,7 @@ class _AppDrawerState extends State<AppDrawer> {
   }
 }
 
-class _DrawerTile extends StatelessWidget {
+class _DrawerTile extends StatefulWidget {
   const _DrawerTile({
     required this.index,
     required this.selected,
@@ -314,71 +331,119 @@ class _DrawerTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_DrawerTile> createState() => _DrawerTileState();
+}
+
+class _DrawerTileState extends State<_DrawerTile> {
+  bool _isPressed = false;
+
+  @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final effectiveIconColor =
-        iconColor ??
-        (selected ? colorScheme.primary : colorScheme.onSurfaceVariant);
+        widget.iconColor ??
+        (widget.selected ? colorScheme.primary : colorScheme.onSurfaceVariant);
     final effectiveTitleColor =
-        titleColor ?? (selected ? colorScheme.primary : colorScheme.onSurface);
-    final tileColor = selected
-        ? colorScheme.primaryContainer.withValues(alpha: 0.35)
-        : Colors.transparent;
+        widget.titleColor ??
+        (widget.selected ? colorScheme.primary : colorScheme.onSurface);
+    final tileColor = widget.selected
+        ? colorScheme.primaryContainer.withValues(alpha: 0.48)
+        : colorScheme.surfaceContainerLow;
+    final radius = BorderRadius.circular(16);
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-      decoration: BoxDecoration(
-        color: tileColor,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
-        clipBehavior: Clip.antiAlias,
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 3,
+    return AnimatedScale(
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOut,
+      scale: _isPressed ? 0.985 : 1,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        decoration: BoxDecoration(
+          color: tileColor,
+          borderRadius: radius,
+          border: Border.all(
+            color: widget.selected
+                ? colorScheme.primary.withValues(alpha: 0.24)
+                : colorScheme.outlineVariant.withValues(alpha: 0.55),
           ),
-          leading: Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: selected
-                  ? colorScheme.primary
-                  : effectiveIconColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: _isPressed ? 0.02 : 0.07),
+              blurRadius: _isPressed ? 2 : 8,
+              offset: Offset(0, _isPressed ? 1 : 4),
             ),
-            child: Icon(
-              icon,
-              color: selected ? colorScheme.onPrimary : effectiveIconColor,
-              size: 20,
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.onTap,
+            onHighlightChanged: (pressed) {
+              if (_isPressed != pressed) {
+                setState(() => _isPressed = pressed);
+              }
+            },
+            borderRadius: radius,
+            splashColor: colorScheme.primary.withValues(alpha: 0.10),
+            highlightColor: colorScheme.primary.withValues(alpha: 0.05),
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 3,
+              ),
+              leading: Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: widget.selected
+                      ? colorScheme.primary
+                      : effectiveIconColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(13),
+                  boxShadow: [
+                    BoxShadow(
+                      color: effectiveIconColor.withValues(
+                        alpha: widget.selected ? 0.20 : 0.10,
+                      ),
+                      blurRadius: 6,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Icon(
+                  widget.icon,
+                  color: widget.selected
+                      ? colorScheme.onPrimary
+                      : effectiveIconColor,
+                  size: 21,
+                ),
+              ),
+              title: Text(
+                widget.title,
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 14,
+                  color: effectiveTitleColor,
+                ),
+              ),
+              subtitle: Text(
+                widget.subtitle,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.85),
+                ),
+              ),
+              selected: widget.selected,
+              selectedTileColor: Colors.transparent,
+              shape: RoundedRectangleBorder(borderRadius: radius),
+              dense: false,
             ),
           ),
-          title: Text(
-            title,
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 14,
-              color: effectiveTitleColor,
-            ),
-          ),
-          subtitle: Text(
-            subtitle,
-            style: TextStyle(
-              fontSize: 11.5,
-              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
-            ),
-          ),
-          selected: selected,
-          selectedTileColor: Colors.transparent,
-          onTap: onTap,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          dense: false,
         ),
       ),
-    ).animate().fadeIn(duration: 300.ms, delay: (index * 50).ms);
+    ).animate().fadeIn(duration: 300.ms, delay: (widget.index * 50).ms);
   }
 }

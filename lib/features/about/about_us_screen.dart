@@ -60,6 +60,9 @@ class _AboutUsScreenState extends State<AboutUsScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
+      backgroundColor: isDark
+          ? AppColors.darkBackground
+          : AppColors.pageBackground,
       appBar: AppBar(
         leading: IconButton(
           tooltip: strings.aboutUs,
@@ -90,28 +93,26 @@ class _AboutUsScreenState extends State<AboutUsScreen> {
             children: [
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+                padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF173B2C)
-                      : const Color(0xFF176246),
+                  color: isDark ? const Color(0xFF173B2C) : AppColors.primary,
                   borderRadius: const BorderRadius.only(
-                    bottomLeft: Radius.circular(40),
-                    bottomRight: Radius.circular(40),
+                    bottomLeft: Radius.circular(28),
+                    bottomRight: Radius.circular(28),
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.25),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
+                      color: AppColors.primary.withValues(alpha: 0.18),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
                     ),
                   ],
                 ),
                 child: Column(
                   children: [
                     Container(
-                      width: 88,
-                      height: 88,
+                      width: 80,
+                      height: 80,
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(24),
@@ -121,7 +122,7 @@ class _AboutUsScreenState extends State<AboutUsScreen> {
                         ),
                       ),
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(22),
+                        borderRadius: BorderRadius.circular(20),
                         child: Image.asset(
                           'assets/images/edu_ethiopia_logo.jpg',
                           fit: BoxFit.cover,
@@ -157,49 +158,73 @@ class _AboutUsScreenState extends State<AboutUsScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 24),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // ── About ──
-                    Text(
-                      'ስለ Edu Ethiopia',
-                      style: AppTypography.headlineMedium.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: colorScheme.onSurface,
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surface,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.7,
+                          ),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.05),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                       ),
-                    ).animate().fadeIn(delay: 150.ms),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Edu Ethiopia የኢትዮጵያ የዩኒቨርሲቲ ተማሪዎች ትምህርታቸውን በቀላሉ እንዲረዱ፣ ለፈተና በተሻለ ሁኔታ እንዲዘጋጁ እና የትምህርት ግብዓቶችን በአንድ ቦታ እንዲያገኙ የተዘጋጀ App ነው።',
-                      textAlign: TextAlign.left,
-                      style: TextStyle(
-                        color: colorScheme.onSurfaceVariant,
-                        fontSize: 15,
-                        height: 1.6,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'ስለ Edu Ethiopia',
+                            style: AppTypography.headlineMedium.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: colorScheme.onSurface,
+                            ),
+                          ).animate().fadeIn(delay: 150.ms),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Edu Ethiopia የኢትዮጵያ የዩኒቨርሲቲ ተማሪዎች ትምህርታቸውን በቀላሉ እንዲረዱ፣ ለፈተና በተሻለ ሁኔታ እንዲዘጋጁ እና የትምህርት ግብዓቶችን በአንድ ቦታ እንዲያገኙ የተዘጋጀ App ነው።',
+                            textAlign: TextAlign.left,
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant,
+                              fontSize: 15,
+                              height: 1.6,
+                            ),
+                          ).animate().fadeIn(delay: 250.ms),
+                          const SizedBox(height: 14),
+                          Text(
+                            'ለFreshman፣ Pre-Engineering እና Other Natural Science ተማሪዎች የትምህርት Module፣ PPT፣ Short notes፣ የMidterm እና Final ፈተናዎችን እንዲሁም የቪዲዮ ትምህርቶችን እናቀርባለን።',
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant,
+                              fontSize: 15,
+                              height: 1.6,
+                            ),
+                          ).animate().fadeIn(delay: 300.ms),
+                          const SizedBox(height: 14),
+                          Text(
+                            'ዓላማችን ተማሪዎች የተሻለ የመማር ዕድል እንዲያገኙ፣ እውቀታቸውን እንዲያሳድጉ እና በትምህርታቸው A+ እንዲያመጡ ማገዝ ነው።',
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant,
+                              fontSize: 15,
+                              height: 1.6,
+                            ),
+                          ).animate().fadeIn(delay: 350.ms),
+                        ],
                       ),
-                    ).animate().fadeIn(delay: 250.ms),
-                    const SizedBox(height: 14),
-                    Text(
-                      'ለFreshman፣ Pre-Engineering እና Other Natural Science ተማሪዎች የትምህርት Module፣ PPT፣ Short notes፣ የMidterm እና Final ፈተናዎችን እንዲሁም የቪዲዮ ትምህርቶችን እናቀርባለን።',
-                      style: TextStyle(
-                        color: colorScheme.onSurfaceVariant,
-                        fontSize: 15,
-                        height: 1.6,
-                      ),
-                    ).animate().fadeIn(delay: 300.ms),
-                    const SizedBox(height: 14),
-                    Text(
-                      'ዓላማችን ተማሪዎች የተሻለ የመማር ዕድል እንዲያገኙ፣ እውቀታቸውን እንዲያሳድጉ እና በትምህርታቸው A+ እንዲያመጡ ማገዝ ነው።',
-                      style: TextStyle(
-                        color: colorScheme.onSurfaceVariant,
-                        fontSize: 15,
-                        height: 1.6,
-                      ),
-                    ).animate().fadeIn(delay: 350.ms),
-                    const SizedBox(height: 36),
+                    ),
+                    const SizedBox(height: 24),
 
                     // ── Social / Community Links ──
                     _SocialLinkCard(
@@ -261,61 +286,70 @@ class _SocialLinkCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-          ),
+    final radius = BorderRadius.circular(18);
+
+    return Material(
+      color: colorScheme.surface,
+      elevation: 1,
+      shadowColor: Colors.black.withValues(alpha: 0.07),
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.7),
         ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: iconColor.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radius,
+        splashColor: iconColor.withValues(alpha: 0.08),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Icon(icon, color: iconColor, size: 25),
               ),
-              child: Icon(icon, color: iconColor, size: 24),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                      color: colorScheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: colorScheme.onSurfaceVariant.withValues(
-                        alpha: 0.8,
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
+                        color: colorScheme.onSurface,
                       ),
-                      height: 1.3,
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            Icon(
-              Icons.arrow_forward_ios_rounded,
-              size: 16,
-              color: colorScheme.primary,
-            ),
-          ],
+              const SizedBox(width: 8),
+              Icon(
+                Icons.arrow_forward_rounded,
+                size: 19,
+                color: colorScheme.primary,
+              ),
+            ],
+          ),
         ),
       ),
     );

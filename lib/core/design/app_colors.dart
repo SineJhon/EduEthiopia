@@ -11,6 +11,7 @@ abstract class AppColors {
   static const primary = Color(0xFF087B50); // Deep educational green
   static const primaryLight = Color(0xFFE6F2EC); // Light green tint
   static const background = Color(0xFFF4F7F3); // Light green-tinted white
+  static const pageBackground = Color(0xFFDCE8DE); // Soft sage page surface
   static const surface = Color(0xFFFFFFFF); // White
   static const primaryText = Color(0xFF202B25); // Dark charcoal
   static const secondaryText = Color(0xFF89958E); // Muted gray-green

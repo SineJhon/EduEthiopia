@@ -149,7 +149,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).brightness == Brightness.dark
           ? AppColors.darkBackground
-          : const Color(0xFFDCE8DE),
+          : AppColors.pageBackground,
       key: _scaffoldKey,
       drawer: AppDrawer(
         isAmharic: _isAmharic,
@@ -1072,7 +1072,11 @@ class _CategoryGrid extends StatelessWidget {
             (card) => SizedBox(
               width: cardWidth,
               height: horizontal ? 104 : 152,
-              child: _StudyCard(data: card, horizontal: horizontal, compact: !horizontal),
+              child: _StudyCard(
+                data: card,
+                horizontal: horizontal,
+                compact: !horizontal,
+              ),
             ),
           )
           .toList(),
@@ -1155,7 +1159,9 @@ class _StudyCardState extends State<_StudyCard> {
     final radius = BorderRadius.circular(22);
     final shape = RoundedRectangleBorder(
       borderRadius: radius,
-      side: BorderSide(color: data.color.withValues(alpha: isDark ? 0.42 : 0.2)),
+      side: BorderSide(
+        color: data.color.withValues(alpha: isDark ? 0.42 : 0.2),
+      ),
     );
 
     return Stack(
@@ -1199,10 +1205,10 @@ class _StudyCardState extends State<_StudyCard> {
               child: Ink(
                 decoration: BoxDecoration(
                   color: Color.lerp(
-                  colorScheme.surface,
-                  data.color,
-                  isDark ? 0.13 : 0.08,
-                ),
+                    colorScheme.surface,
+                    data.color,
+                    isDark ? 0.13 : 0.08,
+                  ),
                   borderRadius: radius,
                 ),
                 child: Padding(
@@ -1227,27 +1233,26 @@ class _StudyCardState extends State<_StudyCard> {
                           ],
                         )
                       : horizontal
-                          ? Row(
-                              children: [
-                                _buildIcon(isDark),
-                                const SizedBox(width: 14),
-                                Expanded(child: _buildLabels(colorScheme)),
-                                const SizedBox(width: 10),
-                                _buildArrow(),
-                              ],
-                            )
-                          : Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [_buildIcon(isDark), _buildArrow()],
-                                ),
-                                const Spacer(),
-                                _buildLabels(colorScheme),
-                              ],
+                      ? Row(
+                          children: [
+                            _buildIcon(isDark),
+                            const SizedBox(width: 14),
+                            Expanded(child: _buildLabels(colorScheme)),
+                            const SizedBox(width: 10),
+                            _buildArrow(),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [_buildIcon(isDark), _buildArrow()],
                             ),
+                            const Spacer(),
+                            _buildLabels(colorScheme),
+                          ],
+                        ),
                 ),
               ),
             ),
@@ -1292,8 +1297,9 @@ class _StudyCardState extends State<_StudyCard> {
   );
 
   Widget _buildLabels(ColorScheme colorScheme) => Column(
-    crossAxisAlignment:
-        compact ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+    crossAxisAlignment: compact
+        ? CrossAxisAlignment.center
+        : CrossAxisAlignment.start,
     mainAxisSize: MainAxisSize.min,
     children: [
       Text(
@@ -1325,6 +1331,7 @@ class _StudyCardState extends State<_StudyCard> {
     ],
   );
 }
+
 class _DashboardDrawer extends StatelessWidget {
   const _DashboardDrawer({required this.strings, required this.onSignOut});
 
