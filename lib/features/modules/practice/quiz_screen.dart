@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/design/app_dimensions.dart';
+import '../../../core/security/screen_capture_protection.dart';
 import '../../../core/widgets/animated/page_transition.dart';
 import '../../../core/widgets/theme_toggle.dart';
 import 'quiz_data.dart';
@@ -112,7 +113,7 @@ class _QuizScreenState extends State<QuizScreen> {
     final colorScheme = Theme.of(context).colorScheme;
     final questionNumber = _questionIndex + 1;
     final total = widget.unit.questions.length;
-    return Scaffold(
+    return ScreenCaptureProtection(child: Scaffold(
       appBar: AppBar(
         title: Text(
           widget.unit.title,
@@ -170,6 +171,7 @@ class _QuizScreenState extends State<QuizScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

@@ -15,6 +15,7 @@ import android.util.LruCache
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.ImageView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -96,6 +97,29 @@ class MainActivity : FlutterActivity() {
             } else {
                 result.notImplemented()
             }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.example.eduethiopia/screen_capture_protection",
+        ).setMethodCallHandler { call, result ->
+            if (call.method != "setEnabled") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+
+            val enabled = call.argument<Boolean>("enabled")
+            if (enabled == null) {
+                result.error("INVALID_ARGUMENT", "Missing enabled flag", null)
+                return@setMethodCallHandler
+            }
+
+            if (enabled) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
+            result.success(null)
         }
     }
 }

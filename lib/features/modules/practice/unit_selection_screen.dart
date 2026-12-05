@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/design/app_dimensions.dart';
+import '../../../core/security/screen_capture_protection.dart';
 import '../../../core/widgets/theme_toggle.dart';
 import '../../../core/widgets/animated/page_transition.dart';
 import 'quiz_data.dart';
@@ -73,7 +74,7 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
+    return ScreenCaptureProtection(child: Scaffold(
       appBar: AppBar(
         title: Text(
           widget.subject,
@@ -117,6 +118,7 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
                   );
                 },
               ),
+      ),
       ),
     );
   }

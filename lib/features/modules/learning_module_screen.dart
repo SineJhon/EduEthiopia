@@ -7,6 +7,7 @@ import '../../core/design/category_config.dart';
 import '../../core/design/reusable_widgets.dart';
 import '../../core/localization/app_strings.dart';
 import '../../core/mid_exam_catalog.dart';
+import '../../core/security/screen_capture_protection.dart';
 import '../../core/study_notes_catalog.dart';
 import '../../core/widgets/animated/page_transition.dart';
 import '../../core/widgets/language_toggle.dart';
@@ -214,8 +215,14 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
               .toList(growable: false)
         : moduleItems;
     final category = _category;
+    final protectScreen = {
+      LearningModule.practice,
+      LearningModule.midExams,
+      LearningModule.finalExams,
+      LearningModule.coc,
+    }.contains(widget.module);
 
-    return Scaffold(
+    return ScreenCaptureProtection(enabled: protectScreen, child: Scaffold(
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.surface,
         leading:
@@ -480,6 +487,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                                     _selectedResourceSubject!,
                                     file,
                                   ),
+                                  showDownload: false,
                                 ),
                               );
                               return;
@@ -680,6 +688,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

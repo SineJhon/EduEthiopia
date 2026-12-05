@@ -6,6 +6,7 @@
 // tree, read text, and verify that the values of widget properties are correct.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:eduethiopia/app.dart';
@@ -17,8 +18,26 @@ import 'package:eduethiopia/features/dashboard/dashboard_screen.dart';
 import 'package:eduethiopia/features/modules/communicative_english_notes_screen.dart';
 import 'package:eduethiopia/features/modules/learning_module_screen.dart';
 import 'package:eduethiopia/features/modules/pdf_reader_screen.dart';
+import 'package:eduethiopia/features/modules/practice/quiz_data.dart';
+import 'package:eduethiopia/features/modules/practice/quiz_screen.dart';
+
+const _screenCaptureProtectionChannel = MethodChannel(
+  'com.example.eduethiopia/screen_capture_protection',
+);
+final List<bool> _screenCaptureProtectionStates = [];
 
 void main() {
+  setUpAll(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_screenCaptureProtectionChannel, (
+          call,
+        ) async {
+          final arguments = call.arguments as Map<Object?, Object?>;
+          _screenCaptureProtectionStates.add(arguments['enabled'] as bool);
+          return null;
+        });
+  });
+
   testWidgets('AI assistant header stays compact and localizes its controls', (
     WidgetTester tester,
   ) async {
@@ -254,6 +273,66 @@ void main() {
         expect(tester.takeException(), isNull);
       }
     }
+  });
+
+  testWidgets('exam and practice sections enable screenshot protection', (
+    WidgetTester tester,
+  ) async {
+    for (final module in [
+      LearningModule.practice,
+      LearningModule.midExams,
+      LearningModule.finalExams,
+      LearningModule.coc,
+    ]) {
+      _screenCaptureProtectionStates.clear();
+      await tester.pumpWidget(
+        MaterialApp(home: LearningModuleScreen(module: module)),
+      );
+      await tester.pumpAndSettle();
+      expect(_screenCaptureProtectionStates, contains(true));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      expect(_screenCaptureProtectionStates.last, isFalse);
+    }
+  });
+
+  testWidgets('practice quiz questions enable screenshot protection', (
+    WidgetTester tester,
+  ) async {
+    _screenCaptureProtectionStates.clear();
+    const subject = 'Communicative English Language Skills';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: QuizScreen(
+          subject: subject,
+          unit: quizUnitsForSubject(subject).first,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(_screenCaptureProtectionStates, contains(true));
+    expect(find.text('Submit Answer'), findsOneWidget);
+  });
+
+  testWidgets('mid exam PDFs do not offer a download action', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: PdfReaderScreen(
+          title: 'AMU 2013',
+          assetPath: 'assets/mid/Freshman/Communicative English Language Skills/AMU 2013.pdf',
+          showDownload: false,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+
+    expect(find.byTooltip('Download PDF'), findsNothing);
   });
 
   testWidgets('Communicative English integrated notes load offline', (

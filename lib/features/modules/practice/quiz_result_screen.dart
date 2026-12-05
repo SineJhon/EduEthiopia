@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/design/app_dimensions.dart';
+import '../../../core/security/screen_capture_protection.dart';
 import '../../../core/widgets/theme_toggle.dart';
 import 'quiz_data.dart';
 import 'quiz_models.dart';
@@ -15,7 +16,7 @@ class QuizResultScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final passed = result.percentage >= 60;
-    return Scaffold(
+    return ScreenCaptureProtection(child: Scaffold(
       appBar: AppBar(
         title: const Text('Quiz Results', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [ThemeToggle(), const SizedBox(width: 8)],
@@ -138,6 +139,7 @@ class QuizResultScreen extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

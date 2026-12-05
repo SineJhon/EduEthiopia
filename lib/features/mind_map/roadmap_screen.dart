@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/design/app_colors.dart';
 import '../../core/localization/app_strings.dart';
+import '../../core/security/screen_capture_protection.dart';
 import '../../core/widgets/animated/page_transition.dart';
 import '../../core/widgets/language_toggle.dart';
 import '../../core/widgets/theme_toggle.dart';
@@ -803,10 +804,10 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return Scaffold(
+      return ScreenCaptureProtection(child: Scaffold(
         appBar: AppBar(title: const Text('Loading...')),
         body: const Center(child: CircularProgressIndicator()),
-      );
+      ));
     }
 
     final colorScheme = Theme.of(context).colorScheme;
@@ -817,7 +818,7 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
         .where((node) => node.subject == _selectedSubject)
         .toList();
 
-    return Scaffold(
+    return ScreenCaptureProtection(child: Scaffold(
       appBar: AppBar(
         leading: IconButton(
           tooltip: 'Back',
@@ -902,6 +903,7 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
               ),
           ],
         ),
+      ),
       ),
     );
   }
