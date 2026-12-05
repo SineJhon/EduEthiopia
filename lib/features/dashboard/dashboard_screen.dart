@@ -907,7 +907,7 @@ class _CategoryGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cards = [
+    final studyCards = [
       _StudyCardData(
         title: isAmharic ? 'የአውታር ሕጂ' : 'Mind Map',
         subtitle: isAmharic ? 'የትምህርቶችን መዋቅርያ' : 'Visualize study topics',
@@ -943,6 +943,8 @@ class _CategoryGrid extends StatelessWidget {
         color: const Color(0xFF176246),
         onTap: () => onModuleTap(LearningModule.videos),
       ),
+    ];
+    final examCards = [
       _StudyCardData(
         title: isAmharic ? 'ልምምድ ጥያቄዎች' : 'Practice Questions',
         subtitle: isAmharic ? 'የተለማመዱ ጥያቄዎች' : 'Practice and review',
@@ -972,9 +974,11 @@ class _CategoryGrid extends StatelessWidget {
           color: const Color(0xFFE3AF16),
           onTap: () => onModuleTap(LearningModule.coc),
         ),
+    ];
+    final studentToolCards = [
       _StudyCardData(
         title: isAmharic ? 'የጣፋጭ GPA' : 'GPA Calculator',
-        subtitle: isAmharic ? 'የትምህርት ደረጃዎችን መለኪያ' : 'Calculate GPA',
+        subtitle: isAmharic ? 'የትምህርት ደረጃዎን ያስሉ' : 'Calculate your GPA',
         icon: Icons.calculate_rounded,
         color: const Color(0xFF79508E),
         onTap: () => slideFadePush<void>(
@@ -989,21 +993,94 @@ class _CategoryGrid extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final cardWidth = (constraints.maxWidth - 24) / 3;
-        return Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: cards
-              .map(
-                (card) => SizedBox(
-                  width: cardWidth,
-                  height: 156,
-                  child: _StudyCard(data: card),
-                ),
-              )
-              .toList(),
+        const spacing = 12.0;
+        final columns = constraints.maxWidth >= 500 ? 3 : 2;
+        final cardWidth =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+        if (cardWidth <= 0) return const SizedBox.shrink();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _CategorySectionHeader(
+              title: isAmharic ? 'ጥናት እና ትምህርት' : 'Study & Learning',
+              subtitle: isAmharic
+                  ? 'የትምህርት ሀብቶችዎ እዚህ ይገኛሉ'
+                  : 'Your courses and learning resources',
+            ),
+            const SizedBox(height: 12),
+            _buildCardGrid(studyCards, cardWidth, spacing),
+            const SizedBox(height: 24),
+            _CategorySectionHeader(
+              title: isAmharic ? 'የፈተና ዝግጅት' : 'Exam Preparation',
+              subtitle: isAmharic
+                  ? 'ተለማመዱ እና ለፈተናዎ ይዘጋጁ'
+                  : 'Practice questions and past exams',
+            ),
+            const SizedBox(height: 12),
+            _buildCardGrid(examCards, cardWidth, spacing),
+            const SizedBox(height: 24),
+            _CategorySectionHeader(
+              title: isAmharic ? 'የተማሪ መሳሪያዎች' : 'Student Tools',
+              subtitle: isAmharic
+                  ? 'ለትምህርትዎ ጠቃሚ መሳሪያዎች'
+                  : 'Useful tools for your academic journey',
+            ),
+            const SizedBox(height: 12),
+            _buildCardGrid(studentToolCards, cardWidth, spacing),
+          ],
         );
       },
+    );
+  }
+
+  Widget _buildCardGrid(
+    List<_StudyCardData> cards,
+    double cardWidth,
+    double spacing,
+  ) {
+    return Wrap(
+      spacing: spacing,
+      runSpacing: spacing,
+      children: cards
+          .map(
+            (card) => SizedBox(
+              width: cardWidth,
+              height: 156,
+              child: _StudyCard(data: card),
+            ),
+          )
+          .toList(),
+    );
+  }
+}
+
+class _CategorySectionHeader extends StatelessWidget {
+  const _CategorySectionHeader({required this.title, required this.subtitle});
+
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            color: colorScheme.onSurface,
+            fontSize: 18,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          subtitle,
+          style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 12),
+        ),
+      ],
     );
   }
 }

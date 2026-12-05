@@ -248,6 +248,9 @@ void main() {
     expect(find.text('Final Exams'), findsOneWidget);
     expect(find.text('Practice Questions'), findsOneWidget);
     expect(find.text('COC Exams'), findsOneWidget);
+    expect(find.text('Study & Learning'), findsOneWidget);
+    expect(find.text('Exam Preparation'), findsOneWidget);
+    expect(find.text('Student Tools'), findsOneWidget);
     expect(find.text('AI Assistant'), findsOneWidget);
     expect(find.byTooltip('Menu'), findsOneWidget);
     expect(find.text('Student'), findsOneWidget);
@@ -280,6 +283,9 @@ void main() {
     await tester.tap(find.byTooltip('ወደ አማርኛ ቀይር'));
     await tester.pumpAndSettle();
     expect(find.text('እንኳን ደህና መጡ'), findsOneWidget);
+    expect(find.text('ጥናት እና ትምህርት'), findsOneWidget);
+    expect(find.text('የፈተና ዝግጅት'), findsOneWidget);
+    expect(find.text('የተማሪ መሳሪያዎች'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
