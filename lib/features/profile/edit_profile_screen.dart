@@ -468,10 +468,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           width: 2,
                         ),
                       ),
-                      child: const Icon(
-                        Icons.person_rounded,
-                        color: Colors.white,
-                        size: 44,
+                      child: ClipOval(
+                        child: Image.asset(
+                          'assets/images/edu_ethiopia_logo.jpg',
+                          width: 80,
+                          height: 80,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const Icon(
+                            Icons.school_rounded,
+                            color: Colors.white,
+                            size: 44,
+                          ),
+                        ),
                       ),
                     ).animate().scale(delay: 100.ms),
                     const SizedBox(height: 16),

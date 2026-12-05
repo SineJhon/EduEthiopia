@@ -75,15 +75,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
+                      width: 48,
+                      height: 48,
+                      decoration: const BoxDecoration(
                         color: AppColors.gold,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
-                        Icons.person_rounded,
-                        color: AppColors.darkGreen,
-                        size: 28,
+                      clipBehavior: Clip.antiAlias,
+                      child: Image.asset(
+                        'assets/images/edu_ethiopia_logo.jpg',
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const Icon(
+                          Icons.school_rounded,
+                          color: AppColors.darkGreen,
+                          size: 28,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 16),
