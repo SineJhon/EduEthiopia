@@ -147,6 +147,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? AppColors.darkBackground
+          : const Color(0xFFDCE8DE),
       key: _scaffoldKey,
       drawer: AppDrawer(
         isAmharic: _isAmharic,
@@ -911,7 +914,7 @@ class _CategoryGrid extends StatelessWidget {
       _StudyCardData(
         title: isAmharic ? 'የአውታር ሕጂ' : 'Mind Map',
         subtitle: isAmharic ? 'የትምህርቶችን መዋቅርያ' : 'Visualize study topics',
-        icon: Icons.psychology_rounded,
+        icon: Icons.account_tree_rounded,
         color: const Color(0xFF356B9A),
         onTap: () => slideFadePush<void>(
           context,
@@ -925,25 +928,26 @@ class _CategoryGrid extends StatelessWidget {
       _StudyCardData(
         title: isAmharic ? 'ሞጁሎች' : 'Modules',
         subtitle: isAmharic ? '$category ኮርሶች' : '$category courses',
-        icon: Icons.apps_rounded,
+        icon: Icons.view_module_rounded,
         color: const Color(0xFF176246),
         onTap: () => onModuleTap(LearningModule.modules),
       ),
       _StudyCardData(
         title: isAmharic ? 'ማስታወሻዎች' : 'Notes',
         subtitle: isAmharic ? 'ኮርስ ማስታወሻዎች' : 'Course notes',
-        icon: Icons.menu_book_rounded,
+        icon: Icons.sticky_note_2_rounded,
         color: const Color(0xFF8E2437),
         onTap: () => onModuleTap(LearningModule.notes),
       ),
       _StudyCardData(
         title: isAmharic ? 'ቪዲዮዎች' : 'Videos',
         subtitle: isAmharic ? 'የትምህርት ቪዲዮዎች' : 'Study videos',
-        icon: Icons.play_circle_rounded,
+        icon: Icons.video_library_rounded,
         color: const Color(0xFF176246),
         onTap: () => onModuleTap(LearningModule.videos),
       ),
     ];
+    final mindMapCard = studyCards.removeAt(0);
     final examCards = [
       _StudyCardData(
         title: isAmharic ? 'ልምምድ ጥያቄዎች' : 'Practice Questions',
@@ -955,7 +959,7 @@ class _CategoryGrid extends StatelessWidget {
       _StudyCardData(
         title: isAmharic ? 'ሚድ ፈተናዎች' : 'Mid Exams',
         subtitle: isAmharic ? 'ጊዜያዊ ፈተናዎች' : 'Midterm exams',
-        icon: Icons.assignment_rounded,
+        icon: Icons.edit_note_rounded,
         color: const Color(0xFF8E2437),
         onTap: () => onModuleTap(LearningModule.midExams),
       ),
@@ -970,11 +974,12 @@ class _CategoryGrid extends StatelessWidget {
         _StudyCardData(
           title: isAmharic ? 'የCOC ፈተናዎች' : 'COC Exams',
           subtitle: isAmharic ? 'ሙያ ብቃት ፈተና' : 'Competency exams',
-          icon: Icons.assignment_turned_in_rounded,
+          icon: Icons.workspace_premium_rounded,
           color: const Color(0xFFE3AF16),
           onTap: () => onModuleTap(LearningModule.coc),
         ),
     ];
+    final cocCard = category == 'Freshman' ? examCards.removeLast() : null;
     final studentToolCards = [
       _StudyCardData(
         title: isAmharic ? 'የጣፋጭ GPA' : 'GPA Calculator',
@@ -994,9 +999,7 @@ class _CategoryGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         const spacing = 12.0;
-        final columns = constraints.maxWidth >= 500 ? 3 : 2;
-        final cardWidth =
-            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+        final cardWidth = (constraints.maxWidth - spacing * 2) / 3;
         if (cardWidth <= 0) return const SizedBox.shrink();
 
         return Column(
@@ -1010,6 +1013,13 @@ class _CategoryGrid extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             _buildCardGrid(studyCards, cardWidth, spacing),
+            const SizedBox(height: spacing),
+            _buildCardGrid(
+              [mindMapCard],
+              constraints.maxWidth,
+              spacing,
+              horizontal: true,
+            ),
             const SizedBox(height: 24),
             _CategorySectionHeader(
               title: isAmharic ? 'የፈተና ዝግጅት' : 'Exam Preparation',
@@ -1019,6 +1029,15 @@ class _CategoryGrid extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             _buildCardGrid(examCards, cardWidth, spacing),
+            if (cocCard != null) ...[
+              const SizedBox(height: spacing),
+              _buildCardGrid(
+                [cocCard],
+                constraints.maxWidth,
+                spacing,
+                horizontal: true,
+              ),
+            ],
             const SizedBox(height: 24),
             _CategorySectionHeader(
               title: isAmharic ? 'የተማሪ መሳሪያዎች' : 'Student Tools',
@@ -1052,8 +1071,8 @@ class _CategoryGrid extends StatelessWidget {
           .map(
             (card) => SizedBox(
               width: cardWidth,
-              height: horizontal ? 104 : 164,
-              child: _StudyCard(data: card, horizontal: horizontal),
+              height: horizontal ? 104 : 152,
+              child: _StudyCard(data: card, horizontal: horizontal, compact: !horizontal),
             ),
           )
           .toList(),
@@ -1107,119 +1126,202 @@ class _StudyCardData {
   final VoidCallback onTap;
 }
 
-class _StudyCard extends StatelessWidget {
-  const _StudyCard({required this.data, this.horizontal = false});
+class _StudyCard extends StatefulWidget {
+  const _StudyCard({
+    required this.data,
+    this.horizontal = false,
+    this.compact = false,
+  });
 
   final _StudyCardData data;
   final bool horizontal;
+  final bool compact;
+
+  @override
+  State<_StudyCard> createState() => _StudyCardState();
+}
+
+class _StudyCardState extends State<_StudyCard> {
+  bool _isPressed = false;
+
+  _StudyCardData get data => widget.data;
+  bool get horizontal => widget.horizontal;
+  bool get compact => widget.compact;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final radius = BorderRadius.circular(22);
+    final shape = RoundedRectangleBorder(
+      borderRadius: radius,
+      side: BorderSide(color: data.color.withValues(alpha: isDark ? 0.42 : 0.2)),
+    );
 
-    return Material(
-      color: colorScheme.surface,
-      elevation: isDark ? 0 : 1,
-      shadowColor: data.color.withValues(alpha: 0.12),
-      shape: RoundedRectangleBorder(
-        borderRadius: radius,
-        side: BorderSide(color: data.color.withValues(alpha: isDark ? 0.42 : 0.2)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: data.onTap,
-        borderRadius: radius,
-        splashColor: data.color.withValues(alpha: 0.12),
-        highlightColor: data.color.withValues(alpha: 0.06),
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                data.color.withValues(alpha: isDark ? 0.12 : 0.055),
-                colorScheme.surface,
-              ],
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: 2,
+          right: 2,
+          top: 8,
+          bottom: 0,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: data.color.withValues(alpha: isDark ? 0.18 : 0.10),
+              borderRadius: BorderRadius.circular(20),
             ),
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: horizontal
-                ? Row(
-                    children: [
-                      _buildIcon(isDark),
-                      const SizedBox(width: 14),
-                      Expanded(child: _buildLabels(colorScheme)),
-                      const SizedBox(width: 10),
-                      _buildArrow(),
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [_buildIcon(isDark), _buildArrow()],
-                      ),
-                      const Spacer(),
-                      _buildLabels(colorScheme),
-                    ],
-                  ),
+        ),
+        AnimatedPositioned(
+          duration: const Duration(milliseconds: 140),
+          curve: Curves.easeOutCubic,
+          left: 0,
+          right: 0,
+          top: _isPressed ? 4 : 0,
+          bottom: _isPressed ? 1 : 8,
+          child: Material(
+            color: colorScheme.surface,
+            elevation: _isPressed ? 0 : 3,
+            shadowColor: Colors.black.withValues(alpha: 0.14),
+            shape: shape,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: data.onTap,
+              onHighlightChanged: (pressed) {
+                if (_isPressed != pressed) {
+                  setState(() => _isPressed = pressed);
+                }
+              },
+              borderRadius: radius,
+              splashColor: data.color.withValues(alpha: 0.10),
+              highlightColor: data.color.withValues(alpha: 0.05),
+              child: Ink(
+                decoration: BoxDecoration(
+                  color: Color.lerp(
+                  colorScheme.surface,
+                  data.color,
+                  isDark ? 0.13 : 0.08,
+                ),
+                  borderRadius: radius,
+                ),
+                child: Padding(
+                  padding: EdgeInsets.all(compact ? 10 : 14),
+                  child: compact
+                      ? Stack(
+                          children: [
+                            Align(
+                              alignment: Alignment.topRight,
+                              child: _buildArrow(),
+                            ),
+                            Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _buildIcon(isDark),
+                                  const SizedBox(height: 12),
+                                  _buildLabels(colorScheme),
+                                ],
+                              ),
+                            ),
+                          ],
+                        )
+                      : horizontal
+                          ? Row(
+                              children: [
+                                _buildIcon(isDark),
+                                const SizedBox(width: 14),
+                                Expanded(child: _buildLabels(colorScheme)),
+                                const SizedBox(width: 10),
+                                _buildArrow(),
+                              ],
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [_buildIcon(isDark), _buildArrow()],
+                                ),
+                                const Spacer(),
+                                _buildLabels(colorScheme),
+                              ],
+                            ),
+                ),
+              ),
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 
   Widget _buildIcon(bool isDark) => Container(
-    width: 48,
-    height: 48,
+    width: compact ? 44 : 56,
+    height: compact ? 44 : 56,
     decoration: BoxDecoration(
-      color: data.color.withValues(alpha: isDark ? 0.24 : 0.13),
-      borderRadius: BorderRadius.circular(16),
+      color: data.color.withValues(alpha: isDark ? 0.27 : 0.16),
+      borderRadius: BorderRadius.circular(compact ? 15 : 19),
+      border: Border.all(
+        color: data.color.withValues(alpha: isDark ? 0.4 : 0.18),
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.08),
+          blurRadius: compact ? 6 : 9,
+          offset: const Offset(0, 3),
+        ),
+      ],
     ),
-    child: Icon(data.icon, color: data.color, size: 26),
+    child: Icon(data.icon, color: data.color, size: compact ? 28 : 36),
   );
 
   Widget _buildArrow() => Container(
-    width: 30,
-    height: 30,
+    width: compact ? 20 : 34,
+    height: compact ? 20 : 34,
     decoration: BoxDecoration(
       color: data.color.withValues(alpha: 0.09),
       shape: BoxShape.circle,
     ),
-    child: Icon(Icons.arrow_outward_rounded, color: data.color, size: 17),
+    child: Icon(
+      Icons.arrow_outward_rounded,
+      color: data.color,
+      size: compact ? 13 : 19,
+    ),
   );
 
   Widget _buildLabels(ColorScheme colorScheme) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+    crossAxisAlignment:
+        compact ? CrossAxisAlignment.center : CrossAxisAlignment.start,
     mainAxisSize: MainAxisSize.min,
     children: [
       Text(
         data.title,
-        maxLines: 1,
+        maxLines: compact ? 2 : 1,
+        textAlign: compact ? TextAlign.center : TextAlign.start,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
           color: colorScheme.onSurface,
           fontWeight: FontWeight.w900,
-          fontSize: 14,
+          fontSize: compact ? 16 : 17,
           letterSpacing: -0.2,
         ),
       ),
-      const SizedBox(height: 5),
-      Text(
-        data.subtitle,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: colorScheme.onSurfaceVariant,
-          fontSize: 11,
-          height: 1.25,
+      if (!compact) ...[
+        const SizedBox(height: 5),
+        Text(
+          data.subtitle,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: colorScheme.onSurfaceVariant,
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            height: 1.25,
+          ),
         ),
-      ),
+      ],
     ],
   );
 }
