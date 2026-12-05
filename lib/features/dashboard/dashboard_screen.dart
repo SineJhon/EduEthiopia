@@ -1027,7 +1027,12 @@ class _CategoryGrid extends StatelessWidget {
                   : 'Useful tools for your academic journey',
             ),
             const SizedBox(height: 12),
-            _buildCardGrid(studentToolCards, cardWidth, spacing),
+            _buildCardGrid(
+              studentToolCards,
+              constraints.maxWidth,
+              spacing,
+              horizontal: true,
+            ),
           ],
         );
       },
@@ -1037,8 +1042,9 @@ class _CategoryGrid extends StatelessWidget {
   Widget _buildCardGrid(
     List<_StudyCardData> cards,
     double cardWidth,
-    double spacing,
-  ) {
+    double spacing, {
+    bool horizontal = false,
+  }) {
     return Wrap(
       spacing: spacing,
       runSpacing: spacing,
@@ -1046,8 +1052,8 @@ class _CategoryGrid extends StatelessWidget {
           .map(
             (card) => SizedBox(
               width: cardWidth,
-              height: 156,
-              child: _StudyCard(data: card),
+              height: horizontal ? 104 : 164,
+              child: _StudyCard(data: card, horizontal: horizontal),
             ),
           )
           .toList(),
@@ -1102,70 +1108,121 @@ class _StudyCardData {
 }
 
 class _StudyCard extends StatelessWidget {
-  const _StudyCard({required this.data});
+  const _StudyCard({required this.data, this.horizontal = false});
 
   final _StudyCardData data;
+  final bool horizontal;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final radius = BorderRadius.circular(22);
+
     return Material(
       color: colorScheme.surface,
-      borderRadius: BorderRadius.circular(18),
+      elevation: isDark ? 0 : 1,
+      shadowColor: data.color.withValues(alpha: 0.12),
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(color: data.color.withValues(alpha: isDark ? 0.42 : 0.2)),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: data.onTap,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: radius,
+        splashColor: data.color.withValues(alpha: 0.12),
+        highlightColor: data.color.withValues(alpha: 0.06),
         child: Ink(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: data.color.withValues(alpha: 0.22)),
+            borderRadius: radius,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                data.color.withValues(alpha: isDark ? 0.12 : 0.055),
+                colorScheme.surface,
+              ],
+            ),
           ),
           child: Padding(
             padding: const EdgeInsets.all(14),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 50,
-                  height: 50,
-                  decoration: BoxDecoration(
-                    color: data.color.withValues(alpha: 0.11),
-                    shape: BoxShape.circle,
+            child: horizontal
+                ? Row(
+                    children: [
+                      _buildIcon(isDark),
+                      const SizedBox(width: 14),
+                      Expanded(child: _buildLabels(colorScheme)),
+                      const SizedBox(width: 10),
+                      _buildArrow(),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [_buildIcon(isDark), _buildArrow()],
+                      ),
+                      const Spacer(),
+                      _buildLabels(colorScheme),
+                    ],
                   ),
-                  child: Icon(data.icon, color: data.color, size: 26),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  data.title,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: colorScheme.onSurface,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  data.subtitle,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: colorScheme.onSurfaceVariant,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ),
     );
   }
-}
 
+  Widget _buildIcon(bool isDark) => Container(
+    width: 48,
+    height: 48,
+    decoration: BoxDecoration(
+      color: data.color.withValues(alpha: isDark ? 0.24 : 0.13),
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Icon(data.icon, color: data.color, size: 26),
+  );
+
+  Widget _buildArrow() => Container(
+    width: 30,
+    height: 30,
+    decoration: BoxDecoration(
+      color: data.color.withValues(alpha: 0.09),
+      shape: BoxShape.circle,
+    ),
+    child: Icon(Icons.arrow_outward_rounded, color: data.color, size: 17),
+  );
+
+  Widget _buildLabels(ColorScheme colorScheme) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        data.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: colorScheme.onSurface,
+          fontWeight: FontWeight.w900,
+          fontSize: 14,
+          letterSpacing: -0.2,
+        ),
+      ),
+      const SizedBox(height: 5),
+      Text(
+        data.subtitle,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: colorScheme.onSurfaceVariant,
+          fontSize: 11,
+          height: 1.25,
+        ),
+      ),
+    ],
+  );
+}
 class _DashboardDrawer extends StatelessWidget {
   const _DashboardDrawer({required this.strings, required this.onSignOut});
 
