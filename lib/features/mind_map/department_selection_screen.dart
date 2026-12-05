@@ -480,10 +480,7 @@ class _DepartmentCard extends StatelessWidget {
     required this.isSelected,
     required this.onTap,
   });
-
-  final String label;
-  final String description;
-  final String subjectCountLabel;
+  final String label, description, subjectCountLabel;
   final IconData icon;
   final Color color;
   final bool isSelected;
@@ -491,154 +488,163 @@ class _DepartmentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final scheme = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(24);
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppDimensions.sm),
+      padding: const EdgeInsets.only(bottom: 12),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+        duration: const Duration(milliseconds: 240),
         curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
-          color: colorScheme.surface,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
-          border: Border.all(
-            color: isSelected
-                ? color.withValues(alpha: 0.7)
-                : colorScheme.outlineVariant,
-            width: isSelected ? 2 : 1,
-          ),
+          borderRadius: radius,
           boxShadow: [
             BoxShadow(
-              color: isSelected
-                  ? color.withValues(alpha: 0.12)
-                  : colorScheme.shadow.withValues(alpha: 0.035),
-              blurRadius: isSelected ? 16 : 8,
-              offset: const Offset(0, 4),
+              color: color.withValues(alpha: isSelected ? 0.14 : 0.045),
+              blurRadius: isSelected ? 22 : 12,
+              offset: const Offset(0, 7),
             ),
           ],
         ),
         child: Material(
           color: Colors.transparent,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
+          borderRadius: radius,
           child: InkWell(
-            borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
+            borderRadius: radius,
             onTap: onTap,
-            child: Semantics(
-              button: true,
-              selected: isSelected,
-              label: '$label, $subjectCountLabel',
-              child: Padding(
-                padding: const EdgeInsets.all(AppDimensions.md),
-                child: Row(
-                  children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      width: 54,
-                      height: 54,
-                      decoration: BoxDecoration(
-                        color: color.withValues(
-                          alpha: isSelected ? 0.18 : 0.11,
-                        ),
-                        borderRadius: BorderRadius.circular(
-                          AppDimensions.radiusMd,
-                        ),
-                      ),
-                      child: Icon(icon, color: color, size: 27),
-                    ),
-                    const SizedBox(width: AppDimensions.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            label,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 16,
-                              color: colorScheme.onSurface,
-                            ),
-                          ),
-                          const SizedBox(height: AppDimensions.xs),
-                          Text(
-                            description,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: AppDimensions.sm),
-                          Wrap(
-                            spacing: AppDimensions.sm,
-                            runSpacing: AppDimensions.xs,
-                            children: [
-                              _StatLabel(
-                                icon: Icons.menu_book_rounded,
-                                label: subjectCountLabel,
-                                color: color,
-                              ),
+            child: Ink(
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? Color.alphaBlend(
+                        color.withValues(alpha: 0.075),
+                        scheme.surface,
+                      )
+                    : scheme.surface,
+                borderRadius: radius,
+                border: Border.all(
+                  color: isSelected
+                      ? color.withValues(alpha: 0.62)
+                      : scheme.outlineVariant.withValues(alpha: 0.72),
+                  width: isSelected ? 1.8 : 1,
+                ),
+              ),
+              child: Semantics(
+                button: true,
+                selected: isSelected,
+                label: '$label, $subjectCountLabel',
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 240),
+                        width: 62,
+                        height: 62,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              color.withValues(alpha: isSelected ? 0.22 : 0.13),
+                              color.withValues(alpha: isSelected ? 0.10 : 0.06),
                             ],
                           ),
-                        ],
+                          borderRadius: BorderRadius.circular(19),
+                        ),
+                        child: Icon(icon, color: color, size: 29),
                       ),
-                    ),
-                    const SizedBox(width: AppDimensions.sm),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 180),
-                      child: isSelected
-                          ? Icon(
-                              Icons.check_circle_rounded,
-                              key: const ValueKey('selected'),
-                              color: color,
-                              size: 25,
-                            )
-                          : Icon(
-                              Icons.arrow_forward_ios_rounded,
-                              key: const ValueKey('unselected'),
-                              color: colorScheme.onSurfaceVariant.withValues(
-                                alpha: 0.6,
+                      const SizedBox(width: 15),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              label,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 16,
+                                color: scheme.onSurface,
                               ),
-                              size: 16,
                             ),
-                    ),
-                  ],
+                            const SizedBox(height: 4),
+                            Text(
+                              description,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.3,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: color.withValues(alpha: 0.09),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.menu_book_rounded,
+                                    size: 13,
+                                    color: color,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    subjectCountLabel,
+                                    style: TextStyle(
+                                      color: color,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 180),
+                        child: isSelected
+                            ? Container(
+                                key: const ValueKey('selected'),
+                                width: 30,
+                                height: 30,
+                                decoration: BoxDecoration(
+                                  color: color,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.check_rounded,
+                                  color: Colors.white,
+                                  size: 19,
+                                ),
+                              )
+                            : Icon(
+                                key: const ValueKey('unselected'),
+                                Icons.arrow_forward_rounded,
+                                color: scheme.onSurfaceVariant.withValues(
+                                  alpha: 0.65,
+                                ),
+                                size: 20,
+                              ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         ),
       ),
-    );
-  }
-}
-
-class _StatLabel extends StatelessWidget {
-  const _StatLabel({
-    required this.icon,
-    required this.label,
-    required this.color,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 13, color: color),
-        const SizedBox(width: 4),
-        Text(
-          label,
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
     );
   }
 }

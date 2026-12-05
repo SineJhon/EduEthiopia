@@ -876,7 +876,7 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
               LayoutBuilder(
                 builder: (context, constraints) {
                   const spacing = 10.0;
-                  final columns = constraints.maxWidth < 340 ? 1 : 2;
+                  final columns = 1;
                   final tileWidth =
                       (constraints.maxWidth - spacing * (columns - 1)) /
                       columns;
@@ -1576,140 +1576,189 @@ class _RoadmapNodeTile extends StatelessWidget {
     required this.isAmharic,
     required this.onTap,
   });
-
   final RoadmapNode node;
   final int levelNumber;
   final RoadmapNodeStatus status;
-  final bool isCompleted;
-  final bool isAmharic;
+  final bool isCompleted, isAmharic;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final accent = node.accentColor ?? colorScheme.primary;
+    final scheme = Theme.of(context).colorScheme;
+    final accent = node.accentColor ?? scheme.primary;
     final isOpen = status == RoadmapNodeStatus.active && !isCompleted;
     final isFailed = status == RoadmapNodeStatus.failed;
-    late final Color backgroundColor;
-    late final Color foregroundColor;
-    late final Color borderColor;
-    late final Color markerColor;
-    late final IconData statusIcon;
-
-    if (isCompleted) {
-      backgroundColor = accent.withValues(alpha: 0.09);
-      foregroundColor = accent;
-      borderColor = accent.withValues(alpha: 0.25);
-      markerColor = accent.withValues(alpha: 0.14);
-      statusIcon = Icons.check_rounded;
-    } else if (isOpen) {
-      backgroundColor = colorScheme.primaryContainer;
-      foregroundColor = colorScheme.onPrimaryContainer;
-      borderColor = colorScheme.primary.withValues(alpha: 0.38);
-      markerColor = colorScheme.primary.withValues(alpha: 0.14);
-      statusIcon = Icons.play_arrow_rounded;
-    } else if (isFailed) {
-      backgroundColor = Colors.red.withValues(alpha: 0.08);
-      foregroundColor = Colors.red.shade800;
-      borderColor = Colors.red.withValues(alpha: 0.25);
-      markerColor = Colors.red.withValues(alpha: 0.12);
-      statusIcon = Icons.refresh_rounded;
-    } else {
-      backgroundColor = colorScheme.surfaceContainerLow;
-      foregroundColor = colorScheme.onSurfaceVariant;
-      borderColor = colorScheme.outlineVariant.withValues(alpha: 0.65);
-      markerColor = colorScheme.surfaceContainerHighest;
-      statusIcon = Icons.lock_rounded;
-    }
-
-    return Material(
-      color: backgroundColor,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Ink(
-          height: 104,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: backgroundColor,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: borderColor),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    '${isAmharic ? 'ደረጃ' : 'LEVEL'} '
-                    '${levelNumber.toString().padLeft(2, '0')}',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: foregroundColor,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.8,
-                    ),
+    final isLocked = status == RoadmapNodeStatus.locked;
+    final statusColor = isCompleted
+        ? accent
+        : isOpen
+        ? scheme.primary
+        : isFailed
+        ? scheme.error
+        : scheme.onSurfaceVariant;
+    final statusLabel = isCompleted
+        ? (isAmharic ? '?????' : 'DONE')
+        : isOpen
+        ? (isAmharic ? '???' : 'READY')
+        : isFailed
+        ? (isAmharic ? '????? ????' : 'RETRY')
+        : (isAmharic ? '?????' : 'LOCKED');
+    final kindLabel = switch (node.type) {
+      RoadmapNodeType.integratedNote =>
+        isAmharic ? '???? ?????' : 'STUDY NOTES',
+      RoadmapNodeType.practiceQuiz => isAmharic ? '????' : 'PRACTICE',
+      RoadmapNodeType.midExam => isAmharic ? '?? ???' : 'MID EXAM',
+      RoadmapNodeType.finalExam => isAmharic ? '????? ???' : 'FINAL EXAM',
+    };
+    final radius = BorderRadius.circular(22);
+    return Semantics(
+          button: true,
+          selected: isCompleted,
+          label: '${node.title}, $statusLabel',
+          child: Material(
+            color: scheme.surface,
+            borderRadius: radius,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: radius,
+              child: Ink(
+                padding: const EdgeInsets.all(15),
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  color: isOpen
+                      ? Color.alphaBlend(
+                          scheme.primary.withValues(alpha: 0.055),
+                          scheme.surface,
+                        )
+                      : scheme.surface,
+                  border: Border.all(
+                    color: isOpen
+                        ? scheme.primary.withValues(alpha: 0.34)
+                        : scheme.outlineVariant.withValues(alpha: 0.72),
                   ),
-                  const Spacer(),
-                  if (isOpen)
+                  boxShadow: [
+                    BoxShadow(
+                      color: scheme.shadow.withValues(alpha: 0.045),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 4,
-                      ),
+                      width: 54,
+                      height: 58,
                       decoration: BoxDecoration(
-                        color: markerColor,
-                        borderRadius: BorderRadius.circular(20),
+                        color: statusColor.withValues(alpha: 0.11),
+                        borderRadius: BorderRadius.circular(17),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(statusIcon, color: foregroundColor, size: 14),
-                          const SizedBox(width: 3),
+                          Icon(
+                            node.nodeIcon ?? Icons.auto_stories_rounded,
+                            color: statusColor,
+                            size: 20,
+                          ),
+                          const SizedBox(height: 3),
                           Text(
-                            isAmharic ? 'ክፍት' : 'OPEN',
+                            levelNumber.toString().padLeft(2, '0'),
                             style: TextStyle(
-                              color: foregroundColor,
-                              fontSize: 9,
+                              color: statusColor,
+                              fontSize: 10,
                               fontWeight: FontWeight.w900,
                             ),
                           ),
                         ],
                       ),
-                    )
-                  else
-                    Container(
-                      width: 26,
-                      height: 26,
-                      decoration: BoxDecoration(
-                        color: markerColor,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(statusIcon, color: foregroundColor, size: 15),
                     ),
-                ],
-              ),
-              Text(
-                node.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: foregroundColor,
-                  fontSize: 14,
-                  height: 1.15,
-                  fontWeight: FontWeight.w800,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            kindLabel,
+                            style: TextStyle(
+                              color: scheme.onSurfaceVariant,
+                              fontSize: 9,
+                              letterSpacing: 0.85,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            node.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: isLocked
+                                  ? scheme.onSurfaceVariant
+                                  : scheme.onSurface,
+                              fontSize: 15,
+                              height: 1.15,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          if (node.description?.isNotEmpty == true) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              node.description!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: scheme.onSurfaceVariant,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isCompleted
+                              ? Icons.check_circle_rounded
+                              : isOpen
+                              ? Icons.play_circle_fill_rounded
+                              : isFailed
+                              ? Icons.refresh_rounded
+                              : Icons.lock_rounded,
+                          color: statusColor,
+                          size: 22,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          statusLabel,
+                          style: TextStyle(
+                            color: statusColor,
+                            fontSize: 8,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.3,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
-        ),
-      ),
-    ).animate().fade(duration: 280.ms, delay: ((levelNumber - 1) * 25).ms);
+        )
+        .animate()
+        .fade(duration: 260.ms, delay: ((levelNumber - 1) * 35).ms)
+        .slideX(
+          begin: 0.035,
+          end: 0,
+          duration: 300.ms,
+          curve: Curves.easeOutCubic,
+        );
   }
 }
-
 /// A single badge row in the earned badge dialog.
 class _BadgeRow extends StatelessWidget {
   const _BadgeRow({required this.badge});
