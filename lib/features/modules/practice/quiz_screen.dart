@@ -131,24 +131,64 @@ class _QuizScreenState extends State<QuizScreen> {
               padding: const EdgeInsets.fromLTRB(
                 AppDimensions.md, AppDimensions.sm, AppDimensions.md, 0,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '$questionNumber of $total',
-                    style: TextStyle(
-                      color: colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
+              child: Container(
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainer,
+                  borderRadius: BorderRadius.circular(17),
+                  border: Border.all(color: colorScheme.outlineVariant),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: Icon(
+                        Icons.quiz_rounded,
+                        color: colorScheme.primary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  LinearProgressIndicator(
-                    value: questionNumber / total,
-                    backgroundColor: colorScheme.surfaceContainerLow,
-                    color: colorScheme.primary,
-                  ),
-                ],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Question $questionNumber of $total',
+                            style: TextStyle(
+                              color: colorScheme.onSurface,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: LinearProgressIndicator(
+                              value: questionNumber / total,
+                              minHeight: 6,
+                              backgroundColor: colorScheme.surfaceContainerLow,
+                              color: colorScheme.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      '${((questionNumber / total) * 100).round()}%',
+                      style: TextStyle(
+                        color: colorScheme.primary,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: AppDimensions.sm),
@@ -186,13 +226,7 @@ class _QuizScreenState extends State<QuizScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            _currentQuestion.question,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: colorScheme.onSurface,
-            ),
-          ),
+          _buildQuestionPrompt(context),
           const SizedBox(height: AppDimensions.md),
           ..._currentQuestion.options.map((option) => _OptionTile(
             option: option,
@@ -218,6 +252,13 @@ class _QuizScreenState extends State<QuizScreen> {
 
   Widget _feedbackView() {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final successColor = isDark
+        ? const Color(0xFF83D6A0)
+        : const Color(0xFF17834F);
+    final errorColor = isDark
+        ? const Color(0xFFFF9B91)
+        : const Color(0xFFB3261E);
     final correct = _currentQuestion.isCorrect(_selectedOptionId ?? "");
     final selectedText = _selectedAnswerText();
     final correctOption = _currentQuestion.correctOption;
@@ -230,13 +271,7 @@ class _QuizScreenState extends State<QuizScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Question text (always visible)
-          Text(
-            _currentQuestion.question,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: colorScheme.onSurface,
-            ),
-          ),
+          _buildQuestionPrompt(context),
           const SizedBox(height: AppDimensions.md),
           // Options with right/wrong highlighting
           ..._currentQuestion.options.map((option) => _OptionTile(
@@ -251,20 +286,22 @@ class _QuizScreenState extends State<QuizScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: correct ? Colors.green.withValues(alpha: 0.1) : Colors.red.withValues(alpha: 0.1),
+              color: (correct ? successColor : errorColor).withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: correct ? Colors.green : Colors.red),
+              border: Border.all(
+                color: (correct ? successColor : errorColor).withValues(alpha: 0.55),
+              ),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(correct ? Icons.check_circle_rounded : Icons.cancel_rounded,
-                    color: correct ? Colors.green : Colors.red, size: 28),
+                    color: correct ? successColor : errorColor, size: 28),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(correct ? 'Correct!' : 'Incorrect.',
                       style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16,
-                          color: correct ? Colors.green.shade800 : Colors.red.shade800)),
+                          color: correct ? successColor : errorColor)),
                 ),
               ],
             ),
@@ -273,12 +310,12 @@ class _QuizScreenState extends State<QuizScreen> {
           // Your answer (only if wrong)
           if (selectedText != null && !correct) ...[
             Text('Your answer: $selectedText',
-                style: TextStyle(color: Colors.red.shade800, fontWeight: FontWeight.w700)),
+                style: TextStyle(color: errorColor, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
           ],
           // Correct answer
           Text('Correct answer: ${correctOption.text}',
-              style: TextStyle(color: Colors.green.shade800, fontWeight: FontWeight.w800)),
+              style: TextStyle(color: successColor, fontWeight: FontWeight.w800)),
           const SizedBox(height: AppDimensions.md),
           // Explanation
           Container(
@@ -300,6 +337,37 @@ class _QuizScreenState extends State<QuizScreen> {
                       style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant, fontStyle: FontStyle.italic)),
                 ],
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQuestionPrompt(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.help_outline_rounded, color: colors.primary, size: 23),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Text(
+              _currentQuestion.question,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontSize: 20,
+                height: 1.3,
+                fontWeight: FontWeight.w900,
+                color: colors.onSurface,
+              ),
             ),
           ),
         ],
@@ -357,17 +425,25 @@ class _OptionTile extends StatelessWidget {
   final VoidCallback? onTap;
   Color _borderColor(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    if (!submitted) return scheme.outlineVariant;
-    if (isCorrect) return Colors.green;
-    if (selected) return Colors.red;
+    if (!submitted) return selected ? scheme.primary : scheme.outlineVariant;
+    if (isCorrect) return _successColor(context);
+    if (selected) return _errorColor(context);
     return scheme.outlineVariant;
   }
+  Color _successColor(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? const Color(0xFF83D6A0)
+          : const Color(0xFF17834F);
+  Color _errorColor(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? const Color(0xFFFF9B91)
+          : const Color(0xFFB3261E);
   Color _fillColor(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    if (!submitted) return selected ? scheme.primary.withValues(alpha: 0.08) : Colors.transparent;
-    if (isCorrect) return Colors.green.withValues(alpha: 0.1);
-    if (selected) return Colors.red.withValues(alpha: 0.1);
-    return Colors.transparent;
+    if (!submitted) return selected ? scheme.primary.withValues(alpha: 0.12) : scheme.surface;
+    if (isCorrect) return _successColor(context).withValues(alpha: 0.12);
+    if (selected) return _errorColor(context).withValues(alpha: 0.12);
+    return scheme.surface;
   }
   IconData _icon(BuildContext context) {
     if (!submitted) return Icons.radio_button_unchecked_rounded;
@@ -377,46 +453,67 @@ class _OptionTile extends StatelessWidget {
   }
   Color _iconColor(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    if (!submitted && selected) return scheme.onPrimary;
     if (!submitted) return scheme.onSurfaceVariant;
-    if (isCorrect) return Colors.green;
-    if (selected) return Colors.red;
+    if (isCorrect) return _successColor(context);
+    if (selected) return _errorColor(context);
     return scheme.onSurfaceVariant;
   }
   Color _selectedFill(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     if (!submitted) return selected ? scheme.primary : Colors.transparent;
-    if (isCorrect) return Colors.green;
-    if (selected) return Colors.red;
+    if (isCorrect) return _successColor(context).withValues(alpha: 0.14);
+    if (selected) return _errorColor(context).withValues(alpha: 0.14);
     return Colors.transparent;
   }
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return InkWell(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(16),
       onTap: submitted ? null : onTap,
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
         decoration: BoxDecoration(
           color: _fillColor(context),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: _borderColor(context), width: 2),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: _borderColor(context),
+            width: selected || submitted && isCorrect ? 1.8 : 1,
+          ),
         ),
         child: Row(
           children: [
             Container(
-              width: 24, height: 24,
-              decoration: BoxDecoration(color: _selectedFill(context), shape: BoxShape.circle, border: Border.all(color: _iconColor(context), width: 2)),
-              child: Center(child: Icon(_icon(context), size: 18, color: _iconColor(context))),
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: _selectedFill(context),
+                shape: BoxShape.circle,
+                border: Border.all(color: _iconColor(context), width: 1.8),
+              ),
+              child: Center(
+                child: Icon(
+                  _icon(context),
+                  size: 19,
+                  color: _iconColor(context),
+                ),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(option.text,
-                  style: TextStyle(fontWeight: FontWeight.w600,
-                      color: submitted ? scheme.onSurface : scheme.onSurfaceVariant)),
+                  style: TextStyle(
+                    fontWeight: selected || submitted
+                        ? FontWeight.w800
+                        : FontWeight.w600,
+                    color: scheme.onSurface,
+                    height: 1.3,
+                  )),
             ),
-            if (submitted && isCorrect) Icon(Icons.check_circle_rounded, color: Colors.green, size: 20),
+            if (submitted && isCorrect)
+              Icon(Icons.check_circle_rounded, color: _successColor(context), size: 20),
           ],
         ),
       ),

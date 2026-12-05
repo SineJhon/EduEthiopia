@@ -16,6 +16,10 @@ class QuizResultScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final passed = result.percentage >= 60;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scoreColor = passed
+        ? (isDark ? const Color(0xFF83D6A0) : const Color(0xFF17834F))
+        : (isDark ? const Color(0xFFFF9B91) : const Color(0xFFB3261E));
     return ScreenCaptureProtection(child: Scaffold(
       appBar: AppBar(
         title: const Text('Quiz Results', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -45,33 +49,52 @@ class QuizResultScreen extends StatelessWidget {
               Text(
                 '${result.correct} / ${result.totalQuestions} correct',
                 style: TextStyle(
-                  color: colorScheme.primary,
+                  color: colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w800,
-                  fontSize: 16,
+                  fontSize: 14,
                 ),
               ),
               const SizedBox(height: AppDimensions.md),
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: passed
-                      ? Colors.green.withValues(alpha: 0.1)
-                      : Colors.red.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(16),
+                  color: scoreColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(22),
                   border: Border.all(
-                    color: passed ? Colors.green : Colors.red,
+                    color: scoreColor.withValues(alpha: 0.48),
                   ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: scoreColor.withValues(alpha: isDark ? 0.10 : 0.08),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
                 ),
                 child: Column(
                   children: [
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: scoreColor.withValues(alpha: 0.16),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        passed
+                            ? Icons.workspace_premium_rounded
+                            : Icons.refresh_rounded,
+                        color: scoreColor,
+                        size: 30,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     Text(
                       '${result.percentage.toStringAsFixed(0)}%',
                       style: TextStyle(
                         fontSize: 40,
                         fontWeight: FontWeight.w900,
-                        color: passed
-                            ? Colors.green.shade800
-                            : Colors.red.shade800,
+                        color: scoreColor,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -79,9 +102,7 @@ class QuizResultScreen extends StatelessWidget {
                       passed ? 'Passed' : 'Not passed',
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
-                        color: passed
-                            ? Colors.green.shade800
-                            : Colors.red.shade800,
+                        color: scoreColor,
                         fontSize: 14,
                       ),
                     ),
@@ -89,8 +110,8 @@ class QuizResultScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppDimensions.md),
-              _StatRow(label: 'Correct', value: '${result.correct}', color: Colors.green),
-              _StatRow(label: 'Incorrect', value: '${result.incorrect}', color: Colors.red),
+              _StatRow(label: 'Correct', value: '${result.correct}', color: isDark ? const Color(0xFF83D6A0) : const Color(0xFF17834F)),
+              _StatRow(label: 'Incorrect', value: '${result.incorrect}', color: isDark ? const Color(0xFFFF9B91) : const Color(0xFFB3261E)),
               _StatRow(
                   label: 'Total', value: '${result.totalQuestions}',
                   color: colorScheme.onSurfaceVariant),
@@ -152,12 +173,30 @@ class _StatRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
+      ),
       child: Row(
         children: [
-          Expanded(child: Text(label, style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 13))),
-          Text(value, style: TextStyle(fontWeight: FontWeight.w800, color: color, fontSize: 14)),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                color: colorScheme.onSurfaceVariant,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(fontWeight: FontWeight.w900, color: color, fontSize: 15),
+          ),
         ],
       ),
     );
@@ -170,6 +209,13 @@ class _ReviewItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final wrongColor = isDark
+        ? const Color(0xFFFF9B91)
+        : const Color(0xFFB3261E);
+    final correctColor = isDark
+        ? const Color(0xFF83D6A0)
+        : const Color(0xFF17834F);
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(
@@ -185,13 +231,13 @@ class _ReviewItem extends StatelessWidget {
             const SizedBox(height: 6),
             Row(
               children: [
-                Icon(Icons.cancel_rounded, color: Colors.red, size: 16),
+                Icon(Icons.cancel_rounded, color: wrongColor, size: 16),
                 const SizedBox(width: 6),
-                Expanded(child: Text('You: ${item.selectedOptionId.isNotEmpty ? item.selectedOptionId : '—'}', style: TextStyle(color: Colors.red.shade700, fontSize: 12, fontWeight: FontWeight.w700))),
+                Expanded(child: Text('You: ${item.selectedOptionId.isNotEmpty ? item.selectedOptionId : '—'}', style: TextStyle(color: wrongColor, fontSize: 12, fontWeight: FontWeight.w700))),
                 const SizedBox(width: 12),
-                Icon(Icons.check_circle_rounded, color: Colors.green, size: 16),
+                Icon(Icons.check_circle_rounded, color: correctColor, size: 16),
                 const SizedBox(width: 6),
-                Expanded(child: Text('Correct: ${item.correctOptionId}', style: TextStyle(color: Colors.green.shade700, fontSize: 12, fontWeight: FontWeight.w700))),
+                Expanded(child: Text('Correct: ${item.correctOptionId}', style: TextStyle(color: correctColor, fontSize: 12, fontWeight: FontWeight.w700))),
               ],
             ),
             const SizedBox(height: 6),

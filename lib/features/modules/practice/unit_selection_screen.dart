@@ -170,16 +170,18 @@ class _UnitCard extends StatelessWidget {
       builder: (context, snapshot) {
         final progress = snapshot.data;
         final hasAttempted = (progress?.attempts ?? 0) > 0;
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final accent = colorScheme.primary;
         return Card(
-          color: colorScheme.surface,
-          elevation: 2,
-          shadowColor: Colors.black.withValues(alpha: 0.07),
+          color: Color.lerp(colorScheme.surface, accent, isDark ? 0.09 : 0.045),
+          elevation: 3,
+          shadowColor: accent.withValues(alpha: isDark ? 0.14 : 0.10),
           margin: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
             side: BorderSide(
-              color: colorScheme.outlineVariant.withValues(alpha: 0.75),
+              color: accent.withValues(alpha: isDark ? 0.32 : 0.22),
             ),
           ),
           child: InkWell(
@@ -195,20 +197,21 @@ class _UnitCard extends StatelessWidget {
               child: Row(
                 children: [
                   Container(
-                    width: 50,
-                    height: 50,
+                    width: 54,
+                    height: 54,
                     decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer.withValues(
-                        alpha: 0.8,
+                      color: colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(17),
+                      border: Border.all(
+                        color: accent.withValues(alpha: 0.24),
                       ),
-                      borderRadius: BorderRadius.circular(15),
                     ),
                     child: Center(
                       child: Text(
                         '$position',
                         style: TextStyle(
                           fontWeight: FontWeight.w900,
-                          fontSize: 19,
+                          fontSize: 21,
                           color: colorScheme.onPrimaryContainer,
                         ),
                       ),
@@ -224,6 +227,8 @@ class _UnitCard extends StatelessWidget {
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(
                                 fontWeight: FontWeight.w900,
+                                fontSize: 16,
+                                height: 1.2,
                                 color: colorScheme.onSurface,
                               ),
                         ),
@@ -257,8 +262,8 @@ class _UnitCard extends StatelessWidget {
                     ),
                   ),
                   Container(
-                    width: 32,
-                    height: 32,
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(
                       color: colorScheme.primaryContainer.withValues(
                         alpha: 0.55,
