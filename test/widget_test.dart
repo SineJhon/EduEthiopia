@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:eduethiopia/app.dart';
+import 'package:eduethiopia/core/final_exam_catalog.dart';
 import 'package:eduethiopia/core/theme/app_theme.dart';
 import 'package:eduethiopia/core/study_notes_catalog.dart';
 import 'package:eduethiopia/features/ai/ai_assistant_screen.dart';
@@ -333,6 +334,76 @@ void main() {
     await tester.pump();
 
     expect(find.byTooltip('Download PDF'), findsNothing);
+  });
+
+  testWidgets('final exam papers open for the selected subject', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: LearningModuleScreen(
+          module: LearningModule.finalExams,
+          category: 'Freshman',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Physical Fitness'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('AAU'), findsOneWidget);
+    expect(find.text('WkU 2014'), findsOneWidget);
+    await tester.tap(find.text('AAU'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+
+    expect(find.byType(PdfReaderScreen), findsOneWidget);
+    expect(find.byTooltip('Download PDF'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('final exam papers are scoped to their department', (
+    WidgetTester tester,
+  ) async {
+    final preEngineeringFiles = await FinalExamCatalog.filesFor(
+      'Pre-Engineering',
+      'C++ Programming',
+    );
+    final otherDepartmentFiles = await FinalExamCatalog.filesFor(
+      'Others',
+      'General Biology',
+    );
+
+    expect(
+      preEngineeringFiles,
+      contains('assets/finals/Pre-Engineering/C++ Programming/C++ II.pdf'),
+    );
+    expect(
+      otherDepartmentFiles,
+      contains(
+        'assets/finals/Others/General Biology/Ju Biology Final Exam.pdf',
+      ),
+    );
+  });
+
+  testWidgets('roadmap final opens directly to its selected subject', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: LearningModuleScreen(
+          module: LearningModule.finalExams,
+          category: 'Others',
+          resumeSubject: 'General Biology',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ju Biology Final Exam'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Communicative English integrated notes load offline', (

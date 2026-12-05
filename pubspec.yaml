@@ -146,7 +146,29 @@ flutter:
     - assets/mid/Pre-Engineering/History of Ethiopia/
     - assets/mid/Pre-Engineering/Introduction to Emerging Technologies/
     - assets/mid/Pre-Engineering/Moral and Civics/
-    - assets/finals/
+    - assets/finals/Freshman/Communicative English Language Skills/
+    - assets/finals/Freshman/General Psychology/
+    - assets/finals/Freshman/Geography/
+    - assets/finals/Freshman/Logic and Critical Thinking/
+    - assets/finals/Freshman/Mathematics for Natural Science/
+    - assets/finals/Freshman/Physical Fitness/
+    - assets/finals/Freshman/Physics/
+    - assets/finals/Others/Anthropology/
+    - assets/finals/Others/Communicative English II/
+    - assets/finals/Others/Entrepreneurship/
+    - assets/finals/Others/General Biology/
+    - assets/finals/Others/General Chemistry/
+    - assets/finals/Others/History of Ethiopia/
+    - assets/finals/Others/Introduction to Emerging Technologies/
+    - assets/finals/Others/Moral and Civics/
+    - assets/finals/Pre-Engineering/Anthropology/
+    - assets/finals/Pre-Engineering/Applied Mathematics I/
+    - assets/finals/Pre-Engineering/C++ Programming/
+    - assets/finals/Pre-Engineering/Communicative English II/
+    - assets/finals/Pre-Engineering/Entrepreneurship/
+    - assets/finals/Pre-Engineering/History of Ethiopia/
+    - assets/finals/Pre-Engineering/Introduction to Emerging Technologies/
+    - assets/finals/Pre-Engineering/Moral and Civics/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

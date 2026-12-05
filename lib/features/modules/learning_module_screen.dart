@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/course_catalog.dart';
@@ -5,6 +7,7 @@ import '../../core/design/app_dimensions.dart';
 import '../../core/design/app_typography.dart';
 import '../../core/design/category_config.dart';
 import '../../core/design/reusable_widgets.dart';
+import '../../core/final_exam_catalog.dart';
 import '../../core/localization/app_strings.dart';
 import '../../core/mid_exam_catalog.dart';
 import '../../core/security/screen_capture_protection.dart';
@@ -57,6 +60,9 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
   late String _categoryName = widget.category;
   String? _selectedNoteSubject;
   String? _selectedResourceSubject;
+  List<String> _finalExamFiles = const [];
+  bool _isLoadingFinalExams = false;
+  String? _finalExamLoadError;
 
   static const _categories = ['Freshman', 'Pre-Engineering', 'Others'];
 
@@ -115,6 +121,11 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
         widget.module == LearningModule.midExams ||
         widget.module == LearningModule.finalExams) {
       _selectedResourceSubject = widget.resumeSubject;
+      if (widget.module == LearningModule.finalExams &&
+          widget.resumeSubject != null) {
+        _isLoadingFinalExams = true;
+        unawaited(_loadFinalExamFiles(widget.category, widget.resumeSubject!));
+      }
     }
     if (widget.module == LearningModule.practice &&
         widget.resumeSubject != null) {
@@ -135,6 +146,52 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
         );
       });
     }
+  }
+
+  Future<void> _loadFinalExamFiles(String department, String subject) async {
+    try {
+      final files = await FinalExamCatalog.filesFor(department, subject);
+      if (!mounted ||
+          _categoryName != department ||
+          _selectedResourceSubject != subject) {
+        return;
+      }
+      setState(() {
+        _finalExamFiles = files;
+        _isLoadingFinalExams = false;
+      });
+    } on Exception catch (error, stackTrace) {
+      _reportFinalExamLoadError(department, subject, error, stackTrace);
+    } on FlutterError catch (error, stackTrace) {
+      _reportFinalExamLoadError(department, subject, error, stackTrace);
+    }
+  }
+
+  void _reportFinalExamLoadError(
+    String department,
+    String subject,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: error,
+        stack: stackTrace,
+        library: 'final exam catalog',
+        context: ErrorDescription(
+          'while loading final exam assets for $department / $subject',
+        ),
+      ),
+    );
+    if (!mounted ||
+        _categoryName != department ||
+        _selectedResourceSubject != subject) {
+      return;
+    }
+    setState(() {
+      _finalExamLoadError = error.toString();
+      _isLoadingFinalExams = false;
+    });
   }
 
   LearningCategory get _category {
@@ -198,7 +255,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
           ).map(MidExamCatalog.titleFor).toList(growable: false)
         : widget.module == LearningModule.finalExams &&
               _selectedResourceSubject != null
-        ? const <String>[]
+        ? _finalExamFiles.map(FinalExamCatalog.titleFor).toList(growable: false)
         : widget.module == LearningModule.modules &&
               _selectedResourceSubject != null
         ? (_modulePdfAsset(_selectedResourceSubject!) == null
@@ -239,6 +296,9 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                     : () => setState(() {
                         _selectedNoteSubject = null;
                         _selectedResourceSubject = null;
+                        _finalExamFiles = const [];
+                        _isLoadingFinalExams = false;
+                        _finalExamLoadError = null;
                       }),
                 icon: const Icon(Icons.arrow_back_rounded),
               )
@@ -282,6 +342,9 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                 _categoryName = category;
                 _selectedNoteSubject = null;
                 _selectedResourceSubject = null;
+                _finalExamFiles = const [];
+                _isLoadingFinalExams = false;
+                _finalExamLoadError = null;
                 widget.onLocationChanged?.call({
                   'category': category,
                   'subject': null,
@@ -395,7 +458,12 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
           children: [
             // Content list
             Expanded(
-              child: items.isEmpty
+              child:
+                  widget.module == LearningModule.finalExams &&
+                      _selectedResourceSubject != null &&
+                      _isLoadingFinalExams
+                  ? const Center(child: CircularProgressIndicator())
+                  : items.isEmpty
                   ? EmptyState(
                       icon: category.icon,
                       title:
@@ -410,7 +478,9 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                           ? 'No notes for ${_selectedNoteSubject!} yet'
                           : widget.module == LearningModule.finalExams &&
                                 _selectedResourceSubject != null
-                          ? 'No final exams for ${_selectedResourceSubject!} yet'
+                          ? _finalExamLoadError == null
+                                ? 'No final exams for ${_selectedResourceSubject!} yet'
+                                : 'Unable to load final exams'
                           : 'No content available',
                       message:
                           widget.module == LearningModule.videos &&
@@ -424,7 +494,8 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                           ? 'Notes for this subject are not available yet.'
                           : widget.module == LearningModule.finalExams &&
                                 _selectedResourceSubject != null
-                          ? 'Final exam papers for this subject are being added.'
+                          ? _finalExamLoadError ??
+                                'Final exam papers for this subject are being added.'
                           : 'Content for this section will be available soon.',
                     )
                   : ListView.separated(
@@ -487,6 +558,40 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                                     _selectedResourceSubject!,
                                     file,
                                   ),
+                                  showDownload: false,
+                                ),
+                              );
+                              return;
+                            }
+                            if (widget.module == LearningModule.finalExams &&
+                                _selectedResourceSubject == null) {
+                              setState(() {
+                                _selectedResourceSubject = item;
+                                _finalExamFiles = const [];
+                                _isLoadingFinalExams = true;
+                                _finalExamLoadError = null;
+                              });
+                              widget.onLocationChanged?.call({
+                                'category': _categoryName,
+                                'subject': item,
+                                'unitId': null,
+                              });
+                              unawaited(
+                                _loadFinalExamFiles(_categoryName, item),
+                              );
+                              return;
+                            }
+                            if (widget.module == LearningModule.finalExams &&
+                                _selectedResourceSubject != null) {
+                              final assetPath = _finalExamFiles.firstWhere(
+                                (path) =>
+                                    FinalExamCatalog.titleFor(path) == item,
+                              );
+                              slideFadePush<void>(
+                                context,
+                                (_) => PdfReaderScreen(
+                                  title: item,
+                                  assetPath: assetPath,
                                   showDownload: false,
                                 ),
                               );
@@ -612,7 +717,8 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                                         : _categoryName == 'Pre-Engineering' &&
                                               _selectedNoteSubject == 'Introduction to Emerging Technologies'
                                         ? 'EMTE1011/1012'
-                                        : _categoryName == 'Pre-Engineering' &&
+                                        : _categoryName ==
+                                                  'Pre-Engineering' &&
                                               _selectedNoteSubject ==
                                                   'Moral and Civics'
                                         ? 'MCED 1011'
