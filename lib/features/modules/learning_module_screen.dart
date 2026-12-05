@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/app_notification.dart';
+
 import '../../core/course_catalog.dart';
 import '../../core/design/app_dimensions.dart';
 import '../../core/design/app_typography.dart';
@@ -865,14 +867,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                               );
                               return;
                             }
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  '$item is ready for content integration.',
-                                ),
-                                behavior: SnackBarBehavior.floating,
-                              ),
-                            );
+                            AppNotification.show(context, message: '$item is ready for content integration.');
                           },
                         );
                       },

@@ -6,6 +6,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../core/widgets/app_notification.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter/services.dart';
 
@@ -671,9 +673,7 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
     HapticFeedback.mediumImpact();
     if (_plan.lastStudyDate ==
         DateTime.now().toIso8601String().split('T').first) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Daily check-in complete · +5 XP')),
-      );
+      AppNotification.show(context, message: 'Daily check-in complete \u00b7 +5 XP', type: AppNotificationType.success);
     }
   }
 

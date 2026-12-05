@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../core/widgets/app_notification.dart';
+
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -43,12 +46,10 @@ class _AboutUsScreenState extends State<AboutUsScreen> {
       launched = false;
     }
     if (!launched && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _isAmharic ? 'አገናኙን መክፈት አልተቻለም።' : 'Could not open the link.',
-          ),
-        ),
+      AppNotification.show(
+        context,
+        message: _isAmharic ? 'አገናኙን መክፈት አልተቻለም።' : 'Could not open the link.',
+        type: AppNotificationType.error,
       );
     }
   }

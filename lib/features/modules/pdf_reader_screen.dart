@@ -1,6 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
+import '../../core/widgets/app_notification.dart';
+
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -94,12 +97,17 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       }
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Downloaded to device')));
+      AppNotification.show(
+        context,
+        message: 'Downloaded to device',
+        type: AppNotificationType.success,
+      );
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not download this PDF')),
+      AppNotification.show(
+        context,
+        message: 'Could not download this PDF',
+        type: AppNotificationType.error,
       );
     } finally {
       if (mounted) setState(() => _downloading = false);
@@ -121,8 +129,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   void _syncZoomLabel() {
     final fitScale = _fitScale;
     if (!mounted || fitScale == null || !_pdfViewerController.isReady) return;
-    final percent =
-        (_pdfViewerController.currentZoom / fitScale * 100).round().clamp(100, 800);
+    final percent = (_pdfViewerController.currentZoom / fitScale * 100)
+        .round()
+        .clamp(100, 800);
     if (percent == _zoomPercent) return;
     setState(() => _zoomPercent = percent);
   }
@@ -130,8 +139,8 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   Future<void> _changeZoom(bool zoomIn) async {
     final fitScale = _fitScale;
     if (fitScale == null || !_pdfViewerController.isReady) return;
-    final currentPercent =
-        (_pdfViewerController.currentZoom / fitScale * 100).round();
+    final currentPercent = (_pdfViewerController.currentZoom / fitScale * 100)
+        .round();
     final targetPercent = (currentPercent * (zoomIn ? 1.25 : 0.8))
         .round()
         .clamp(100, 300);
@@ -238,5 +247,4 @@ double? _fitPageZoom(
   PdfViewerController controller,
   double fitZoom,
   double coverZoom,
-) =>
-    fitZoom;
+) => fitZoom;

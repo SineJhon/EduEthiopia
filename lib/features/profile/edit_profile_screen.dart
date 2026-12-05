@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../core/widgets/app_notification.dart';
+
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -381,14 +384,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     } on Exception {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _isAmharic
-                ? 'መገለጫዎን ማስቀመጥ አልተቻለም።'
-                : 'Could not save your profile on this device.',
-          ),
-        ),
+      AppNotification.show(
+        context,
+        message: _isAmharic
+            ? 'መገለጫዎን ማስቀመጥ አልተቻለም።'
+            : 'Could not save your profile on this device.',
+        type: AppNotificationType.error,
       );
       return;
     }

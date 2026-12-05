@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../core/widgets/app_notification.dart';
+
 import 'package:flutter_animate/flutter_animate.dart';
 
 import '../../core/localization/app_strings.dart';
@@ -119,14 +122,12 @@ class _AuthScreenState extends State<AuthScreen>
     } on Exception {
       if (!mounted) return;
       setState(() => _submitting = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _isAmharic
-                ? 'የመግቢያ መረጃውን በመሣሪያው ላይ ማስቀመጥ አልተቻለም።'
-                : 'Could not save your session on this device.',
-          ),
-        ),
+      AppNotification.show(
+        context,
+        message: _isAmharic
+            ? 'የመግቢያ መረጃውን በመሣሪያው ላይ ማስቀመጥ አልተቻለም።'
+            : 'Could not save your session on this device.',
+        type: AppNotificationType.error,
       );
       return;
     }
@@ -427,18 +428,9 @@ class _AuthScreenState extends State<AuthScreen>
                                         child: MagneticTextButton(
                                           label: strings.forgotPassword,
                                           onPressed: () {
-                                            ScaffoldMessenger.of(
+                                            AppNotification.show(
                                               context,
-                                            ).showSnackBar(
-                                              SnackBar(
-                                                content: Text(
-                                                  strings.recoveryNotice,
-                                                ),
-                                                behavior:
-                                                    SnackBarBehavior.floating,
-                                                backgroundColor: AppColors.green
-                                                    .withValues(alpha: 0.9),
-                                              ),
+                                              message: strings.recoveryNotice,
                                             );
                                           },
                                           color: AppColors.burgundy,

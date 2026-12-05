@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
+import '../../core/widgets/app_notification.dart';
+
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -122,11 +125,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final message = _isAmharic
         ? 'የተቀመጠ ትምህርት አልተገኘም።'
         : 'Nothing was saved yet. Start learning to save your progress.';
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-      );
+    AppNotification.show(
+      context,
+      message: message,
+      type: AppNotificationType.info,
+    );
   }
 
   String get _categoryLabel {
