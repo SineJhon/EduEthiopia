@@ -74,51 +74,52 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return ScreenCaptureProtection(child: Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.subject,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w800),
+    return ScreenCaptureProtection(
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            widget.subject,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+          actions: const [ThemeToggle(), SizedBox(width: 8)],
         ),
-        actions: const [ThemeToggle(), SizedBox(width: 8)],
-      ),
-      body: SafeArea(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _units.isEmpty
-            ? Center(
-                child: Text(
-                  'No practice units available.',
-                  style: TextStyle(color: colorScheme.onSurfaceVariant),
+        body: SafeArea(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _units.isEmpty
+              ? Center(
+                  child: Text(
+                    'No practice units available.',
+                    style: TextStyle(color: colorScheme.onSurfaceVariant),
+                  ),
+                )
+              : ListView.separated(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimensions.md,
+                    AppDimensions.sm,
+                    AppDimensions.md,
+                    AppDimensions.lg,
+                  ),
+                  itemCount: _units.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final unit = _units[index];
+                    return _UnitCard(
+                      unit: unit,
+                      subject: widget.subject,
+                      position: index + 1,
+                      isAmharic: _isAmharic,
+                      onUnitSelected: widget.onUnitSelected,
+                      showProgress:
+                          widget.subject !=
+                          'Communicative English Language Skills',
+                    );
+                  },
                 ),
-              )
-            : ListView.separated(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(
-                  AppDimensions.md,
-                  AppDimensions.sm,
-                  AppDimensions.md,
-                  AppDimensions.lg,
-                ),
-                itemCount: _units.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  final unit = _units[index];
-                  return _UnitCard(
-                    unit: unit,
-                    subject: widget.subject,
-                    position: index + 1,
-                    isAmharic: _isAmharic,
-                    onUnitSelected: widget.onUnitSelected,
-                    showProgress:
-                        widget.subject !=
-                        'Communicative English Language Skills',
-                  );
-                },
-              ),
-      ),
+        ),
       ),
     );
   }
@@ -170,11 +171,16 @@ class _UnitCard extends StatelessWidget {
         final progress = snapshot.data;
         final hasAttempted = (progress?.attempts ?? 0) > 0;
         return Card(
-          margin: const EdgeInsets.only(bottom: 8),
+          color: colorScheme.surface,
+          elevation: 2,
+          shadowColor: Colors.black.withValues(alpha: 0.07),
+          margin: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: colorScheme.outlineVariant),
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(
+              color: colorScheme.outlineVariant.withValues(alpha: 0.75),
+            ),
           ),
           child: InkWell(
             onTap: () {
@@ -189,19 +195,21 @@ class _UnitCard extends StatelessWidget {
               child: Row(
                 children: [
                   Container(
-                    width: 48,
-                    height: 48,
+                    width: 50,
+                    height: 50,
                     decoration: BoxDecoration(
-                      color: colorScheme.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
+                      color: colorScheme.primaryContainer.withValues(
+                        alpha: 0.8,
+                      ),
+                      borderRadius: BorderRadius.circular(15),
                     ),
                     child: Center(
                       child: Text(
                         '$position',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w900,
-                          fontSize: 18,
-                          color: Colors.black,
+                          fontSize: 19,
+                          color: colorScheme.onPrimaryContainer,
                         ),
                       ),
                     ),
@@ -248,9 +256,20 @@ class _UnitCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Icon(
-                    Icons.arrow_forward_rounded,
-                    color: colorScheme.onSurfaceVariant,
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: colorScheme.primaryContainer.withValues(
+                        alpha: 0.55,
+                      ),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 17,
+                      color: colorScheme.primary,
+                    ),
                   ),
                 ],
               ),

@@ -256,7 +256,7 @@ class SectionHeader extends StatelessWidget {
 // Course card (used by Modules / Notes / Exams lists)
 // ════════════════════════════════════════════════════════════════════════════
 
-class CourseCard extends StatelessWidget {
+class CourseCard extends StatefulWidget {
   const CourseCard({
     required this.title,
     this.icon,
@@ -273,66 +273,110 @@ class CourseCard extends StatelessWidget {
   final bool showIcon;
 
   @override
+  State<CourseCard> createState() => _CourseCardState();
+}
+
+class _CourseCardState extends State<CourseCard> {
+  bool _isPressed = false;
+
+  @override
   Widget build(BuildContext context) {
-    final color = accentColor ?? AppColors.primary;
-    return Material(
-      color: Theme.of(context).colorScheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.md,
-            vertical: AppDimensions.md,
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final color = widget.accentColor ?? colorScheme.primary;
+    final radius = BorderRadius.circular(18);
+
+    return AnimatedScale(
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOut,
+      scale: _isPressed ? 0.99 : 1,
+      child: Material(
+        color: colorScheme.surface,
+        elevation: _isPressed ? 0 : 2,
+        shadowColor: Colors.black.withValues(alpha: isDark ? 0.16 : 0.07),
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.75),
           ),
-          child: Row(
-            children: [
-              if (showIcon) ...[
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onTap,
+          onHighlightChanged: (pressed) {
+            if (_isPressed != pressed) {
+              setState(() => _isPressed = pressed);
+            }
+          },
+          borderRadius: radius,
+          splashColor: color.withValues(alpha: 0.09),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
                 Container(
-                  width: 42,
-                  height: 42,
+                  width: 3,
+                  height: 48,
                   decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
+                    color: color,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                if (widget.showIcon) ...[
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? colorScheme.surfaceContainer
+                          : Color.lerp(colorScheme.surface, color, 0.12),
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: Icon(
+                      widget.icon ?? Icons.school_rounded,
+                      color: isDark ? colorScheme.primary : color,
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: Text(
+                    widget.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: colorScheme.onSurface,
+                      fontWeight: FontWeight.w800,
+                      height: 1.2,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? colorScheme.surfaceContainer
+                        : color.withValues(alpha: 0.10),
+                    shape: BoxShape.circle,
                   ),
                   child: Icon(
-                    icon ?? Icons.school_rounded,
-                    color: color,
-                    size: 22,
+                    Icons.arrow_forward_rounded,
+                    size: 17,
+                    color: isDark ? colorScheme.primary : color,
                   ),
                 ),
-                const SizedBox(width: AppDimensions.md),
               ],
-              Expanded(
-                child: Text(
-                  title,
-                  style: AppTypography.bodyMedium.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 20,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 }
-
-// ════════════════════════════════════════════════════════════════════════════
-// Video card
-// ════════════════════════════════════════════════════════════════════════════
 
 class VideoCard extends StatelessWidget {
   const VideoCard({

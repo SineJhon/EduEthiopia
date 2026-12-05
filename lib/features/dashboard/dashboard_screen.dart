@@ -230,6 +230,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           isAmharic: _isAmharic,
                           category: _selectedCategory,
                           onModuleTap: _openModule,
+                          onLanguageChanged: (value) {
+                            setState(() => _isAmharic = value);
+                            widget.onLanguageChanged?.call(value);
+                          },
                         ),
                         const SizedBox(height: 100),
                       ],
@@ -863,11 +867,13 @@ class _CategoryGrid extends StatelessWidget {
     required this.isAmharic,
     required this.category,
     required this.onModuleTap,
+    required this.onLanguageChanged,
   });
 
   final bool isAmharic;
   final String category;
   final void Function(LearningModule module) onModuleTap;
+  final ValueChanged<bool> onLanguageChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -951,7 +957,7 @@ class _CategoryGrid extends StatelessWidget {
           context,
           (_) => GpaCalculatorScreen(
             isAmharic: isAmharic,
-            onLanguageChanged: (value) {},
+            onLanguageChanged: onLanguageChanged,
           ),
         ),
       ),

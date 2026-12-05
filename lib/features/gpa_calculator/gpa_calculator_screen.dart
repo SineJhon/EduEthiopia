@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/language_toggle.dart';
+import '../../core/widgets/theme_toggle.dart';
+
 class GpaCalculatorScreen extends StatefulWidget {
   const GpaCalculatorScreen({
     this.isAmharic = false,
@@ -49,6 +52,7 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
   };
 
   String _selectedCategory = 'Freshman';
+  bool _isAmharic = false;
   final Map<String, TextEditingController> _markControllers = {};
   double? _calculatedGpa;
   int? _calculatedCourses;
@@ -56,6 +60,18 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
   List<_Course> get _courses => _coursesByCategory[_selectedCategory]!;
   String _courseKey(_Course course) =>
       course.code.isEmpty ? course.name : course.code;
+
+  String _text(String english, String amharic) =>
+      _isAmharic ? amharic : english;
+
+  String _categoryName(String category) {
+    if (!_isAmharic) return category;
+    return switch (category) {
+      'Pre-Engineering' => 'ፕሪ-ኢንጂነሪንግ',
+      'Others' => 'ሌሎች',
+      _ => 'ፍሬሽማን',
+    };
+  }
 
   IconData get _categoryIcon => switch (_selectedCategory) {
     'Pre-Engineering' => Icons.construction_rounded,
@@ -66,6 +82,7 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
   @override
   void initState() {
     super.initState();
+    _isAmharic = widget.isAmharic;
     for (final course in _coursesByCategory.values.expand(
       (courses) => courses,
     )) {
@@ -133,17 +150,26 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          tooltip: 'Back',
+          tooltip: _text('Back', 'ተመለስ'),
           onPressed: () => Navigator.of(context).maybePop(),
           icon: const Icon(Icons.arrow_back_rounded),
         ),
-        title: const Text(
-          'GPA Calculator',
-          style: TextStyle(fontWeight: FontWeight.w900),
+        title: Text(
+          _text('GPA Calculator', 'የGPA ማስሊያ'),
+          style: const TextStyle(fontWeight: FontWeight.w900),
         ),
         actions: [
+          const ThemeToggle(),
+          LanguageToggle(
+            isAmharic: _isAmharic,
+            onChanged: (value) {
+              setState(() => _isAmharic = value);
+              widget.onLanguageChanged?.call(value);
+            },
+            compact: true,
+          ),
           PopupMenuButton<String>(
-            tooltip: _selectedCategory,
+            tooltip: _categoryName(_selectedCategory),
             position: PopupMenuPosition.under,
             constraints: const BoxConstraints(minWidth: 210, maxWidth: 210),
             shape: RoundedRectangleBorder(
@@ -176,7 +202,7 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        category,
+                        _categoryName(category),
                         style: TextStyle(
                           fontWeight: selected
                               ? FontWeight.w900
@@ -208,9 +234,9 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      _selectedCategory == 'Pre-Engineering'
+                      _selectedCategory == 'Pre-Engineering' && !_isAmharic
                           ? 'Pre-Eng.'
-                          : _selectedCategory,
+                          : _categoryName(_selectedCategory),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -236,28 +262,93 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Enter course marks from 0 to 100',
-                      style: TextStyle(
-                        color: colors.onSurfaceVariant,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: colors.outlineVariant),
+                  boxShadow: [
+                    BoxShadow(
+                      color: colors.shadow.withValues(
+                        alpha: Theme.of(context).brightness == Brightness.dark
+                            ? 0.16
+                            : 0.05,
+                      ),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: colors.primaryContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Icons.edit_note_rounded,
+                        color: colors.primary,
                       ),
                     ),
-                  ),
-                  Text(
-                    '${_courses.length} courses',
-                    style: TextStyle(
-                      color: colors.onSurfaceVariant,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _text('Add your marks', 'ውጤቶችዎን ያስገቡ'),
+                            style: TextStyle(
+                              color: colors.onSurface,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _text(
+                              'Enter each mark from 0 to 100',
+                              'እያንዳንዱን ከ0 እስከ 100 ያስገቡ',
+                            ),
+                            style: TextStyle(
+                              color: colors.onSurfaceVariant,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        _isAmharic
+                            ? 'ኮርሶች ${_courses.length}'
+                            : '${_courses.length} courses',
+                        style: TextStyle(
+                          color: colors.onSurface,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             Expanded(
@@ -291,48 +382,91 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                           ),
                           decoration: BoxDecoration(
                             color: colors.primaryContainer,
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: colors.primary.withValues(alpha: 0.18),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: colors.shadow.withValues(
+                                  alpha:
+                                      Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? 0.18
+                                      : 0.07,
+                                ),
+                                blurRadius: 14,
+                                offset: const Offset(0, 5),
+                              ),
+                            ],
                           ),
                           child: Row(
                             children: [
-                              Icon(
-                                Icons.auto_graph_rounded,
-                                color: colors.onPrimaryContainer,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  'Your GPA',
-                                  style: TextStyle(
-                                    color: colors.onPrimaryContainer,
-                                    fontWeight: FontWeight.w700,
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: colors.onPrimaryContainer.withValues(
+                                    alpha: 0.08,
                                   ),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Icon(
+                                  Icons.auto_graph_rounded,
+                                  color: colors.onPrimaryContainer,
+                                  size: 23,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      _text('Your GPA', 'የእርስዎ GPA'),
+                                      style: TextStyle(
+                                        color: colors.onPrimaryContainer,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      _isAmharic
+                                          ? '$_calculatedCourses ኮርሶች ተቆጥረዋል'
+                                          : '$_calculatedCourses courses counted',
+                                      style: TextStyle(
+                                        color: colors.onPrimaryContainer
+                                            .withValues(alpha: 0.72),
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                               Text(
                                 _calculatedGpa!.toStringAsFixed(2),
                                 style: TextStyle(
                                   color: colors.onPrimaryContainer,
-                                  fontSize: 22,
+                                  fontSize: 30,
+                                  height: 1,
                                   fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Text(
-                                '$_calculatedCourses courses',
-                                style: TextStyle(
-                                  color: colors.onPrimaryContainer,
-                                  fontSize: 11,
+                                  letterSpacing: -1,
                                 ),
                               ),
                             ],
                           ),
                         )
                       else if (_calculatedCourses == 0)
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.only(bottom: 8),
                           child: Text(
-                            'Enter at least one valid mark to calculate GPA.',
+                            _text(
+                              'Enter at least one valid mark to calculate GPA.',
+                              'GPAን ለማስላት ቢያንስ አንድ ትክክለኛ ውጤት ያስገቡ።',
+                            ),
                             textAlign: TextAlign.center,
                             style: TextStyle(fontSize: 12),
                           ),
@@ -343,7 +477,7 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                         child: FilledButton.icon(
                           onPressed: _calculateGpa,
                           icon: const Icon(Icons.calculate_rounded),
-                          label: const Text('Calculate GPA'),
+                          label: Text(_text('Calculate GPA', 'GPA አስላ')),
                         ),
                       ),
                     ],
@@ -377,11 +511,33 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
 
     return Card(
       margin: const EdgeInsets.only(bottom: 6),
+      elevation: Theme.of(context).brightness == Brightness.dark ? 1 : 0,
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
+            Container(
+              width: 38,
+              height: 42,
+              decoration: BoxDecoration(
+                color: colors.primaryContainer.withValues(alpha: 0.75),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(
+                course.passFail
+                    ? Icons.directions_run_rounded
+                    : Icons.menu_book_rounded,
+                color: colors.primary,
+                size: 21,
+              ),
+            ),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -410,7 +566,9 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                   const SizedBox(height: 5),
                   Text(
                     course.passFail
-                        ? 'Pass / fail'
+                        ? _text('Pass / fail', 'የወ/የወድቅ')
+                        : _isAmharic
+                        ? '${course.creditHours} ክሬዲት'
                         : '${course.creditHours} credits',
                     style: TextStyle(
                       color: colors.onSurfaceVariant,
@@ -429,12 +587,19 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                 color: grade == null
                     ? colors.surfaceContainerLow
                     : colors.primaryContainer,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: grade == null
+                      ? colors.outlineVariant
+                      : gradeColor.withValues(alpha: 0.22),
+                ),
               ),
               child: Column(
                 children: [
                   Text(
-                    course.passFail ? 'Result' : 'Grade',
+                    course.passFail
+                        ? _text('Result', 'ውጤት')
+                        : _text('Grade', 'ደረጃ'),
                     style: TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.w700,
@@ -463,7 +628,7 @@ class _GpaCalculatorScreenState extends State<GpaCalculatorScreen> {
                 textAlign: TextAlign.center,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                  labelText: 'Mark',
+                  labelText: _text('Mark', 'ውጤት'),
                   hintText: '0–100',
                   isDense: true,
                   contentPadding: const EdgeInsets.symmetric(
