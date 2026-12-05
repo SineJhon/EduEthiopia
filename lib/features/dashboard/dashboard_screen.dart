@@ -768,6 +768,8 @@ class _ProfileInfoChip extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final foreground = highlighted
         ? (isDark ? AppColors.darkPrimary : const Color(0xFFFFE08A))
+        : isDark
+        ? const Color(0xFFA9C9ED)
         : Colors.white;
     return Container(
       constraints: const BoxConstraints(maxWidth: 220, minHeight: 36),
@@ -777,10 +779,14 @@ class _ProfileInfoChip extends StatelessWidget {
             ? (isDark
                   ? AppColors.darkPrimary.withValues(alpha: 0.15)
                   : const Color(0xFFE3AF16).withValues(alpha: 0.17))
+            : isDark
+            ? const Color(0xFFA9C9ED).withValues(alpha: 0.16)
             : Colors.white.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: foreground.withValues(alpha: highlighted ? 0.28 : 0.2),
+          color: foreground.withValues(
+            alpha: highlighted || isDark ? 0.34 : 0.2,
+          ),
         ),
       ),
       child: Row(
@@ -820,10 +826,10 @@ class _ProfileContinueButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final buttonColor = isDark
-        ? const Color(0xFFC9D4CC)
+        ? const Color(0xFF9AD6AE)
         : const Color(0xFFE3AF16);
     final contentColor = isDark
-        ? const Color(0xFF18211B)
+        ? const Color(0xFF173326)
         : const Color(0xFF183D2F);
     return Semantics(
       button: true,

@@ -60,11 +60,20 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
   late String _categoryName = widget.category;
   String? _selectedNoteSubject;
   String? _selectedResourceSubject;
+  final TextEditingController _subjectSearchController =
+      TextEditingController();
+  String _subjectQuery = '';
   List<String> _finalExamFiles = const [];
   bool _isLoadingFinalExams = false;
   String? _finalExamLoadError;
 
   static const _categories = ['Freshman', 'Pre-Engineering', 'Others'];
+
+  @override
+  void dispose() {
+    _subjectSearchController.dispose();
+    super.dispose();
+  }
 
   void _openRoadmapUnitNote() {
     if (!mounted) return;
@@ -271,6 +280,17 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
               .where((item) => item != 'Integrated Study Notes')
               .toList(growable: false)
         : moduleItems;
+    final isBrowsingSubjects =
+        selectedSubject == null && widget.module != LearningModule.coc;
+    final visibleItems = isBrowsingSubjects && _subjectQuery.trim().isNotEmpty
+        ? items
+              .where(
+                (item) => item.toLowerCase().contains(
+                  _subjectQuery.trim().toLowerCase(),
+                ),
+              )
+              .toList(growable: false)
+        : items;
     final category = _category;
     final protectScreen = {
       LearningModule.practice,
@@ -340,6 +360,8 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
               ),
               onSelected: (category) => setState(() {
                 _categoryName = category;
+                  _subjectQuery = '';
+                  _subjectSearchController.clear();
                 _selectedNoteSubject = null;
                 _selectedResourceSubject = null;
                 _finalExamFiles = const [];
@@ -456,6 +478,38 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (isBrowsingSubjects)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: TextField(
+                  controller: _subjectSearchController,
+                  onChanged: (value) => setState(() => _subjectQuery = value),
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: _isAmharic ? 'ትምህርት ፈልግ' : 'Search subjects',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: _subjectQuery.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: _isAmharic ? 'አጽዳ' : 'Clear search',
+                            onPressed: () {
+                              _subjectSearchController.clear();
+                              setState(() => _subjectQuery = '');
+                            },
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                    filled: true,
+                    fillColor: Theme.of(context).colorScheme.surface,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 13,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                ),
+              ),
             // Content list
             Expanded(
               child:
@@ -463,11 +517,12 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                       _selectedResourceSubject != null &&
                       _isLoadingFinalExams
                   ? const Center(child: CircularProgressIndicator())
-                  : items.isEmpty
+                    : visibleItems.isEmpty
                   ? EmptyState(
                       icon: category.icon,
-                      title:
-                          widget.module == LearningModule.videos &&
+                      title: isBrowsingSubjects && _subjectQuery.isNotEmpty
+                          ? (_isAmharic ? 'ምንም ውጤት አልተገኘም' : 'No subjects found')
+                          : widget.module == LearningModule.videos &&
                               _selectedResourceSubject != null
                           ? '${_selectedResourceSubject!} videos'
                           : widget.module == LearningModule.modules &&
@@ -482,8 +537,9 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                                 ? 'No final exams for ${_selectedResourceSubject!} yet'
                                 : 'Unable to load final exams'
                           : 'No content available',
-                      message:
-                          widget.module == LearningModule.videos &&
+                      message: isBrowsingSubjects && _subjectQuery.isNotEmpty
+                          ? (_isAmharic ? 'ሌላ ስም ይሞክሩ።' : 'Try another subject name.')
+                          : widget.module == LearningModule.videos &&
                               _selectedResourceSubject != null
                           ? 'Video lessons for this subject are being added.'
                           : widget.module == LearningModule.modules &&
@@ -506,15 +562,15 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                         AppDimensions.md,
                         AppDimensions.lg,
                       ),
-                      itemCount: items.length,
+                      itemCount: visibleItems.length,
                       separatorBuilder: (context, index) =>
                           const SizedBox(height: AppDimensions.sm),
                       itemBuilder: (context, index) {
-                        final item = items[index];
+                        final item = visibleItems[index];
 
                         return CourseCard(
                           title: item,
-                          icon: category.icon,
+                          icon: _subjectIcon(item, category.icon),
                           accentColor: category.accentFor(context),
                           showIcon: true,
                           onTap: () {
@@ -797,6 +853,40 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
       ),
       ),
     );
+  }
+
+  IconData _subjectIcon(String subject, IconData fallback) {
+    final name = subject.toLowerCase();
+    if (name.contains('logic')) return Icons.fact_check_rounded;
+    if (name.contains('mathematics') || name.contains('math')) {
+      return Icons.functions_rounded;
+    }
+    if (name.contains('physics')) return Icons.bolt_rounded;
+    if (name.contains('chemistry')) return Icons.science_rounded;
+    if (name.contains('biology')) return Icons.biotech_rounded;
+    if (name.contains('english') || name.contains('language')) {
+      return Icons.translate_rounded;
+    }
+    if (name.contains('geography')) return Icons.public_rounded;
+    if (name.contains('history')) return Icons.museum_rounded;
+    if (name.contains('entrepreneur')) return Icons.add_business_rounded;
+    if (name.contains('emerging') || name.contains('technology')) {
+      return Icons.view_in_ar_rounded;
+    }
+    if (name.contains('psychology')) return Icons.psychology_rounded;
+    if (name.contains('anthropology') || name.contains('civic')) {
+      return Icons.groups_rounded;
+    }
+    if (name.contains('fitness') || name.contains('physical')) {
+      return Icons.directions_run_rounded;
+    }
+    if (name.contains('programming') || name.contains('computer')) {
+      return Icons.memory_rounded;
+    }
+    if (name.contains('chapter') || name.contains('unit')) {
+      return Icons.menu_book_rounded;
+    }
+    return fallback;
   }
 
   String? _noteAsset(String note) {

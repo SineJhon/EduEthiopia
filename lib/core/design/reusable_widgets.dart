@@ -284,6 +284,9 @@ class _CourseCardState extends State<CourseCard> {
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final color = widget.accentColor ?? colorScheme.primary;
+    final readableAccent = isDark
+        ? Color.lerp(color, Colors.white, 0.42)!
+        : color;
     final radius = BorderRadius.circular(18);
 
     return AnimatedScale(
@@ -291,13 +294,13 @@ class _CourseCardState extends State<CourseCard> {
       curve: Curves.easeOut,
       scale: _isPressed ? 0.99 : 1,
       child: Material(
-        color: colorScheme.surface,
-        elevation: _isPressed ? 0 : 2,
-        shadowColor: Colors.black.withValues(alpha: isDark ? 0.16 : 0.07),
+        color: Color.lerp(colorScheme.surface, color, isDark ? 0.13 : 0.075),
+        elevation: _isPressed ? 1 : 5,
+        shadowColor: color.withValues(alpha: isDark ? 0.16 : 0.14),
         shape: RoundedRectangleBorder(
           borderRadius: radius,
           side: BorderSide(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.75),
+            color: color.withValues(alpha: isDark ? 0.48 : 0.32),
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -315,28 +318,30 @@ class _CourseCardState extends State<CourseCard> {
             child: Row(
               children: [
                 Container(
-                  width: 3,
-                  height: 48,
+                  width: 5,
+                  height: 58,
                   decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(3),
+                    color: readableAccent,
+                    borderRadius: BorderRadius.circular(4),
                   ),
                 ),
                 const SizedBox(width: 12),
                 if (widget.showIcon) ...[
                   Container(
-                    width: 48,
-                    height: 48,
+                    width: 54,
+                    height: 54,
                     decoration: BoxDecoration(
-                      color: isDark
-                          ? colorScheme.surfaceContainer
-                          : Color.lerp(colorScheme.surface, color, 0.12),
-                      borderRadius: BorderRadius.circular(15),
+                      color: Color.lerp(
+                        colorScheme.surfaceContainer,
+                        color,
+                        isDark ? 0.34 : 0.23,
+                      ),
+                      borderRadius: BorderRadius.circular(17),
                     ),
                     child: Icon(
                       widget.icon ?? Icons.school_rounded,
-                      color: isDark ? colorScheme.primary : color,
-                      size: 24,
+                      color: readableAccent,
+                      size: 27,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -349,24 +354,24 @@ class _CourseCardState extends State<CourseCard> {
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       color: colorScheme.onSurface,
                       fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      letterSpacing: -0.2,
                       height: 1.2,
                     ),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Container(
-                  width: 32,
-                  height: 32,
+                  width: 38,
+                  height: 38,
                   decoration: BoxDecoration(
-                    color: isDark
-                        ? colorScheme.surfaceContainer
-                        : color.withValues(alpha: 0.10),
+                    color: color.withValues(alpha: isDark ? 0.28 : 0.18),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     Icons.arrow_forward_rounded,
                     size: 17,
-                    color: isDark ? colorScheme.primary : color,
+                    color: readableAccent,
                   ),
                 ),
               ],
