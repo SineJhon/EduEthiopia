@@ -1071,7 +1071,7 @@ class _CategoryGrid extends StatelessWidget {
           .map(
             (card) => SizedBox(
               width: cardWidth,
-              height: horizontal ? 104 : 152,
+              height: horizontal ? 92 : 132,
               child: _StudyCard(
                 data: card,
                 horizontal: horizontal,
