@@ -839,6 +839,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                                 (_) => PdfReaderScreen(
                                   title: item,
                                   assetPath: pdfAsset,
+                                  allowTextSelection: true,
                                 ),
                               );
                               return;

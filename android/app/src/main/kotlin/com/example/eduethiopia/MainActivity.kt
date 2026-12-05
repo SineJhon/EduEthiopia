@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
+import android.graphics.RectF
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
@@ -16,7 +17,10 @@ import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
+import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import io.flutter.embedding.android.FlutterActivity
@@ -147,6 +151,7 @@ class PdfPlatformView(
         messenger,
         "com.example.eduethiopia/pdf_viewer/$id",
     )
+    private val horizontalScrollView = HorizontalScrollView(context)
     private val recyclerView = RecyclerView(context)
     private val executor: ExecutorService =
         Executors.newFixedThreadPool(2)
@@ -154,11 +159,22 @@ class PdfPlatformView(
     private var renderer: PdfRenderer? = null
     private var descriptor: ParcelFileDescriptor? = null
     private var currentPage = 1
+    private var zoomFactor = 1f
+    private var pageAdapter: PdfPageAdapter? = null
 
     init {
-        recyclerView.layoutParams = ViewGroup.LayoutParams(
+        horizontalScrollView.layoutParams = ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT,
+        )
+        horizontalScrollView.isFillViewport = true
+        horizontalScrollView.isHorizontalScrollBarEnabled = false
+        horizontalScrollView.addView(
+            recyclerView,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
         )
         recyclerView.setBackgroundColor(Color.WHITE)
         recyclerView.overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
@@ -182,12 +198,15 @@ class PdfPlatformView(
                 descriptor = fileDescriptor
                 renderer = PdfRenderer(fileDescriptor)
 
-                recyclerView.adapter = PdfPageAdapter(
+                val allowTextSelection = args?.get("allowTextSelection") as? Boolean ?: false
+                pageAdapter = PdfPageAdapter(
                     context,
                     renderer!!,
                     executor,
                     mainHandler,
+                    allowTextSelection,
                 )
+                recyclerView.adapter = pageAdapter
 
                 channel.invokeMethod(
                     "documentLoaded",
@@ -241,12 +260,25 @@ class PdfPlatformView(
                     }
                     result.success(null)
                 }
+                "zoomIn", "zoomOut" -> {
+                    zoomFactor = (zoomFactor * if (call.method == "zoomIn") 1.2f else 1f / 1.2f)
+                        .coerceIn(0.6f, 4f)
+                    val density = context.resources.displayMetrics.density
+                    val baseWidthDp = (horizontalScrollView.width / density).takeIf { it > 0 }
+                        ?: (context.resources.displayMetrics.widthPixels / density)
+                    val width = (baseWidthDp * zoomFactor).toInt()
+                    recyclerView.layoutParams = recyclerView.layoutParams.apply {
+                        this.width = width
+                    }
+                    pageAdapter?.setZoomFactor(zoomFactor, baseWidthDp)
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
     }
 
-    override fun getView(): View = recyclerView
+    override fun getView(): View = horizontalScrollView
 
     override fun dispose() {
         channel.setMethodCallHandler(null)
@@ -261,9 +293,21 @@ class PdfPageAdapter(
     private val renderer: PdfRenderer,
     private val executor: ExecutorService,
     private val mainHandler: Handler,
+    private val allowTextSelection: Boolean,
 ) : RecyclerView.Adapter<PdfPageAdapter.PageHolder>() {
     private val pageRatios = mutableListOf<Double>()
     private val bitmapCache = LruCache<Int, Bitmap>(8)
+    private val textCache = java.util.concurrent.ConcurrentHashMap<Int, List<SelectableLine>>()
+    private var zoomFactor = 1f
+    private var baseWidthDp: Float? = null
+
+    fun setZoomFactor(value: Float, widthDp: Float) {
+        zoomFactor = value
+        baseWidthDp = widthDp
+        bitmapCache.evictAll()
+        textCache.clear()
+        notifyDataSetChanged()
+    }
 
     init {
         for (index in 0 until renderer.pageCount) {
@@ -281,18 +325,30 @@ class PdfPageAdapter(
         parent: ViewGroup,
         viewType: Int,
     ): PageHolder {
+        val page = FrameLayout(parent.context)
         val imageView = ImageView(parent.context).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setBackgroundColor(Color.WHITE)
         }
-        return PageHolder(imageView)
+        val textLayer = FrameLayout(parent.context)
+        page.addView(imageView, FrameLayout.LayoutParams(-1, -1))
+        page.addView(textLayer, FrameLayout.LayoutParams(-1, -1))
+        return PageHolder(page, imageView, textLayer)
     }
 
     override fun onBindViewHolder(
         holder: PageHolder,
         position: Int,
     ) {
-        val width = holder.itemView.context.resources.displayMetrics.widthPixels
+        val metrics = holder.itemView.context.resources.displayMetrics
+        val recycler = holder.itemView.parent as? RecyclerView
+        val measuredWidthDp = recycler?.width?.div(metrics.density) ?: 0f
+        val baseWidth = baseWidthDp ?: if (measuredWidthDp > 0f) {
+            measuredWidthDp / zoomFactor
+        } else {
+            metrics.widthPixels / metrics.density
+        }
+        val width = (baseWidth * zoomFactor).toInt()
         val ratio = pageRatios.getOrElse(position) { 0.772 }
         val height = (width / ratio).toInt().coerceAtMost(2200)
         holder.itemView.layoutParams = RecyclerView.LayoutParams(
@@ -300,23 +356,30 @@ class PdfPageAdapter(
             height,
         )
         holder.itemView.setPadding(0, 8, 0, 8)
+        holder.textLayer.removeAllViews()
         holder.imageView.setImageBitmap(null)
         holder.positionTag = position
 
         val cached = bitmapCache.get(position)
         if (cached != null) {
             holder.imageView.setImageBitmap(cached)
+            bindSelectableLines(
+                holder,
+                textCache[position].orEmpty(),
+                width,
+                height,
+            )
             return
         }
 
         val pageIndex = position
+        val renderZoomFactor = zoomFactor
         if (position <= 2) {
             try {
                 val page = renderer.openPage(pageIndex)
-                val targetWidth =
-                    width.coerceAtMost(
-                        context.resources.displayMetrics.densityDpi * 2,
-                    )
+                val targetWidth = (width * metrics.density).toInt().coerceAtMost(
+                    context.resources.displayMetrics.densityDpi * 3,
+                )
                 val targetHeight =
                     (targetWidth / ratio).toInt().coerceAtLeast(1)
                 val bitmap = Bitmap.createBitmap(
@@ -331,9 +394,13 @@ class PdfPageAdapter(
                     null,
                     PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY,
                 )
+                val selectableLines = readSelectableLines(page)
                 page.close()
+                if (renderZoomFactor != zoomFactor) return
                 bitmapCache.put(pageIndex, bitmap)
+                textCache[pageIndex] = selectableLines
                 holder.imageView.setImageBitmap(bitmap)
+                bindSelectableLines(holder, selectableLines, width, height)
                 return
             } catch (error: Exception) {
                 Log.e("EduEthiopiaPdf", "Immediate page render failed", error)
@@ -343,10 +410,9 @@ class PdfPageAdapter(
         executor.execute {
             try {
                 val page = renderer.openPage(pageIndex)
-                val targetWidth =
-                    width.coerceAtMost(
-                        context.resources.displayMetrics.densityDpi * 3,
-                    )
+                val targetWidth = (width * metrics.density).toInt().coerceAtMost(
+                    context.resources.displayMetrics.densityDpi * 3,
+                )
                 val targetHeight =
                     (targetWidth / ratio).toInt().coerceAtLeast(1)
                 val bitmap = Bitmap.createBitmap(
@@ -361,12 +427,16 @@ class PdfPageAdapter(
                     null,
                     PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY,
                 )
+                val selectableLines = readSelectableLines(page)
                 page.close()
+                if (renderZoomFactor != zoomFactor) return@execute
                 bitmapCache.put(pageIndex, bitmap)
+                textCache[pageIndex] = selectableLines
 
                 mainHandler.post {
                     if (holder.positionTag == pageIndex) {
                         holder.imageView.setImageBitmap(bitmap)
+                        bindSelectableLines(holder, selectableLines, width, height)
                     }
                 }
             } catch (error: Exception) {
@@ -375,8 +445,70 @@ class PdfPageAdapter(
         }
     }
 
-    class PageHolder(val imageView: ImageView) :
-        RecyclerView.ViewHolder(imageView) {
+    private fun readSelectableLines(page: PdfRenderer.Page): List<SelectableLine> {
+        if (!allowTextSelection || Build.VERSION.SDK_INT < 35) return emptyList()
+        return try {
+            val contents = page.javaClass.getMethod("getTextContents").invoke(page) as? Iterable<*>
+                ?: return emptyList()
+            contents.flatMap { content ->
+                if (content == null) return@flatMap emptyList()
+                val text = content.javaClass.getMethod("getText").invoke(content) as? String
+                    ?: return@flatMap emptyList()
+                val bounds = content.javaClass.getMethod("getBounds").invoke(content)
+                val rectangles = when (bounds) {
+                    is Iterable<*> -> bounds.filterIsInstance<RectF>()
+                    is Array<*> -> bounds.filterIsInstance<RectF>()
+                    else -> emptyList()
+                }
+                val rect = rectangles.reduceOrNull { a, b ->
+                    RectF(minOf(a.left, b.left), minOf(a.top, b.top),
+                        maxOf(a.right, b.right), maxOf(a.bottom, b.bottom))
+                }
+                if (text.isBlank() || rect == null) emptyList()
+                else listOf(SelectableLine(text, rect))
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun bindSelectableLines(
+        holder: PageHolder,
+        lines: List<SelectableLine>,
+        widthDp: Int,
+        heightDp: Int,
+    ) {
+        if (!allowTextSelection || lines.isEmpty()) return
+        val page = renderer.openPage(holder.positionTag)
+        val scaleX = widthDp / page.width.toFloat()
+        val scaleY = (heightDp - 16).coerceAtLeast(1) / page.height.toFloat()
+        page.close()
+        lines.forEach { line ->
+            val text = TextView(context).apply {
+                this.text = line.text
+                setTextColor(Color.argb(2, 0, 0, 0))
+                setTextIsSelectable(true)
+                includeFontPadding = false
+                textSize = (line.bounds.height() * scaleY * 0.8f).coerceIn(6f, 24f)
+                setPadding(0, 0, 0, 0)
+            }
+            val params = FrameLayout.LayoutParams(
+                (line.bounds.width() * scaleX).toInt().coerceAtLeast(1),
+                (line.bounds.height() * scaleY).toInt().coerceAtLeast(1),
+            )
+            params.leftMargin = (line.bounds.left * scaleX).toInt()
+            params.topMargin = (line.bounds.top * scaleY).toInt()
+            holder.textLayer.addView(text, params)
+        }
+    }
+
+    private data class SelectableLine(val text: String, val bounds: RectF)
+
+    class PageHolder(
+        itemView: View,
+        val imageView: ImageView,
+        val textLayer: FrameLayout,
+    ) : RecyclerView.ViewHolder(itemView) {
         var positionTag = -1
     }
 }

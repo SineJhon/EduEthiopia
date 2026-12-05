@@ -81,9 +81,10 @@ class PdfPlatformViewFactory: NSObject, FlutterPlatformViewFactory {
 }
 
 class PdfPlatformView: NSObject, FlutterPlatformView {
-  private let pdfView: PDFView
+  private let pdfView: SelectablePDFView
   private let channel: FlutterMethodChannel
   private var pageCount = 0
+  private var zoomFactor: CGFloat = 1
 
   init(
     frame: CGRect,
@@ -91,7 +92,7 @@ class PdfPlatformView: NSObject, FlutterPlatformView {
     arguments: Any?,
     messenger: FlutterBinaryMessenger
   ) {
-    pdfView = PDFView(frame: frame)
+    pdfView = SelectablePDFView(frame: frame)
     channel = FlutterMethodChannel(
       name: "com.example.eduethiopia/pdf_viewer/\(viewIdentifier)",
       binaryMessenger: messenger
@@ -104,6 +105,9 @@ class PdfPlatformView: NSObject, FlutterPlatformView {
     pdfView.autoScales = true
     pdfView.isUserInteractionEnabled = true
     pdfView.backgroundColor = .systemBackground
+    if let arguments = arguments as? [String: Any] {
+      pdfView.allowsTextSelection = arguments["allowTextSelection"] as? Bool ?? false
+    }
 
     if let arguments = arguments as? [String: Any],
        let filePath = arguments["filePath"] as? String {
@@ -135,6 +139,15 @@ class PdfPlatformView: NSObject, FlutterPlatformView {
       } else if call.method == "nextPage" {
         self.pdfView.goToNextPage(nil)
         result(nil)
+      } else if call.method == "zoomIn" || call.method == "zoomOut" {
+        self.zoomFactor *= call.method == "zoomIn" ? 1.2 : (1 / 1.2)
+        self.zoomFactor = min(max(self.zoomFactor, 0.6), 4.0)
+        self.pdfView.autoScales = false
+        let baseScale = self.pdfView.scaleFactorForSizeToFit
+        self.pdfView.minScaleFactor = baseScale * 0.6
+        self.pdfView.maxScaleFactor = baseScale * 4.0
+        self.pdfView.scaleFactor = baseScale * self.zoomFactor
+        result(nil)
       } else {
         result(FlutterMethodNotImplemented)
       }
@@ -158,5 +171,14 @@ class PdfPlatformView: NSObject, FlutterPlatformView {
 
   deinit {
     NotificationCenter.default.removeObserver(self)
+  }
+}
+
+private final class SelectablePDFView: PDFView {
+  var allowsTextSelection = false
+
+  override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+    guard allowsTextSelection else { return false }
+    return super.canPerformAction(action, withSender: sender)
   }
 }

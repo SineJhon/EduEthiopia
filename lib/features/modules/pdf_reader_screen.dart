@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:pdfrx/pdfrx.dart';
 
 import '../../core/widgets/theme_toggle.dart';
 
@@ -11,12 +12,14 @@ class PdfReaderScreen extends StatefulWidget {
     required this.title,
     required this.assetPath,
     this.showDownload = true,
+    this.allowTextSelection = false,
     super.key,
   });
 
   final String title;
   final String assetPath;
   final bool showDownload;
+  final bool allowTextSelection;
 
   @override
   State<PdfReaderScreen> createState() => _PdfReaderScreenState();
@@ -30,6 +33,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   String? _filePath;
   bool _downloading = false;
   bool _preparing = true;
+  final PdfViewerController _pdfViewerController = PdfViewerController();
+  double? _fitScale;
+  int _zoomPercent = 100;
 
   @override
   void initState() {
@@ -100,8 +106,46 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     }
   }
 
-  void _onPlatformViewCreated(int viewId) {
-    // Native PDF scrolling and page navigation are handled by the platform view.
+  void _onViewerReady(PdfDocument document, PdfViewerController controller) {
+    if (!controller.isReady) return;
+    final fitScale = controller.alternativeFitScale ?? controller.coverScale;
+    if (!fitScale.isFinite || fitScale <= 0) return;
+    final wasReady = _fitScale != null;
+    _fitScale = fitScale;
+    controller.removeListener(_syncZoomLabel);
+    controller.addListener(_syncZoomLabel);
+    _syncZoomLabel();
+    if (!wasReady && mounted) setState(() {});
+  }
+
+  void _syncZoomLabel() {
+    final fitScale = _fitScale;
+    if (!mounted || fitScale == null || !_pdfViewerController.isReady) return;
+    final percent =
+        (_pdfViewerController.currentZoom / fitScale * 100).round().clamp(100, 800);
+    if (percent == _zoomPercent) return;
+    setState(() => _zoomPercent = percent);
+  }
+
+  Future<void> _changeZoom(bool zoomIn) async {
+    final fitScale = _fitScale;
+    if (fitScale == null || !_pdfViewerController.isReady) return;
+    final currentPercent =
+        (_pdfViewerController.currentZoom / fitScale * 100).round();
+    final targetPercent = (currentPercent * (zoomIn ? 1.25 : 0.8))
+        .round()
+        .clamp(100, 300);
+    if (targetPercent == currentPercent) return;
+    await _pdfViewerController.setZoom(
+      _pdfViewerController.centerPosition,
+      fitScale * targetPercent / 100,
+    );
+  }
+
+  @override
+  void dispose() {
+    _pdfViewerController.removeListener(_syncZoomLabel);
+    super.dispose();
   }
 
   @override
@@ -118,6 +162,27 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
         ),
         actions: [
           const ThemeToggle(),
+          IconButton(
+            tooltip: 'Zoom out',
+            onPressed: _fitScale == null || _zoomPercent <= 100
+                ? null
+                : () => _changeZoom(false),
+            icon: const Icon(Icons.zoom_out_rounded),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Text(
+              '$_zoomPercent%',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Zoom in',
+            onPressed: _fitScale == null || _zoomPercent >= 300
+                ? null
+                : () => _changeZoom(true),
+            icon: const Icon(Icons.zoom_in_rounded),
+          ),
           if (widget.showDownload)
             IconButton(
               tooltip: 'Download PDF',
@@ -138,19 +203,22 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
           else if (_filePath == null)
             const Center(child: Text('Could not prepare this PDF'))
           else
-            Platform.isAndroid
-                ? AndroidView(
-                    viewType: 'eduethiopia/pdf_viewer',
-                    onPlatformViewCreated: _onPlatformViewCreated,
-                    creationParams: {'filePath': _filePath},
-                    creationParamsCodec: const StandardMessageCodec(),
-                  )
-                : UiKitView(
-                    viewType: 'eduethiopia/pdf_viewer',
-                    onPlatformViewCreated: _onPlatformViewCreated,
-                    creationParams: {'filePath': _filePath},
-                    creationParamsCodec: const StandardMessageCodec(),
-                  ),
+            PdfViewer.file(
+              _filePath!,
+              controller: _pdfViewerController,
+              params: PdfViewerParams(
+                backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                textSelectionParams: PdfTextSelectionParams(
+                  enabled: widget.allowTextSelection,
+                ),
+                sizeDelegateProvider: const PdfViewerSizeDelegateProviderLegacy(
+                  maxScale: 8,
+                  useAlternativeFitScaleAsMinScale: true,
+                  calculateInitialZoom: _fitPageZoom,
+                ),
+                onViewerReady: _onViewerReady,
+              ),
+            ),
         ],
       ),
     );
@@ -164,3 +232,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
         )
       : const Icon(Icons.download_rounded);
 }
+
+double? _fitPageZoom(
+  PdfDocument document,
+  PdfViewerController controller,
+  double fitZoom,
+  double coverZoom,
+) =>
+    fitZoom;
