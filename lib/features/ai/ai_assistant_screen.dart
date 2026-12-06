@@ -744,7 +744,7 @@ class _MessageRow extends StatelessWidget {
                   radius: 16,
                   backgroundColor: AppColors.burgundy.withValues(alpha: 0.12),
                   foregroundColor: AppColors.burgundy,
-                  child: const Icon(Icons.psychology_rounded, size: 16),
+                  child: const Icon(Icons.smart_toy_rounded, size: 16),
                 ),
                 const SizedBox(width: 8),
               ],

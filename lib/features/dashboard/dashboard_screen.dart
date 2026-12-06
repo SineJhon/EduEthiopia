@@ -184,7 +184,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         onPressed: _openAiAssistant,
         backgroundColor: colorScheme.primary,
         foregroundColor: colorScheme.onPrimary,
-        child: const Icon(Icons.psychology_rounded, size: 22),
+        child: const Icon(Icons.chat_rounded, size: 22),
       ),
       body: SafeArea(
         child: CustomScrollView(
@@ -884,7 +884,7 @@ class _CategoryGrid extends StatelessWidget {
       _StudyCardData(
         title: isAmharic ? 'የአውታር ሕጂ' : 'Mind Map',
         subtitle: isAmharic ? 'የትምህርቶችን መዋቅርያ' : 'Visualize study topics',
-        icon: Icons.device_hub_rounded,
+        icon: Icons.account_tree_rounded,
         color: const Color(0xFF356B9A),
         onTap: () => slideFadePush<void>(
           context,
