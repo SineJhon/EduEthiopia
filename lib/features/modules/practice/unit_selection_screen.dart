@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../access/access_lock_ui.dart';
 import '../../../core/design/app_dimensions.dart';
 import '../../../core/security/screen_capture_protection.dart';
 import '../../../core/widgets/theme_toggle.dart';
@@ -53,9 +54,30 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
     if (initialUnit.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        _launchInitialQuiz(initialUnit.first);
+        if (_isLocked(initialUnit.first)) {
+          _showAccessRequest();
+        } else {
+          _launchInitialQuiz(initialUnit.first);
+        }
       });
     }
+  }
+
+  bool _isLocked(QuizUnit unit) =>
+      isPracticeAccessFree(
+        category: 'Freshman',
+        subject: widget.subject,
+      ) &&
+      _units.isNotEmpty &&
+      unit.unitId != _units.first.unitId;
+
+  void _showAccessRequest() {
+    showAccessRequestSheet(
+      context,
+      title: 'Unlock everything',
+      amount: '250 Birr',
+      isAmharic: _isAmharic,
+    );
   }
 
   Future<void> _launchInitialQuiz(QuizUnit unit) async {
@@ -109,6 +131,7 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
                     final unit = _units[index];
+                    final isLocked = _isLocked(unit);
                     return _UnitCard(
                       unit: unit,
                       subject: widget.subject,
@@ -118,6 +141,8 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
                       showProgress:
                           widget.subject !=
                           'Communicative English Language Skills',
+                      isLocked: isLocked,
+                      onLockedTap: _showAccessRequest,
                     );
                   },
                 ),
@@ -135,6 +160,8 @@ class _UnitCard extends StatelessWidget {
     required this.isAmharic,
     this.onUnitSelected,
     required this.showProgress,
+    required this.isLocked,
+    required this.onLockedTap,
   });
 
   final QuizUnit unit;
@@ -143,6 +170,8 @@ class _UnitCard extends StatelessWidget {
   final bool isAmharic;
   final ValueChanged<String>? onUnitSelected;
   final bool showProgress;
+  final bool isLocked;
+  final VoidCallback onLockedTap;
 
   String _unitTitle(String title) {
     if (!isAmharic) return title;
@@ -174,6 +203,11 @@ class _UnitCard extends StatelessWidget {
         final hasAttempted = (progress?.attempts ?? 0) > 0;
         final isDark = Theme.of(context).brightness == Brightness.dark;
         final accent = colorScheme.primary;
+        final passageLabel =
+            subject == 'Communicative English Language Skills' ||
+                unit.readingPassage == null
+            ? ''
+            : ' • includes reading passage';
         return Card(
           color: Color.lerp(colorScheme.surface, accent, isDark ? 0.09 : 0.045),
           elevation: 3,
@@ -188,6 +222,10 @@ class _UnitCard extends StatelessWidget {
           ),
           child: InkWell(
             onTap: () {
+              if (isLocked) {
+                onLockedTap();
+                return;
+              }
               onUnitSelected?.call(unit.unitId);
               slideFadePush<void>(
                 context,
@@ -236,13 +274,34 @@ class _UnitCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${unit.totalQuestions} questions • ${unit.readingPassage != null ? 'includes reading passage' : ''}',
+                          '${unit.totalQuestions} questions$passageLabel',
                           style: TextStyle(
                             color: colorScheme.onSurfaceVariant,
                             fontSize: 12,
                           ),
                         ),
-                        if (showProgress &&
+                        if (isLocked) ...[
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.lock_rounded,
+                                size: 14,
+                                color: colorScheme.primary,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                isAmharic ? 'የተቆለፈ' : 'Locked',
+                                style: TextStyle(
+                                  color: colorScheme.primary,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (showProgress && !isLocked &&
                             hasAttempted &&
                             progress != null) ...[
                           const SizedBox(height: 8),
@@ -267,15 +326,17 @@ class _UnitCard extends StatelessWidget {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer.withValues(
-                        alpha: 0.55,
-                      ),
+                      color: isLocked
+                          ? colorScheme.errorContainer.withValues(alpha: 0.75)
+                          : colorScheme.primaryContainer.withValues(alpha: 0.55),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
-                      Icons.arrow_forward_rounded,
+                      isLocked ? Icons.lock_rounded : Icons.arrow_forward_rounded,
                       size: 17,
-                      color: colorScheme.primary,
+                      color: isLocked
+                          ? colorScheme.onErrorContainer
+                          : colorScheme.primary,
                     ),
                   ),
                 ],

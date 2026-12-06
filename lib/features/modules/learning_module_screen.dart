@@ -258,24 +258,21 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
   }
 
   void _openCocPractice(String subject, String displayTitle) {
-    if (!isPracticeAccessFree(category: _categoryName, subject: subject)) {
-      showAccessRequestSheet(
-        context,
-        title: displayTitle,
-        amount: '250 Birr',
-        isAmharic: _isAmharic,
-        onLanguageChanged: (value) {
-          setState(() => _isAmharic = value);
-          widget.onLanguageChanged?.call(value);
-        },
-      );
-      return;
-    }
     widget.onLocationChanged?.call({
       'category': _categoryName,
       'subject': subject,
       'unitId': null,
     });
+    if (subject == 'Physical Fitness' || subject == 'Moral and Civics') {
+      slideFadePush<void>(
+        context,
+        (_) => _CocEmptyAreaScreen(
+          title: displayTitle,
+          isAmharic: _isAmharic,
+        ),
+      );
+      return;
+    }
     slideFadePush<void>(
       context,
       (_) => UnitSelectionScreen(
@@ -577,6 +574,8 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                             _openCocPractice('Physical Fitness', 'Health'),
                         onLawTap: () =>
                             _openCocPractice('Moral and Civics', 'Law'),
+                        onArchitectureTap: () =>
+                            _openCocPractice('Architecture', 'Architecture'),
                       )
                     : widget.module == LearningModule.finalExams &&
                           _selectedResourceSubject != null &&
@@ -636,12 +635,32 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                         itemBuilder: (context, index) {
                           final item = visibleItems[index];
 
-                          final isLockedPractice =
-                              widget.module == LearningModule.practice &&
-                              !isPracticeAccessFree(
-                                category: _categoryName,
-                                subject: item,
-                              );
+                          final isPracticeModule =
+                              widget.module == LearningModule.practice;
+                          final isExamModule =
+                              widget.module == LearningModule.midExams ||
+                              widget.module == LearningModule.finalExams;
+                          final selectedExamSubject =
+                              _selectedResourceSubject;
+                          final isLockedExam = isExamModule &&
+                              (selectedExamSubject == null
+                                  ? !isPracticeAccessFree(
+                                      category: _categoryName,
+                                      subject: item,
+                                    )
+                                  : !isPracticeAccessFree(
+                                          category: _categoryName,
+                                          subject: selectedExamSubject,
+                                        ) ||
+                                        moduleItems.isEmpty ||
+                                        item != moduleItems.first);
+                          final isLockedAccess =
+                              (isPracticeModule &&
+                                  !isPracticeAccessFree(
+                                    category: _categoryName,
+                                    subject: item,
+                                  )) ||
+                              isLockedExam;
 
                           return Stack(
                             children: [
@@ -651,10 +670,10 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                                 accentColor: category.accentFor(context),
                                 showIcon: true,
                                 onTap: () {
-                                  if (isLockedPractice) {
+                                  if (isLockedAccess) {
                                     showAccessRequestSheet(
                                       context,
-                                      title: item,
+                                      title: 'Unlock everything',
                                       amount: '250 Birr',
                                       isAmharic: _isAmharic,
                                       onLanguageChanged: (value) {
@@ -956,7 +975,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                                   );
                                 },
                               ),
-                              if (isLockedPractice)
+                              if (isLockedAccess)
                                 Positioned(
                                   top: 10,
                                   right: 10,
@@ -1148,11 +1167,13 @@ class _CocChoiceList extends StatelessWidget {
     required this.isAmharic,
     required this.onHealthTap,
     required this.onLawTap,
+    required this.onArchitectureTap,
   });
 
   final bool isAmharic;
   final VoidCallback onHealthTap;
   final VoidCallback onLawTap;
+  final VoidCallback onArchitectureTap;
 
   @override
   Widget build(BuildContext context) {
@@ -1204,7 +1225,42 @@ class _CocChoiceList extends StatelessWidget {
           accent: const Color(0xFF7156A5),
           onTap: onLawTap,
         ),
+        const SizedBox(height: 12),
+        _CocChoiceCard(
+          title: isAmharic ? 'አርክቴክቸር' : 'Architecture',
+          icon: Icons.architecture_rounded,
+          accent: const Color(0xFF4D7485),
+          onTap: onArchitectureTap,
+        ),
       ],
+    );
+  }
+}
+
+class _CocEmptyAreaScreen extends StatelessWidget {
+  const _CocEmptyAreaScreen({required this.title, required this.isAmharic});
+
+  final String title;
+  final bool isAmharic;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: EmptyState(
+              icon: Icons.menu_book_rounded,
+              title: isAmharic ? 'ምንም ይዘት የለም' : 'No content available',
+              message: isAmharic
+                  ? 'በዚህ የCOC ዘርፍ ውስጥ ይዘት አልተጨመረም።'
+                  : 'There are no quizzes in this COC area.',
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
