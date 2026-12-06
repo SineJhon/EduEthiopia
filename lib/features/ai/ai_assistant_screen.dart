@@ -1,11 +1,12 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 
 import '../access/access_lock_ui.dart';
 
 import '../../core/course_catalog.dart';
-import '../../core/theme/app_theme.dart';
 import '../../core/widgets/animated/page_transition.dart';
 import '../../core/widgets/language_toggle.dart';
 import '../../core/widgets/theme_toggle.dart';
@@ -52,10 +53,18 @@ class _Choice {
 }
 
 class _Message {
-  const _Message(this.text, {this.assistant = true, this.choices = const []});
+  const _Message(
+    this.text, {
+    this.assistant = true,
+    this.choices = const [],
+    this.attachmentName,
+    this.attachmentBytes,
+  });
   final String text;
   final bool assistant;
   final List<_Choice> choices;
+  final String? attachmentName;
+  final Uint8List? attachmentBytes;
 }
 
 class _AiAssistantScreenState extends State<AiAssistantScreen> {
@@ -69,6 +78,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   String? _lastQuestion;
   QuizUnit? _unit;
   bool _searching = false;
+  String? _attachmentName;
+  Uint8List? _attachmentBytes;
 
   String _t(String english, [String? amharic]) =>
       _amharic ? (amharic ?? english) : english;
@@ -196,10 +207,22 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     }
   }
 
-  void _turn(String userText, _Message answer) {
+  void _turn(
+    String userText,
+    _Message answer, {
+    String? attachmentName,
+    Uint8List? attachmentBytes,
+  }) {
     setState(() {
       _messages
-        ..add(_Message(userText, assistant: false))
+        ..add(
+          _Message(
+            userText,
+            assistant: false,
+            attachmentName: attachmentName,
+            attachmentBytes: attachmentBytes,
+          ),
+        )
         ..add(answer);
     });
     _scrollToEnd();
@@ -476,21 +499,80 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 
   void _send() {
     final prompt = _input.text.trim();
-    if (prompt.isEmpty || _searching) return;
+    final attachmentName = _attachmentName;
+    final attachmentBytes = _attachmentBytes;
+    if ((prompt.isEmpty && attachmentName == null) || _searching) return;
     _input.clear();
-    unawaited(_requestAnswer(prompt, userText: prompt));
+    setState(() {
+      _attachmentName = null;
+      _attachmentBytes = null;
+    });
+    if (prompt.isEmpty) {
+      _turn(
+        '',
+        _Message(
+          _t(
+            'File attached. Add a course question and I’ll search the study notes and practice questions for help.',
+            'ፋይሉ ተያይዟል። ከትምህርት ጥያቄ ጋር ላኩት፤ በማስታወሻዎችና በልምምድ ጥያቄዎች እፈልጋለሁ።',
+          ),
+        ),
+        attachmentName: attachmentName,
+        attachmentBytes: attachmentBytes,
+      );
+      return;
+    }
+    unawaited(
+      _requestAnswer(
+        prompt,
+        userText: prompt,
+        attachmentName: attachmentName,
+        attachmentBytes: attachmentBytes,
+      ),
+    );
+  }
+
+  Future<void> _pickAttachment() async {
+    if (_searching) return;
+    try {
+      final file = await FilePicker.pickFile(type: FileType.any);
+      if (!mounted || file == null) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _attachmentName = file.name;
+        _attachmentBytes = bytes;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _t('Could not open the file picker.', 'ፋይል መምረጫውን መክፈት አልተቻለም።'),
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _requestAnswer(
     String prompt, {
     required String userText,
+    String? attachmentName,
+    Uint8List? attachmentBytes,
     bool detailed = false,
   }) async {
     if (prompt.isEmpty || _searching) return;
     _lastQuestion = prompt;
     setState(() {
       _searching = true;
-      _messages.add(_Message(userText, assistant: false));
+      _messages.add(
+        _Message(
+          userText,
+          assistant: false,
+          attachmentName: attachmentName,
+          attachmentBytes: attachmentBytes,
+        ),
+      );
     });
     _scrollToEnd();
     try {
@@ -591,6 +673,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 
   void _reset() {
     setState(() {
+      _input.clear();
+      _attachmentName = null;
+      _attachmentBytes = null;
       _department = null;
       _subject = null;
       _lastQuestion = null;
@@ -653,26 +738,61 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           children: [
             Container(
               width: double.infinity,
-              margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              margin: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: scheme.primaryContainer.withValues(alpha: 0.55),
-                borderRadius: BorderRadius.circular(13),
+                color: scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: scheme.outlineVariant),
+                boxShadow: [
+                  BoxShadow(
+                    color: scheme.shadow.withValues(alpha: 0.06),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
               child: Row(
                 children: [
-                  Icon(Icons.route_rounded, color: scheme.primary, size: 17),
-                  const SizedBox(width: 8),
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      Icons.route_rounded,
+                      color: scheme.onPrimaryContainer,
+                      size: 18,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
-                      _path,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: scheme.onPrimaryContainer,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _t('STUDY PATH', 'የጥናት መንገድ'),
+                          style: TextStyle(
+                            color: scheme.onSurfaceVariant,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.7,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _path,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: scheme.onSurface,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -700,6 +820,12 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
               controller: _input,
               amharic: _amharic,
               enabled: !_searching,
+              attachmentName: _attachmentName,
+              onPickAttachment: _pickAttachment,
+              onRemoveAttachment: () => setState(() {
+                _attachmentName = null;
+                _attachmentBytes = null;
+              }),
               onSend: _send,
             ),
           ],
@@ -742,8 +868,8 @@ class _MessageRow extends StatelessWidget {
               if (assistant) ...[
                 CircleAvatar(
                   radius: 16,
-                  backgroundColor: AppColors.burgundy.withValues(alpha: 0.12),
-                  foregroundColor: AppColors.burgundy,
+                  backgroundColor: scheme.primary.withValues(alpha: 0.12),
+                  foregroundColor: scheme.primary,
                   child: const Icon(Icons.smart_toy_rounded, size: 16),
                 ),
                 const SizedBox(width: 8),
@@ -761,19 +887,85 @@ class _MessageRow extends StatelessWidget {
                       bottomLeft: Radius.circular(assistant ? 5 : 18),
                       bottomRight: Radius.circular(assistant ? 18 : 5),
                     ),
+                    border: Border.all(
+                      color: assistant
+                          ? scheme.outlineVariant
+                          : scheme.primary.withValues(alpha: 0.65),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: scheme.shadow.withValues(
+                          alpha: assistant ? 0.07 : 0.12,
+                        ),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 11,
                     ),
-                    child: SelectableText(
-                      message.text,
-                      style: TextStyle(
-                        color: assistant ? scheme.onSurface : scheme.onPrimary,
-                        height: 1.45,
-                        fontSize: 14,
-                      ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (message.attachmentName != null) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: assistant
+                                  ? scheme.surfaceContainerLow
+                                  : scheme.onPrimary.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.insert_drive_file_rounded,
+                                  size: 17,
+                                  color: assistant
+                                      ? scheme.primary
+                                      : scheme.onPrimary,
+                                ),
+                                const SizedBox(width: 7),
+                                Flexible(
+                                  child: Text(
+                                    message.attachmentName!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: assistant
+                                          ? scheme.onSurface
+                                          : scheme.onPrimary,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (message.text.isNotEmpty)
+                            const SizedBox(height: 8),
+                        ],
+                        if (message.text.isNotEmpty)
+                          SelectableText(
+                            message.text,
+                            style: TextStyle(
+                              color: assistant
+                                  ? scheme.onSurface
+                                  : scheme.onPrimary,
+                              height: 1.45,
+                              fontSize: 14,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ),
@@ -793,7 +985,7 @@ class _MessageRow extends StatelessWidget {
                     : Alignment.centerRight,
                 child: Wrap(
                   spacing: 8,
-                  runSpacing: 2,
+                  runSpacing: 6,
                   children: [
                     for (final choice in message.choices)
                       ActionChip(
@@ -806,9 +998,20 @@ class _MessageRow extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                         visualDensity: VisualDensity.compact,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        side: BorderSide(color: scheme.outlineVariant),
-                        backgroundColor: scheme.surface,
+                        materialTapTargetSize: MaterialTapTargetSize.padded,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 6,
+                        ),
+                        elevation: 1,
+                        pressElevation: 2,
+                        side: BorderSide(
+                          color: scheme.primary.withValues(alpha: 0.2),
+                        ),
+                        backgroundColor: Color.alphaBlend(
+                          scheme.primary.withValues(alpha: 0.045),
+                          scheme.surface,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(22),
                         ),
@@ -856,11 +1059,17 @@ class _Composer extends StatelessWidget {
     required this.controller,
     required this.amharic,
     required this.enabled,
+    required this.attachmentName,
+    required this.onPickAttachment,
+    required this.onRemoveAttachment,
     required this.onSend,
   });
   final TextEditingController controller;
   final bool amharic;
   final bool enabled;
+  final String? attachmentName;
+  final VoidCallback onPickAttachment;
+  final VoidCallback onRemoveAttachment;
   final VoidCallback onSend;
 
   @override
@@ -871,10 +1080,67 @@ class _Composer extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.surface,
         border: Border(top: BorderSide(color: scheme.outlineVariant)),
+        boxShadow: [
+          BoxShadow(
+            color: scheme.shadow.withValues(alpha: 0.08),
+            blurRadius: 14,
+            offset: const Offset(0, -4),
+          ),
+        ],
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
+          if (attachmentName != null) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.fromLTRB(10, 7, 5, 7),
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(
+                  color: scheme.primary.withValues(alpha: 0.2),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.attach_file_rounded, size: 18, color: scheme.primary),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      attachmentName!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: scheme.onSurface,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: amharic ? 'አስወግድ' : 'Remove attachment',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: enabled ? onRemoveAttachment : null,
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              IconButton(
+                tooltip: amharic ? 'ፋይል አያይዝ' : 'Attach a file',
+                onPressed: enabled ? onPickAttachment : null,
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(44, 48),
+                  foregroundColor: scheme.primary,
+                ),
+                icon: const Icon(Icons.attach_file_rounded),
+              ),
+              const SizedBox(width: 4),
           Expanded(
             child: TextField(
               controller: controller,
@@ -885,7 +1151,6 @@ class _Composer extends StatelessWidget {
               onSubmitted: (_) => onSend(),
               decoration: InputDecoration(
                 hintText: amharic ? 'ጥያቄዎን ይጻፉ…' : 'Ask about a course topic…',
-                prefixIcon: const Icon(Icons.edit_note_rounded),
                 filled: true,
                 fillColor: scheme.surfaceContainerLow,
                 contentPadding: const EdgeInsets.symmetric(
@@ -913,10 +1178,12 @@ class _Composer extends StatelessWidget {
             onPressed: enabled ? onSend : null,
             style: IconButton.styleFrom(
               minimumSize: const Size(48, 48),
-              backgroundColor: AppColors.burgundy,
+              backgroundColor: scheme.primary,
               foregroundColor: Colors.white,
             ),
             icon: const Icon(Icons.arrow_upward_rounded),
+          ),
+            ],
           ),
         ],
       ),
@@ -939,6 +1206,14 @@ class _Typing extends StatelessWidget {
         decoration: BoxDecoration(
           color: scheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: scheme.outlineVariant),
+          boxShadow: [
+            BoxShadow(
+              color: scheme.shadow.withValues(alpha: 0.06),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
