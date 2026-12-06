@@ -198,7 +198,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                         widget.isAmharic
                                             ? 'AI ???'
                                             : 'AI Assistant',
-                                        Icons.auto_awesome_rounded,
+                                        Icons.psychology_rounded,
                                         const Color(0xFFE3AF16),
                                       ),
                                     ];

@@ -179,18 +179,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         },
         onClose: () => _scaffoldKey.currentState?.closeDrawer(),
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton(
         tooltip: _isAmharic ? 'AI እገዛ' : 'AI Assistant',
         onPressed: _openAiAssistant,
         backgroundColor: colorScheme.primary,
         foregroundColor: colorScheme.onPrimary,
-        extendedPadding: const EdgeInsets.symmetric(horizontal: 12),
-        extendedIconLabelSpacing: 6,
-        icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-        label: const Text(
-          'AI',
-          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
-        ),
+        child: const Icon(Icons.psychology_rounded, size: 22),
       ),
       body: SafeArea(
         child: CustomScrollView(
@@ -890,7 +884,7 @@ class _CategoryGrid extends StatelessWidget {
       _StudyCardData(
         title: isAmharic ? 'የአውታር ሕጂ' : 'Mind Map',
         subtitle: isAmharic ? 'የትምህርቶችን መዋቅርያ' : 'Visualize study topics',
-        icon: Icons.account_tree_rounded,
+        icon: Icons.device_hub_rounded,
         color: const Color(0xFF356B9A),
         onTap: () => slideFadePush<void>(
           context,

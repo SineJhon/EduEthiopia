@@ -839,7 +839,7 @@ class _IncludedBenefits extends StatelessWidget {
       amharicSubtitle: 'የሚድተርም እና የመጨረሻ ፈተናዎች',
     ),
     _BenefitData(
-      icon: Icons.auto_awesome_rounded,
+      icon: Icons.psychology_rounded,
       title: 'AI Assistant',
       subtitle: 'Get help while studying',
       amharicTitle: 'የAI ረዳት',
