@@ -14,6 +14,7 @@ import '../../core/localization/app_strings.dart';
 import '../../core/mid_exam_catalog.dart';
 import '../../core/security/screen_capture_protection.dart';
 import '../../core/study_notes_catalog.dart';
+import '../access/access_lock_ui.dart';
 import '../../core/widgets/animated/page_transition.dart';
 import '../../core/widgets/language_toggle.dart';
 import '../../core/widgets/theme_toggle.dart';
@@ -142,6 +143,22 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
         widget.resumeSubject != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        if (!isPracticeAccessFree(
+          category: _categoryName,
+          subject: widget.resumeSubject!,
+        )) {
+          showAccessRequestSheet(
+            context,
+            title: widget.resumeSubject!,
+            amount: '250 Birr',
+            isAmharic: _isAmharic,
+            onLanguageChanged: (value) {
+              setState(() => _isAmharic = value);
+              widget.onLanguageChanged?.call(value);
+            },
+          );
+          return;
+        }
         slideFadePush<void>(
           context,
           (_) => UnitSelectionScreen(
@@ -241,6 +258,19 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
   }
 
   void _openCocPractice(String subject, String displayTitle) {
+    if (!isPracticeAccessFree(category: _categoryName, subject: subject)) {
+      showAccessRequestSheet(
+        context,
+        title: displayTitle,
+        amount: '250 Birr',
+        isAmharic: _isAmharic,
+        onLanguageChanged: (value) {
+          setState(() => _isAmharic = value);
+          widget.onLanguageChanged?.call(value);
+        },
+      );
+      return;
+    }
     widget.onLocationChanged?.call({
       'category': _categoryName,
       'subject': subject,
@@ -322,560 +352,641 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
       LearningModule.coc,
     }.contains(widget.module);
 
-    return ScreenCaptureProtection(enabled: protectScreen, child: Scaffold(
-      appBar: AppBar(
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        leading:
-            (widget.module == LearningModule.notes &&
-                    _selectedNoteSubject != null) ||
-                (widget.module == LearningModule.midExams &&
-                    _selectedResourceSubject != null) ||
-                (widget.module == LearningModule.finalExams &&
-                    _selectedResourceSubject != null)
-            ? IconButton(
-                tooltip: 'Back',
-                onPressed: widget.resumeSubject != null
-                    ? () => Navigator.of(context).pop()
-                    : () => setState(() {
-                        _selectedNoteSubject = null;
-                        _selectedResourceSubject = null;
-                        _finalExamFiles = const [];
-                        _isLoadingFinalExams = false;
-                        _finalExamLoadError = null;
-                      }),
-                icon: const Icon(Icons.arrow_back_rounded),
-              )
-            : null,
-        title: Row(
-          children: [
-            Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.headlineSmall.copyWith(
-                  fontSize: selectedSubject == null ? 18 : 15,
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).colorScheme.onSurface,
+    return ScreenCaptureProtection(
+      enabled: protectScreen,
+      child: Scaffold(
+        appBar: AppBar(
+          backgroundColor: Theme.of(context).colorScheme.surface,
+          leading:
+              (widget.module == LearningModule.notes &&
+                      _selectedNoteSubject != null) ||
+                  (widget.module == LearningModule.midExams &&
+                      _selectedResourceSubject != null) ||
+                  (widget.module == LearningModule.finalExams &&
+                      _selectedResourceSubject != null)
+              ? IconButton(
+                  tooltip: 'Back',
+                  onPressed: widget.resumeSubject != null
+                      ? () => Navigator.of(context).pop()
+                      : () => setState(() {
+                          _selectedNoteSubject = null;
+                          _selectedResourceSubject = null;
+                          _finalExamFiles = const [];
+                          _isLoadingFinalExams = false;
+                          _finalExamLoadError = null;
+                        }),
+                  icon: const Icon(Icons.arrow_back_rounded),
+                )
+              : null,
+          title: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.headlineSmall.copyWith(
+                    fontSize: selectedSubject == null ? 18 : 15,
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-        actions: [
-          const ThemeToggle(),
-          LanguageToggle(
-            compact: true,
-            isAmharic: _isAmharic,
-            onChanged: (value) {
-              setState(() => _isAmharic = value);
-              widget.onLanguageChanged?.call(value);
-            },
+            ],
           ),
-          const SizedBox(width: 4),
-          if (widget.module != LearningModule.coc)
-            PopupMenuButton<String>(
-              tooltip: _categoryName,
-              position: PopupMenuPosition.under,
-              constraints: const BoxConstraints(minWidth: 210, maxWidth: 210),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              onSelected: (category) => setState(() {
-                _categoryName = category;
+          actions: [
+            const ThemeToggle(),
+            LanguageToggle(
+              compact: true,
+              isAmharic: _isAmharic,
+              onChanged: (value) {
+                setState(() => _isAmharic = value);
+                widget.onLanguageChanged?.call(value);
+              },
+            ),
+            const SizedBox(width: 4),
+            if (widget.module != LearningModule.coc)
+              PopupMenuButton<String>(
+                tooltip: _categoryName,
+                position: PopupMenuPosition.under,
+                constraints: const BoxConstraints(minWidth: 210, maxWidth: 210),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                onSelected: (category) => setState(() {
+                  _categoryName = category;
                   _subjectQuery = '';
                   _subjectSearchController.clear();
-                _selectedNoteSubject = null;
-                _selectedResourceSubject = null;
-                _finalExamFiles = const [];
-                _isLoadingFinalExams = false;
-                _finalExamLoadError = null;
-                widget.onLocationChanged?.call({
-                  'category': category,
-                  'subject': null,
-                  'unitId': null,
-                });
-              }),
-              itemBuilder: (context) => _categories.map((category) {
-                final label = _isAmharic
-                    ? (category == 'Freshman'
-                          ? 'ፍሬሽማን'
-                          : category == 'Pre-Engineering'
-                          ? 'ፕሪ-ኢንጂነሪንግ'
-                          : 'ሌሎች')
-                    : category;
-                final selected = _categoryName == category;
-                return PopupMenuItem<String>(
-                  value: category,
-                  height: 54,
+                  _selectedNoteSubject = null;
+                  _selectedResourceSubject = null;
+                  _finalExamFiles = const [];
+                  _isLoadingFinalExams = false;
+                  _finalExamLoadError = null;
+                  widget.onLocationChanged?.call({
+                    'category': category,
+                    'subject': null,
+                    'unitId': null,
+                  });
+                }),
+                itemBuilder: (context) => _categories.map((category) {
+                  final label = _isAmharic
+                      ? (category == 'Freshman'
+                            ? 'ፍሬሽማን'
+                            : category == 'Pre-Engineering'
+                            ? 'ፕሪ-ኢንጂነሪንግ'
+                            : 'ሌሎች')
+                      : category;
+                  final selected = _categoryName == category;
+                  return PopupMenuItem<String>(
+                    value: category,
+                    height: 54,
+                    child: Row(
+                      children: [
+                        Icon(
+                          category == 'Freshman'
+                              ? Icons.school_rounded
+                              : category == 'Pre-Engineering'
+                              ? Icons.construction_rounded
+                              : Icons.account_balance_rounded,
+                          size: 19,
+                          color: selected
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            label,
+                            style: TextStyle(
+                              fontWeight: selected
+                                  ? FontWeight.w900
+                                  : FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (selected)
+                          Icon(
+                            Icons.check_circle_rounded,
+                            size: 18,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+                child: Container(
+                  height: 40,
+                  constraints: const BoxConstraints(
+                    minWidth: 104,
+                    maxWidth: 104,
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   child: Row(
                     children: [
                       Icon(
-                        category == 'Freshman'
-                            ? Icons.school_rounded
-                            : category == 'Pre-Engineering'
+                        _categoryName == 'Pre-Engineering'
                             ? Icons.construction_rounded
-                            : Icons.account_balance_rounded,
-                        size: 19,
-                        color: selected
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                            : _categoryName == 'Others'
+                            ? Icons.account_balance_rounded
+                            : Icons.school_rounded,
+                        size: 16,
+                        color: Theme.of(context).colorScheme.primary,
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          label,
+                          _categoryName == 'Freshman'
+                              ? (_isAmharic ? 'ፍሬሽማን' : 'Freshman')
+                              : _categoryName == 'Pre-Engineering'
+                              ? (_isAmharic ? 'ፕሪ-ኢንጂነሪንግ' : 'Pre-Eng.')
+                              : (_isAmharic ? 'ሌሎች' : 'Others'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontWeight: selected
-                                ? FontWeight.w900
-                                : FontWeight.w600,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            color: Theme.of(context).colorScheme.onSurface,
                           ),
                         ),
                       ),
-                      if (selected)
-                        Icon(
-                          Icons.check_circle_rounded,
-                          size: 18,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 16,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                     ],
                   ),
-                );
-              }).toList(),
-              child: Container(
-                height: 40,
-                constraints: const BoxConstraints(minWidth: 104, maxWidth: 104),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      _categoryName == 'Pre-Engineering'
-                          ? Icons.construction_rounded
-                          : _categoryName == 'Others'
-                          ? Icons.account_balance_rounded
-                          : Icons.school_rounded,
-                      size: 16,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        _categoryName == 'Freshman'
-                            ? (_isAmharic ? 'ፍሬሽማን' : 'Freshman')
-                            : _categoryName == 'Pre-Engineering'
-                            ? (_isAmharic ? 'ፕሪ-ኢንጂነሪንግ' : 'Pre-Eng.')
-                            : (_isAmharic ? 'ሌሎች' : 'Others'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
-                      ),
-                    ),
-                    Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 16,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ],
                 ),
               ),
-            ),
-          SizedBox(
-            width:
-                widget.module == LearningModule.notes &&
-                    _selectedNoteSubject != null
-                ? 4
-                : AppDimensions.sm,
-          ),
-        ],
-      ),
-
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (isBrowsingSubjects)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: TextField(
-                  controller: _subjectSearchController,
-                  onChanged: (value) => setState(() => _subjectQuery = value),
-                  textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    hintText: _isAmharic ? 'ትምህርት ፈልግ' : 'Search subjects',
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    suffixIcon: _subjectQuery.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: _isAmharic ? 'አጽዳ' : 'Clear search',
-                            onPressed: () {
-                              _subjectSearchController.clear();
-                              setState(() => _subjectQuery = '');
-                            },
-                            icon: const Icon(Icons.close_rounded),
-                          ),
-                    filled: true,
-                    fillColor: Theme.of(context).colorScheme.surface,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 13,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                ),
-              ),
-            // Content list
-            Expanded(
-              child:
-                  widget.module == LearningModule.coc
-                  ? _CocChoiceList(
-                      isAmharic: _isAmharic,
-                      onHealthTap: () =>
-                          _openCocPractice('Physical Fitness', 'Health'),
-                      onLawTap: () =>
-                          _openCocPractice('Moral and Civics', 'Law'),
-                    )
-                  : widget.module == LearningModule.finalExams &&
-                      _selectedResourceSubject != null &&
-                      _isLoadingFinalExams
-                  ? const Center(child: CircularProgressIndicator())
-                    : visibleItems.isEmpty
-                  ? EmptyState(
-                      icon: category.icon,
-                      title: isBrowsingSubjects && _subjectQuery.isNotEmpty
-                          ? (_isAmharic ? 'ምንም ውጤት አልተገኘም' : 'No subjects found')
-                          : widget.module == LearningModule.videos &&
-                              _selectedResourceSubject != null
-                          ? '${_selectedResourceSubject!} videos'
-                          : widget.module == LearningModule.modules &&
-                                _selectedResourceSubject != null
-                          ? 'No module for ${_selectedResourceSubject!} yet'
-                          : widget.module == LearningModule.notes &&
-                                _selectedNoteSubject != null
-                          ? 'No notes for ${_selectedNoteSubject!} yet'
-                          : widget.module == LearningModule.finalExams &&
-                                _selectedResourceSubject != null
-                          ? _finalExamLoadError == null
-                                ? 'No final exams for ${_selectedResourceSubject!} yet'
-                                : 'Unable to load final exams'
-                          : 'No content available',
-                      message: isBrowsingSubjects && _subjectQuery.isNotEmpty
-                          ? (_isAmharic ? 'ሌላ ስም ይሞክሩ።' : 'Try another subject name.')
-                          : widget.module == LearningModule.videos &&
-                              _selectedResourceSubject != null
-                          ? 'Video lessons for this subject are being added.'
-                          : widget.module == LearningModule.modules &&
-                                _selectedResourceSubject != null
-                          ? 'The ${_selectedResourceSubject!} module is not available yet.'
-                          : widget.module == LearningModule.notes &&
-                                _selectedNoteSubject != null
-                          ? 'Notes for this subject are not available yet.'
-                          : widget.module == LearningModule.finalExams &&
-                                _selectedResourceSubject != null
-                          ? _finalExamLoadError ??
-                                'Final exam papers for this subject are being added.'
-                          : 'Content for this section will be available soon.',
-                    )
-                  : ListView.separated(
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(
-                        AppDimensions.md,
-                        AppDimensions.sm,
-                        AppDimensions.md,
-                        AppDimensions.lg,
-                      ),
-                      itemCount: visibleItems.length,
-                      separatorBuilder: (context, index) =>
-                          const SizedBox(height: AppDimensions.sm),
-                      itemBuilder: (context, index) {
-                        final item = visibleItems[index];
-
-                        return CourseCard(
-                          title: item,
-                          icon: _subjectIcon(item, category.icon),
-                          accentColor: category.accentFor(context),
-                          showIcon: true,
-                          onTap: () {
-                            if (widget.module == LearningModule.notes &&
-                                _selectedNoteSubject == null) {
-                              setState(() => _selectedNoteSubject = item);
-                              widget.onLocationChanged?.call({
-                                'category': _categoryName,
-                                'subject': item,
-                                'unitId': null,
-                              });
-                              return;
-                            }
-                            if (widget.module == LearningModule.midExams &&
-                                _selectedResourceSubject == null) {
-                              setState(() => _selectedResourceSubject = item);
-                              widget.onLocationChanged?.call({
-                                'category': _categoryName,
-                                'subject': item,
-                                'unitId': null,
-                              });
-                              return;
-                            }
-                            if (widget.module == LearningModule.midExams &&
-                                _selectedResourceSubject != null) {
-                              final file =
-                                  MidExamCatalog.filesFor(
-                                    _categoryName,
-                                    _selectedResourceSubject!,
-                                  ).firstWhere(
-                                    (candidate) =>
-                                        MidExamCatalog.titleFor(candidate) ==
-                                        item,
-                                  );
-                              slideFadePush<void>(
-                                context,
-                                (_) => PdfReaderScreen(
-                                  title: item,
-                                  assetPath: MidExamCatalog.assetPath(
-                                    _categoryName,
-                                    _selectedResourceSubject!,
-                                    file,
-                                  ),
-                                  showDownload: false,
-                                ),
-                              );
-                              return;
-                            }
-                            if (widget.module == LearningModule.finalExams &&
-                                _selectedResourceSubject == null) {
-                              setState(() {
-                                _selectedResourceSubject = item;
-                                _finalExamFiles = const [];
-                                _isLoadingFinalExams = true;
-                                _finalExamLoadError = null;
-                              });
-                              widget.onLocationChanged?.call({
-                                'category': _categoryName,
-                                'subject': item,
-                                'unitId': null,
-                              });
-                              unawaited(
-                                _loadFinalExamFiles(_categoryName, item),
-                              );
-                              return;
-                            }
-                            if (widget.module == LearningModule.finalExams &&
-                                _selectedResourceSubject != null) {
-                              final assetPath = _finalExamFiles.firstWhere(
-                                (path) =>
-                                    FinalExamCatalog.titleFor(path) == item,
-                              );
-                              slideFadePush<void>(
-                                context,
-                                (_) => PdfReaderScreen(
-                                  title: item,
-                                  assetPath: assetPath,
-                                  showDownload: false,
-                                ),
-                              );
-                              return;
-                            }
-                            if (widget.module == LearningModule.notes &&
-                                _selectedNoteSubject != null) {
-                              if (item == 'Integrated Study Notes' &&
-                                  (_selectedNoteSubject ==
-                                          'Communicative English Language Skills' ||
-                                      _selectedNoteSubject ==
-                                          'General Psychology' ||
-                                      _selectedNoteSubject == 'Geography' ||
-                                      _selectedNoteSubject ==
-                                          'Logic and Critical Thinking' ||
-                                      _selectedNoteSubject ==
-                                          'Mathematics for Natural Science' ||
-                                      _selectedNoteSubject == 'Physics' ||
-                                      _selectedNoteSubject ==
-                                          'Physical Fitness' ||
-                                      (_categoryName == 'Pre-Engineering' &&
-                                          (_selectedNoteSubject ==
-                                                  'Anthropology' ||
-                                              _selectedNoteSubject ==
-                                                  'Applied Mathematics I' ||
-                                              _selectedNoteSubject ==
-                                                  'C++ Programming' ||
-                                              _selectedNoteSubject ==
-                                                  'Communicative English II' ||
-                                              _selectedNoteSubject ==
-                                                  'Entrepreneurship' ||
-                                              _selectedNoteSubject ==
-                                                  'History of Ethiopia' ||
-                                              _selectedNoteSubject ==
-                                                  'Introduction to Emerging Technologies' ||
-                                              _selectedNoteSubject ==
-                                                  'Moral and Civics')) ||
-                                      (_categoryName == 'Others' &&
-                                          (_selectedNoteSubject ==
-                                                  'Anthropology' ||
-                                              _selectedNoteSubject ==
-                                                  'Communicative English II' ||
-                                              _selectedNoteSubject ==
-                                                  'Entrepreneurship' ||
-                                              _selectedNoteSubject ==
-                                                  'General Biology' ||
-                                              _selectedNoteSubject ==
-                                                  'General Chemistry' ||
-                                              _selectedNoteSubject ==
-                                                  'History of Ethiopia' ||
-                                              _selectedNoteSubject ==
-                                                  'Introduction to Emerging Technologies' ||
-                                              _selectedNoteSubject ==
-                                                  'Moral and Civics')))) {
-                                slideFadePush<void>(
-                                  context,
-                                  (_) => CommunicativeEnglishNotesScreen(
-                                    assetPath:
-                                        StudyKnowledgeBase.notesAssetForSubject(
-                                          _selectedNoteSubject!,
-                                        ),
-                                    appBarTitle: _selectedNoteSubject!,
-                                    courseCode:
-                                        _selectedNoteSubject ==
-                                            'General Psychology'
-                                        ? 'PsyL 1011'
-                                        : _selectedNoteSubject == 'Geography'
-                                        ? 'GeES 1011'
-                                        : _selectedNoteSubject ==
-                                              'Logic and Critical Thinking'
-                                        ? 'PHIL 1011'
-                                        : _selectedNoteSubject ==
-                                              'Mathematics for Natural Science'
-                                        ? 'Mathematics'
-                                        : _selectedNoteSubject == 'Physics'
-                                        ? 'Physics'
-                                        : _selectedNoteSubject ==
-                                              'Physical Fitness'
-                                        ? 'SpSc 1011'
-                                        : _categoryName == 'Pre-Engineering' &&
-                                              _selectedNoteSubject ==
-                                                  'Anthropology'
-                                        ? 'Anth 1012'
-                                        : _categoryName == 'Pre-Engineering' &&
-                                              _selectedNoteSubject ==
-                                                  'Applied Mathematics I'
-                                        ? 'Math-1051'
-                                        : _categoryName == 'Pre-Engineering' &&
-                                              _selectedNoteSubject ==
-                                                  'C++ Programming'
-                                        ? 'Introduction to Programming'
-                                        : _categoryName == 'Pre-Engineering' &&
-                                              _selectedNoteSubject ==
-                                                  'Communicative English II'
-                                        ? 'Communicative English II'
-                                        : _categoryName == 'Pre-Engineering' &&
-                                              _selectedNoteSubject ==
-                                                  'Entrepreneurship'
-                                        ? 'Entrepreneurship'
-                                        : _categoryName == 'Others' &&
-                                              _selectedNoteSubject ==
-                                                  'General Biology'
-                                        ? 'Biol. 1012'
-                                        : _categoryName == 'Others' &&
-                                              _selectedNoteSubject ==
-                                                  'General Chemistry'
-                                        ? 'CHEM.1012'
-                                        : _categoryName == 'Others' &&
-                                              _selectedNoteSubject ==
-                                                  'History of Ethiopia'
-                                        ? 'History of Ethiopia and the Horn'
-                                        : _categoryName == 'Others' &&
-                                              _selectedNoteSubject == 'Introduction to Emerging Technologies'
-                                        ? 'EMTE1011/1012'
-                                        : _categoryName == 'Others' &&
-                                              _selectedNoteSubject ==
-                                                  'Moral and Civics'
-                                        ? 'MCED 1011'
-                                        : _categoryName == 'Pre-Engineering' &&
-                                              _selectedNoteSubject ==
-                                                  'History of Ethiopia'
-                                        ? 'History of Ethiopia and the Horn'
-                                        : _categoryName == 'Pre-Engineering' &&
-                                              _selectedNoteSubject == 'Introduction to Emerging Technologies'
-                                        ? 'EMTE1011/1012'
-                                        : _categoryName ==
-                                                  'Pre-Engineering' &&
-                                              _selectedNoteSubject ==
-                                                  'Moral and Civics'
-                                        ? 'MCED 1011'
-                                        : 'FLEn 1011',
-                                  ),
-                                );
-                                return;
-                              }
-                              final noteAsset = _noteAsset(item);
-                              if (noteAsset != null) {
-                                Widget buildPdfReader(BuildContext context) =>
-                                    PdfReaderScreen(
-                                      title: item,
-                                      assetPath: noteAsset,
-                                      showDownload: false,
-                                    );
-                                if (widget.resumeUnitId != null) {
-                                  slideFadePushReplacement<void>(
-                                    context,
-                                    buildPdfReader,
-                                  );
-                                } else {
-                                  slideFadePush<void>(context, buildPdfReader);
-                                }
-                              }
-                              return;
-                            }
-                            final pdfAsset = _modulePdfAsset(item);
-                            if (widget.module == LearningModule.modules &&
-                                pdfAsset != null) {
-                              slideFadePush<void>(
-                                context,
-                                (_) => PdfReaderScreen(
-                                  title: item,
-                                  assetPath: pdfAsset,
-                                  allowTextSelection: true,
-                                ),
-                              );
-                              return;
-                            }
-                            if (widget.module == LearningModule.practice) {
-                              widget.onLocationChanged?.call({
-                                'category': _categoryName,
-                                'subject': item,
-                                'unitId': null,
-                              });
-                              slideFadePush<void>(
-                                context,
-                                (_) => UnitSelectionScreen(
-                                  subject: item,
-                                  isAmharic: _isAmharic,
-                                  onUnitSelected: (unitId) =>
-                                      widget.onLocationChanged?.call({
-                                        'category': _categoryName,
-                                        'subject': item,
-                                        'unitId': unitId,
-                                      }),
-                                ),
-                              );
-                              return;
-                            }
-                            AppNotification.show(context, message: '$item is ready for content integration.');
-                          },
-                        );
-                      },
-                    ),
+            SizedBox(
+              width:
+                  widget.module == LearningModule.notes &&
+                      _selectedNoteSubject != null
+                  ? 4
+                  : AppDimensions.sm,
             ),
           ],
         ),
-      ),
+
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (isBrowsingSubjects)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: TextField(
+                    controller: _subjectSearchController,
+                    onChanged: (value) => setState(() => _subjectQuery = value),
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: _isAmharic ? 'ትምህርት ፈልግ' : 'Search subjects',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      suffixIcon: _subjectQuery.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: _isAmharic ? 'አጽዳ' : 'Clear search',
+                              onPressed: () {
+                                _subjectSearchController.clear();
+                                setState(() => _subjectQuery = '');
+                              },
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                      filled: true,
+                      fillColor: Theme.of(context).colorScheme.surface,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 13,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                  ),
+                ),
+              // Content list
+              Expanded(
+                child: widget.module == LearningModule.coc
+                    ? _CocChoiceList(
+                        isAmharic: _isAmharic,
+                        onHealthTap: () =>
+                            _openCocPractice('Physical Fitness', 'Health'),
+                        onLawTap: () =>
+                            _openCocPractice('Moral and Civics', 'Law'),
+                      )
+                    : widget.module == LearningModule.finalExams &&
+                          _selectedResourceSubject != null &&
+                          _isLoadingFinalExams
+                    ? const Center(child: CircularProgressIndicator())
+                    : visibleItems.isEmpty
+                    ? EmptyState(
+                        icon: category.icon,
+                        title: isBrowsingSubjects && _subjectQuery.isNotEmpty
+                            ? (_isAmharic
+                                  ? 'ምንም ውጤት አልተገኘም'
+                                  : 'No subjects found')
+                            : widget.module == LearningModule.videos &&
+                                  _selectedResourceSubject != null
+                            ? '${_selectedResourceSubject!} videos'
+                            : widget.module == LearningModule.modules &&
+                                  _selectedResourceSubject != null
+                            ? 'No module for ${_selectedResourceSubject!} yet'
+                            : widget.module == LearningModule.notes &&
+                                  _selectedNoteSubject != null
+                            ? 'No notes for ${_selectedNoteSubject!} yet'
+                            : widget.module == LearningModule.finalExams &&
+                                  _selectedResourceSubject != null
+                            ? _finalExamLoadError == null
+                                  ? 'No final exams for ${_selectedResourceSubject!} yet'
+                                  : 'Unable to load final exams'
+                            : 'No content available',
+                        message: isBrowsingSubjects && _subjectQuery.isNotEmpty
+                            ? (_isAmharic
+                                  ? 'ሌላ ስም ይሞክሩ።'
+                                  : 'Try another subject name.')
+                            : widget.module == LearningModule.videos &&
+                                  _selectedResourceSubject != null
+                            ? 'Video lessons for this subject are being added.'
+                            : widget.module == LearningModule.modules &&
+                                  _selectedResourceSubject != null
+                            ? 'The ${_selectedResourceSubject!} module is not available yet.'
+                            : widget.module == LearningModule.notes &&
+                                  _selectedNoteSubject != null
+                            ? 'Notes for this subject are not available yet.'
+                            : widget.module == LearningModule.finalExams &&
+                                  _selectedResourceSubject != null
+                            ? _finalExamLoadError ?? 'Final exam papers for this subject are being added.'
+                            : 'Content for this section will be available soon.',
+                      )
+                    : ListView.separated(
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(
+                          AppDimensions.md,
+                          AppDimensions.sm,
+                          AppDimensions.md,
+                          AppDimensions.lg,
+                        ),
+                        itemCount: visibleItems.length,
+                        separatorBuilder: (context, index) =>
+                            const SizedBox(height: AppDimensions.sm),
+                        itemBuilder: (context, index) {
+                          final item = visibleItems[index];
+
+                          final isLockedPractice =
+                              widget.module == LearningModule.practice &&
+                              !isPracticeAccessFree(
+                                category: _categoryName,
+                                subject: item,
+                              );
+
+                          return Stack(
+                            children: [
+                              CourseCard(
+                                title: item,
+                                icon: _subjectIcon(item, category.icon),
+                                accentColor: category.accentFor(context),
+                                showIcon: true,
+                                onTap: () {
+                                  if (isLockedPractice) {
+                                    showAccessRequestSheet(
+                                      context,
+                                      title: item,
+                                      amount: '250 Birr',
+                                      isAmharic: _isAmharic,
+                                      onLanguageChanged: (value) {
+                                        setState(() => _isAmharic = value);
+                                        widget.onLanguageChanged?.call(value);
+                                      },
+                                    );
+                                    return;
+                                  }
+                                  if (widget.module == LearningModule.notes &&
+                                      _selectedNoteSubject == null) {
+                                    setState(() => _selectedNoteSubject = item);
+                                    widget.onLocationChanged?.call({
+                                      'category': _categoryName,
+                                      'subject': item,
+                                      'unitId': null,
+                                    });
+                                    return;
+                                  }
+                                  if (widget.module ==
+                                          LearningModule.midExams &&
+                                      _selectedResourceSubject == null) {
+                                    setState(
+                                      () => _selectedResourceSubject = item,
+                                    );
+                                    widget.onLocationChanged?.call({
+                                      'category': _categoryName,
+                                      'subject': item,
+                                      'unitId': null,
+                                    });
+                                    return;
+                                  }
+                                  if (widget.module ==
+                                          LearningModule.midExams &&
+                                      _selectedResourceSubject != null) {
+                                    final file =
+                                        MidExamCatalog.filesFor(
+                                          _categoryName,
+                                          _selectedResourceSubject!,
+                                        ).firstWhere(
+                                          (candidate) =>
+                                              MidExamCatalog.titleFor(
+                                                candidate,
+                                              ) ==
+                                              item,
+                                        );
+                                    slideFadePush<void>(
+                                      context,
+                                      (_) => PdfReaderScreen(
+                                        title: item,
+                                        assetPath: MidExamCatalog.assetPath(
+                                          _categoryName,
+                                          _selectedResourceSubject!,
+                                          file,
+                                        ),
+                                        showDownload: false,
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  if (widget.module ==
+                                          LearningModule.finalExams &&
+                                      _selectedResourceSubject == null) {
+                                    setState(() {
+                                      _selectedResourceSubject = item;
+                                      _finalExamFiles = const [];
+                                      _isLoadingFinalExams = true;
+                                      _finalExamLoadError = null;
+                                    });
+                                    widget.onLocationChanged?.call({
+                                      'category': _categoryName,
+                                      'subject': item,
+                                      'unitId': null,
+                                    });
+                                    unawaited(
+                                      _loadFinalExamFiles(_categoryName, item),
+                                    );
+                                    return;
+                                  }
+                                  if (widget.module ==
+                                          LearningModule.finalExams &&
+                                      _selectedResourceSubject != null) {
+                                    final assetPath = _finalExamFiles
+                                        .firstWhere(
+                                          (path) =>
+                                              FinalExamCatalog.titleFor(path) ==
+                                              item,
+                                        );
+                                    slideFadePush<void>(
+                                      context,
+                                      (_) => PdfReaderScreen(
+                                        title: item,
+                                        assetPath: assetPath,
+                                        showDownload: false,
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  if (widget.module == LearningModule.notes &&
+                                      _selectedNoteSubject != null) {
+                                    if (item == 'Integrated Study Notes' &&
+                                        (_selectedNoteSubject ==
+                                                'Communicative English Language Skills' ||
+                                            _selectedNoteSubject ==
+                                                'General Psychology' ||
+                                            _selectedNoteSubject ==
+                                                'Geography' ||
+                                            _selectedNoteSubject ==
+                                                'Logic and Critical Thinking' ||
+                                            _selectedNoteSubject ==
+                                                'Mathematics for Natural Science' ||
+                                            _selectedNoteSubject == 'Physics' ||
+                                            _selectedNoteSubject ==
+                                                'Physical Fitness' ||
+                                            (_categoryName ==
+                                                    'Pre-Engineering' &&
+                                                (_selectedNoteSubject ==
+                                                        'Anthropology' ||
+                                                    _selectedNoteSubject ==
+                                                        'Applied Mathematics I' ||
+                                                    _selectedNoteSubject ==
+                                                        'C++ Programming' ||
+                                                    _selectedNoteSubject ==
+                                                        'Communicative English II' ||
+                                                    _selectedNoteSubject ==
+                                                        'Entrepreneurship' ||
+                                                    _selectedNoteSubject ==
+                                                        'History of Ethiopia' ||
+                                                    _selectedNoteSubject ==
+                                                        'Introduction to Emerging Technologies' ||
+                                                    _selectedNoteSubject ==
+                                                        'Moral and Civics')) ||
+                                            (_categoryName == 'Others' &&
+                                                (_selectedNoteSubject ==
+                                                        'Anthropology' ||
+                                                    _selectedNoteSubject ==
+                                                        'Communicative English II' ||
+                                                    _selectedNoteSubject ==
+                                                        'Entrepreneurship' ||
+                                                    _selectedNoteSubject ==
+                                                        'General Biology' ||
+                                                    _selectedNoteSubject ==
+                                                        'General Chemistry' ||
+                                                    _selectedNoteSubject ==
+                                                        'History of Ethiopia' ||
+                                                    _selectedNoteSubject ==
+                                                        'Introduction to Emerging Technologies' ||
+                                                    _selectedNoteSubject ==
+                                                        'Moral and Civics')))) {
+                                      slideFadePush<void>(
+                                        context,
+                                        (_) => CommunicativeEnglishNotesScreen(
+                                          assetPath:
+                                              StudyKnowledgeBase.notesAssetForSubject(
+                                                _selectedNoteSubject!,
+                                              ),
+                                          appBarTitle: _selectedNoteSubject!,
+                                          courseCode:
+                                              _selectedNoteSubject ==
+                                                  'General Psychology'
+                                              ? 'PsyL 1011'
+                                              : _selectedNoteSubject ==
+                                                    'Geography'
+                                              ? 'GeES 1011'
+                                              : _selectedNoteSubject == 'Logic and Critical Thinking'
+                                              ? 'PHIL 1011'
+                                              : _selectedNoteSubject == 'Mathematics for Natural Science'
+                                              ? 'Mathematics'
+                                              : _selectedNoteSubject ==
+                                                    'Physics'
+                                              ? 'Physics'
+                                              : _selectedNoteSubject ==
+                                                    'Physical Fitness'
+                                              ? 'SpSc 1011'
+                                              : _categoryName ==
+                                                        'Pre-Engineering' &&
+                                                    _selectedNoteSubject ==
+                                                        'Anthropology'
+                                              ? 'Anth 1012'
+                                              : _categoryName ==
+                                                        'Pre-Engineering' &&
+                                                    _selectedNoteSubject ==
+                                                        'Applied Mathematics I'
+                                              ? 'Math-1051'
+                                              : _categoryName ==
+                                                        'Pre-Engineering' &&
+                                                    _selectedNoteSubject ==
+                                                        'C++ Programming'
+                                              ? 'Introduction to Programming'
+                                              : _categoryName ==
+                                                        'Pre-Engineering' &&
+                                                    _selectedNoteSubject == 'Communicative English II'
+                                              ? 'Communicative English II'
+                                              : _categoryName ==
+                                                        'Pre-Engineering' &&
+                                                    _selectedNoteSubject ==
+                                                        'Entrepreneurship'
+                                              ? 'Entrepreneurship'
+                                              : _categoryName == 'Others' &&
+                                                    _selectedNoteSubject ==
+                                                        'General Biology'
+                                              ? 'Biol. 1012'
+                                              : _categoryName == 'Others' &&
+                                                    _selectedNoteSubject ==
+                                                        'General Chemistry'
+                                              ? 'CHEM.1012'
+                                              : _categoryName == 'Others' &&
+                                                    _selectedNoteSubject ==
+                                                        'History of Ethiopia'
+                                              ? 'History of Ethiopia and the Horn'
+                                              : _categoryName == 'Others' &&
+                                                    _selectedNoteSubject == 'Introduction to Emerging Technologies'
+                                              ? 'EMTE1011/1012'
+                                              : _categoryName == 'Others' &&
+                                                    _selectedNoteSubject ==
+                                                        'Moral and Civics'
+                                              ? 'MCED 1011'
+                                              : _categoryName ==
+                                                        'Pre-Engineering' &&
+                                                    _selectedNoteSubject ==
+                                                        'History of Ethiopia'
+                                              ? 'History of Ethiopia and the Horn'
+                                              : _categoryName ==
+                                                        'Pre-Engineering' &&
+                                                    _selectedNoteSubject == 'Introduction to Emerging Technologies'
+                                              ? 'EMTE1011/1012'
+                                              : _categoryName ==
+                                                        'Pre-Engineering' &&
+                                                    _selectedNoteSubject ==
+                                                        'Moral and Civics'
+                                              ? 'MCED 1011'
+                                              : 'FLEn 1011',
+                                        ),
+                                      );
+                                      return;
+                                    }
+                                    final noteAsset = _noteAsset(item);
+                                    if (noteAsset != null) {
+                                      Widget buildPdfReader(
+                                        BuildContext context,
+                                      ) => PdfReaderScreen(
+                                        title: item,
+                                        assetPath: noteAsset,
+                                        showDownload: false,
+                                      );
+                                      if (widget.resumeUnitId != null) {
+                                        slideFadePushReplacement<void>(
+                                          context,
+                                          buildPdfReader,
+                                        );
+                                      } else {
+                                        slideFadePush<void>(
+                                          context,
+                                          buildPdfReader,
+                                        );
+                                      }
+                                    }
+                                    return;
+                                  }
+                                  final pdfAsset = _modulePdfAsset(item);
+                                  if (widget.module == LearningModule.modules &&
+                                      pdfAsset != null) {
+                                    slideFadePush<void>(
+                                      context,
+                                      (_) => PdfReaderScreen(
+                                        title: item,
+                                        assetPath: pdfAsset,
+                                        allowTextSelection: true,
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  if (widget.module ==
+                                      LearningModule.practice) {
+                                    widget.onLocationChanged?.call({
+                                      'category': _categoryName,
+                                      'subject': item,
+                                      'unitId': null,
+                                    });
+                                    slideFadePush<void>(
+                                      context,
+                                      (_) => UnitSelectionScreen(
+                                        subject: item,
+                                        isAmharic: _isAmharic,
+                                        onUnitSelected: (unitId) =>
+                                            widget.onLocationChanged?.call({
+                                              'category': _categoryName,
+                                              'subject': item,
+                                              'unitId': unitId,
+                                            }),
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  AppNotification.show(
+                                    context,
+                                    message:
+                                        '$item is ready for content integration.',
+                                  );
+                                },
+                              ),
+                              if (isLockedPractice)
+                                Positioned(
+                                  top: 10,
+                                  right: 10,
+                                  child: IgnorePointer(
+                                    child: Container(
+                                      padding: const EdgeInsets.all(7),
+                                      decoration: BoxDecoration(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primaryContainer,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Icon(
+                                        Icons.lock_rounded,
+                                        size: 16,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onPrimaryContainer,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1115,7 +1226,9 @@ class _CocChoiceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final iconAccent = isDark ? Color.lerp(accent, Colors.white, 0.35)! : accent;
+    final iconAccent = isDark
+        ? Color.lerp(accent, Colors.white, 0.35)!
+        : accent;
 
     return Material(
       color: Color.lerp(colors.surface, accent, isDark ? 0.12 : 0.055),
@@ -1163,4 +1276,3 @@ class _CocChoiceCard extends StatelessWidget {
     );
   }
 }
-

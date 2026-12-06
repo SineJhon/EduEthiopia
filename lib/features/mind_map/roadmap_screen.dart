@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/widgets/app_notification.dart';
+
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter/services.dart';
 
@@ -17,6 +18,7 @@ import '../../core/security/screen_capture_protection.dart';
 import '../../core/widgets/animated/page_transition.dart';
 import '../../core/widgets/language_toggle.dart';
 import '../../core/widgets/theme_toggle.dart';
+import '../access/access_lock_ui.dart';
 import '../modules/communicative_english_notes_screen.dart';
 import '../modules/learning_module_screen.dart';
 import '../modules/practice/quiz_data.dart';
@@ -184,6 +186,25 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
   Future<void> _openQuiz(RoadmapNode node) async {
     if (!_canStartNode(node)) {
       _showLockedDialog(node);
+      return;
+    }
+    if (!isPracticeAccessFree(
+      category: widget.department,
+      subject: node.subject,
+    )) {
+      showAccessRequestSheet(
+        context,
+        title: node.subject,
+        amount: '250 Birr',
+        isAmharic: _isAmharic,
+        onLanguageChanged: (value) {
+          setState(() {
+            _isAmharic = value;
+            _strings = AppStrings(value);
+          });
+          widget.onLanguageChanged?.call(value);
+        },
+      );
       return;
     }
 
@@ -673,7 +694,11 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
     HapticFeedback.mediumImpact();
     if (_plan.lastStudyDate ==
         DateTime.now().toIso8601String().split('T').first) {
-      AppNotification.show(context, message: 'Daily check-in complete \u00b7 +5 XP', type: AppNotificationType.success);
+      AppNotification.show(
+        context,
+        message: 'Daily check-in complete \u00b7 +5 XP',
+        type: AppNotificationType.success,
+      );
     }
   }
 
@@ -804,10 +829,12 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return ScreenCaptureProtection(child: Scaffold(
-        appBar: AppBar(title: const Text('Loading...')),
-        body: const Center(child: CircularProgressIndicator()),
-      ));
+      return ScreenCaptureProtection(
+        child: Scaffold(
+          appBar: AppBar(title: const Text('Loading...')),
+          body: const Center(child: CircularProgressIndicator()),
+        ),
+      );
     }
 
     final colorScheme = Theme.of(context).colorScheme;
@@ -818,92 +845,95 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
         .where((node) => node.subject == _selectedSubject)
         .toList();
 
-    return ScreenCaptureProtection(child: Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back',
-          onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.arrow_back_rounded),
-        ),
-        title: Text(
-          _isAmharic ? 'የጥናት መንገድ' : 'Roadmap',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w900),
-        ),
-        actions: [
-          const ThemeToggle(),
-          const SizedBox(width: 10),
-          LanguageToggle(
-            isAmharic: _isAmharic,
-            onChanged: (value) {
-              setState(() {
-                _isAmharic = value;
-                _strings = AppStrings(value);
-              });
-              widget.onLanguageChanged?.call(value);
-            },
+    return ScreenCaptureProtection(
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: 'Back',
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(Icons.arrow_back_rounded),
           ),
-          const SizedBox(width: 8),
-          IconButton(
-            tooltip: 'Edit roadmap',
-            icon: const Icon(Icons.tune_rounded),
-            onPressed: _editRoadmap,
+          title: Text(
+            _isAmharic ? 'የጥናት መንገድ' : 'Roadmap',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w900),
           ),
-          const SizedBox(width: 16),
-        ],
-      ),
-      body: SafeArea(
-        child: ListView(
-          key: const PageStorageKey<String>('roadmap-dashboard'),
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          children: [
-            // ── Progress and next checkpoint ────────────────────────────
-            _buildHeader(context, colorScheme, percent, _nextNode),
-            const SizedBox(height: 12),
-            _buildSubjectSelector(context),
-            if (subjectNodes.isNotEmpty)
-              _buildCheckpointHeading(context, subjectNodes),
-
-            // ── Selected course checkpoints ──────────────────────────────
-            if (_nodes.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text('No roadmap available for ${widget.department}'),
-              )
-            else
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  const spacing = 10.0;
-                  final columns = 1;
-                  final tileWidth =
-                      (constraints.maxWidth - spacing * (columns - 1)) /
-                      columns;
-                  return Wrap(
-                    spacing: spacing,
-                    runSpacing: spacing,
-                    children: subjectNodes.asMap().entries.map((entry) {
-                      final node = entry.value;
-                      return SizedBox(
-                        width: tileWidth,
-                        child: _RoadmapNodeTile(
-                          key: ValueKey(node.id),
-                          node: node,
-                          levelNumber: entry.key + 1,
-                          status: _nodeStatus(node),
-                          isCompleted: _plan.completedNodeIds.contains(node.id),
-                          isAmharic: _isAmharic,
-                          onTap: () => _onNodeTap(node),
-                        ),
-                      );
-                    }).toList(),
-                  );
-                },
-              ),
+          actions: [
+            const ThemeToggle(),
+            const SizedBox(width: 10),
+            LanguageToggle(
+              isAmharic: _isAmharic,
+              onChanged: (value) {
+                setState(() {
+                  _isAmharic = value;
+                  _strings = AppStrings(value);
+                });
+                widget.onLanguageChanged?.call(value);
+              },
+            ),
+            const SizedBox(width: 8),
+            IconButton(
+              tooltip: 'Edit roadmap',
+              icon: const Icon(Icons.tune_rounded),
+              onPressed: _editRoadmap,
+            ),
+            const SizedBox(width: 16),
           ],
         ),
-      ),
+        body: SafeArea(
+          child: ListView(
+            key: const PageStorageKey<String>('roadmap-dashboard'),
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              // ── Progress and next checkpoint ────────────────────────────
+              _buildHeader(context, colorScheme, percent, _nextNode),
+              const SizedBox(height: 12),
+              _buildSubjectSelector(context),
+              if (subjectNodes.isNotEmpty)
+                _buildCheckpointHeading(context, subjectNodes),
+
+              // ── Selected course checkpoints ──────────────────────────────
+              if (_nodes.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text('No roadmap available for ${widget.department}'),
+                )
+              else
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    const spacing = 10.0;
+                    final columns = 1;
+                    final tileWidth =
+                        (constraints.maxWidth - spacing * (columns - 1)) /
+                        columns;
+                    return Wrap(
+                      spacing: spacing,
+                      runSpacing: spacing,
+                      children: subjectNodes.asMap().entries.map((entry) {
+                        final node = entry.value;
+                        return SizedBox(
+                          width: tileWidth,
+                          child: _RoadmapNodeTile(
+                            key: ValueKey(node.id),
+                            node: node,
+                            levelNumber: entry.key + 1,
+                            status: _nodeStatus(node),
+                            isCompleted: _plan.completedNodeIds.contains(
+                              node.id,
+                            ),
+                            isAmharic: _isAmharic,
+                            onTap: () => _onNodeTap(node),
+                          ),
+                        );
+                      }).toList(),
+                    );
+                  },
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1759,6 +1789,7 @@ class _RoadmapNodeTile extends StatelessWidget {
         );
   }
 }
+
 /// A single badge row in the earned badge dialog.
 class _BadgeRow extends StatelessWidget {
   const _BadgeRow({required this.badge});

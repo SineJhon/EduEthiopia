@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../access/access_lock_ui.dart';
+
 import '../../core/course_catalog.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/animated/page_transition.dart';
@@ -319,6 +321,19 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         final subject = _subject;
         if (unit == null || subject == null) {
           _openLearningResource(LearningModule.practice, choice);
+          return;
+        }
+        if (!isPracticeAccessFree(
+          category: _department ?? '',
+          subject: subject,
+        )) {
+          showAccessRequestSheet(
+            context,
+            title: subject,
+            amount: '250 Birr',
+            isAmharic: _amharic,
+            onLanguageChanged: _changeLanguage,
+          );
           return;
         }
         _turn(

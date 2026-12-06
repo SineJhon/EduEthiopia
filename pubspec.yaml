@@ -39,6 +39,7 @@ dependencies:
   path_provider: ^2.1.6
   url_launcher: ^6.3.3
   pdfrx: ^2.13.1
+  file_picker: ^13.4.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -63,6 +64,8 @@ flutter:
 
   assets:
     - assets/images/edu_ethiopia_logo.jpg
+    - assets/images/cbe_logo.png
+    - assets/images/telebirr_Logo.png
     - assets/content/communicative_english_1/notes.json
     - assets/content/general_psychology/notes.json
     - assets/content/geography/notes.json
