@@ -86,6 +86,22 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
       subject,
     ).where((unit) => unit.id == widget.resumeUnitId).toList(growable: false);
     final noteUnit = noteUnits.isEmpty ? null : noteUnits.first;
+    final isFreeSample =
+        isPracticeAccessFree(category: _categoryName, subject: subject) &&
+        noteUnit?.resourceTitles.firstOrNull == 'Active and Passive Voice';
+    if (!isFreeSample) {
+      showAccessRequestSheet(
+        context,
+        title: 'Unlock everything',
+        amount: '250 Birr',
+        isAmharic: _isAmharic,
+        onLanguageChanged: (value) {
+          setState(() => _isAmharic = value);
+          widget.onLanguageChanged?.call(value);
+        },
+      );
+      return;
+    }
     if (noteUnit != null && noteUnit.resourceTitles.isNotEmpty) {
       final note = noteUnit.resourceTitles.first;
       final assetPath = _noteAsset(note);
@@ -637,6 +653,8 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
 
                           final isPracticeModule =
                               widget.module == LearningModule.practice;
+                          final isNotesModule =
+                              widget.module == LearningModule.notes;
                           final isExamModule =
                               widget.module == LearningModule.midExams ||
                               widget.module == LearningModule.finalExams;
@@ -654,13 +672,25 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                                         ) ||
                                         moduleItems.isEmpty ||
                                         item != moduleItems.first);
+                          final isLockedNote = isNotesModule &&
+                              (_selectedNoteSubject == null
+                                  ? !isPracticeAccessFree(
+                                      category: _categoryName,
+                                      subject: item,
+                                    )
+                                  : !isPracticeAccessFree(
+                                          category: _categoryName,
+                                          subject: _selectedNoteSubject!,
+                                        ) ||
+                                        item != 'Active and Passive Voice');
                           final isLockedAccess =
                               (isPracticeModule &&
                                   !isPracticeAccessFree(
                                     category: _categoryName,
                                     subject: item,
                                   )) ||
-                              isLockedExam;
+                              isLockedExam ||
+                              isLockedNote;
 
                           return Stack(
                             children: [
