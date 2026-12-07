@@ -177,28 +177,68 @@ class _DashboardScreenState extends State<DashboardScreen> {
         },
         onClose: () => _scaffoldKey.currentState?.closeDrawer(),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        tooltip: strings.aiAssistant,
-        onPressed: _openAiAssistant,
-        backgroundColor: colorScheme.primary,
-        foregroundColor: colorScheme.onPrimary,
-        icon: const Icon(Icons.auto_awesome_rounded, size: 22),
-        label: Text(strings.aiAssistant),
+      floatingActionButton: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.36),
+              blurRadius: 18,
+              spreadRadius: 1,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: FloatingActionButton.extended(
+          tooltip: strings.aiAssistant,
+          onPressed: _openAiAssistant,
+          backgroundColor: colorScheme.primary,
+          foregroundColor: colorScheme.onPrimary,
+          elevation: 12,
+          focusElevation: 14,
+          hoverElevation: 14,
+          icon: const Icon(Icons.auto_awesome_rounded, size: 22),
+          label: Text(strings.aiAssistant),
+        ),
       ),
       body: SafeArea(
         child: CustomScrollView(
           physics: const BouncingScrollPhysics(),
           slivers: [
             SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 560),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _ProfileBadge(
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: Container(
+                      height: 290,
+                      color: AppColors.primary.withValues(alpha: 0.60),
+                    ),
+                  ),
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: Container(height: 72, color: Colors.white),
+                  ),
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: ClipPath(
+                      clipper: _DashboardWhiteArcClipper(),
+                      child: Container(height: 290, color: Colors.white),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 560),
+                        child: _ProfileBadge(
                           categoryLabel: _categoryLabel,
                           categories: _categories,
                           isAmharic: _isAmharic,
@@ -212,8 +252,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             widget.onLanguageChanged?.call(value);
                           },
                         ),
-                        const SizedBox(height: 18),
-                        _StudyPassCard(
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 106, 16, 0),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 560),
+                        child: _StudyPassCard(
                           isAmharic: _isAmharic,
                           category: _selectedCategory,
                           categoryLabel: _categoryLabel,
@@ -221,18 +268,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           university: _university,
                           onContinue: _continueLastModule,
                         ),
-                        const SizedBox(height: 18),
-                        _CategoryGrid(
-                          isAmharic: _isAmharic,
-                          category: _selectedCategory,
-                          onModuleTap: _openModule,
-                          onLanguageChanged: (value) {
-                            setState(() => _isAmharic = value);
-                            widget.onLanguageChanged?.call(value);
-                          },
-                        ),
-                        const SizedBox(height: 100),
-                      ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 50, 16, 100),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: _CategoryGrid(
+                      isAmharic: _isAmharic,
+                      category: _selectedCategory,
+                      onModuleTap: _openModule,
+                      onLanguageChanged: (value) {
+                        setState(() => _isAmharic = value);
+                        widget.onLanguageChanged?.call(value);
+                      },
                     ),
                   ),
                 ),
@@ -309,6 +364,26 @@ String _localizedCategory(String category, bool isAmharic) {
   }
 }
 
+class _DashboardWhiteArcClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) => Path()
+    ..moveTo(0, size.height - 12)
+    ..cubicTo(
+      size.width * 0.24,
+      size.height - 64,
+      size.width * 0.76,
+      size.height - 64,
+      size.width,
+      size.height - 12,
+    )
+    ..lineTo(size.width, size.height)
+    ..lineTo(0, size.height)
+    ..close();
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
 class _ProfileBadge extends StatelessWidget {
   const _ProfileBadge({
     required this.categoryLabel,
@@ -335,6 +410,7 @@ class _ProfileBadge extends StatelessWidget {
         IconButton(
           tooltip: isAmharic ? 'ምናሌ' : 'Menu',
           onPressed: onMenuTap,
+          style: IconButton.styleFrom(foregroundColor: AppColors.primaryText),
           icon: const Icon(Icons.menu_rounded),
         ),
         CircleAvatar(
@@ -358,11 +434,11 @@ class _ProfileBadge extends StatelessWidget {
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w900,
-              color: colorScheme.onSurface,
+              color: AppColors.primaryText,
             ),
           ),
         ),
-        const ThemeToggle(),
+        const ThemeToggle(foregroundColor: AppColors.primaryText),
         LanguageToggle(
           compact: true,
           isAmharic: isAmharic,
@@ -565,14 +641,14 @@ class _StudyPassCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(26),
           boxShadow: [
             BoxShadow(
-              color: AppColors.primary.withValues(alpha: isDark ? 0.08 : 0.22),
-              blurRadius: 24,
-              offset: const Offset(0, 11),
+              color: Colors.black.withValues(alpha: isDark ? 0.68 : 0.56),
+              blurRadius: 38,
+              offset: const Offset(0, 20),
             ),
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.06),
-              blurRadius: 7,
-              offset: const Offset(0, 4),
+              color: Colors.black.withValues(alpha: isDark ? 0.44 : 0.34),
+              blurRadius: 10,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
@@ -586,9 +662,6 @@ class _StudyPassCard extends StatelessWidget {
                 colors: isDark
                     ? const [Color(0xFF46534A), Color(0xFF354139)]
                     : const [Color(0xFF16714C), Color(0xFF075638)],
-              ),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: isDark ? 0.16 : 0.23),
               ),
             ),
             child: Stack(
@@ -643,7 +716,6 @@ class _StudyPassCard extends StatelessWidget {
                               boxShadow: [
                                 BoxShadow(
                                   color: Colors.black.withValues(alpha: 0.12),
-                                  blurRadius: 10,
                                   offset: const Offset(0, 4),
                                 ),
                               ],
@@ -971,9 +1043,9 @@ class _CategoryGrid extends StatelessWidget {
         if (cardWidth <= 0) return const SizedBox.shrink();
 
         final allCards = [
-          mindMapCard,
           ...studyCards,
           ...examCards,
+          mindMapCard,
           cocCard,
           ...studentToolCards,
         ];
@@ -1075,10 +1147,10 @@ class _StudyCardState extends State<_StudyCard> {
               borderRadius: BorderRadius.circular(20),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.48 : 0.30),
-                  blurRadius: 18,
+                  color: Colors.black.withValues(alpha: isDark ? 0.65 : 0.48),
+                  blurRadius: 26,
                   spreadRadius: 1,
-                  offset: const Offset(0, 10),
+                  offset: const Offset(0, 14),
                 ),
               ],
             ),
@@ -1093,8 +1165,8 @@ class _StudyCardState extends State<_StudyCard> {
           bottom: _isPressed ? 1 : 12,
           child: Material(
             color: colorScheme.surface,
-            elevation: _isPressed ? 0 : 10,
-            shadowColor: Colors.black.withValues(alpha: 0.34),
+            elevation: _isPressed ? 0 : 14,
+            shadowColor: Colors.black.withValues(alpha: 0.50),
             shape: shape,
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -1109,7 +1181,9 @@ class _StudyCardState extends State<_StudyCard> {
               highlightColor: data.color.withValues(alpha: 0.05),
               child: Ink(
                 decoration: BoxDecoration(
-                  color: isDark ? Color.lerp(colorScheme.surface, data.color, 0.075)! : Colors.white,
+                  color: isDark
+                      ? Color.lerp(colorScheme.surface, data.color, 0.075)!
+                      : Colors.white,
                   borderRadius: radius,
                 ),
                 child: Padding(

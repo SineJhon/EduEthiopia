@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
 class ThemeToggle extends StatelessWidget {
-  const ThemeToggle({this.isAmharic = false, super.key});
+  const ThemeToggle({this.isAmharic = false, this.foregroundColor, super.key});
 
   final bool isAmharic;
+  final Color? foregroundColor;
 
   @override
   Widget build(BuildContext context) {
@@ -13,6 +14,9 @@ class ThemeToggle extends StatelessWidget {
       valueListenable: AppThemeController.isDark,
       builder: (context, isDark, child) {
         return IconButton(
+          style: foregroundColor == null
+              ? null
+              : IconButton.styleFrom(foregroundColor: foregroundColor),
           tooltip: isAmharic
               ? (isDark ? 'ወደ ብርሃን ገጽታ ቀይር' : 'ወደ ጨለማ ገጽታ ቀይር')
               : (isDark ? 'Switch to light theme' : 'Switch to dark theme'),

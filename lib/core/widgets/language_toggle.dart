@@ -7,12 +7,16 @@ class LanguageToggle extends StatefulWidget {
     required this.isAmharic,
     required this.onChanged,
     this.compact = false,
+    this.foregroundColor,
+    this.backgroundColor,
     super.key,
   });
 
   final bool isAmharic;
   final ValueChanged<bool> onChanged;
   final bool compact;
+  final Color? foregroundColor;
+  final Color? backgroundColor;
 
   @override
   State<LanguageToggle> createState() => _LanguageToggleState();
@@ -64,10 +68,13 @@ class _LanguageToggleState extends State<LanguageToggle>
                 vertical: widget.compact ? 8 : 7,
               ),
               decoration: BoxDecoration(
-                color: colorScheme.primaryContainer.withValues(alpha: 0.58),
+                color:
+                    widget.backgroundColor ??
+                    colorScheme.primaryContainer.withValues(alpha: 0.58),
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(
-                  color: colorScheme.primary.withValues(alpha: 0.22),
+                  color: (widget.foregroundColor ?? colorScheme.primary)
+                      .withValues(alpha: 0.22),
                 ),
               ),
               child: Row(
@@ -82,7 +89,7 @@ class _LanguageToggleState extends State<LanguageToggle>
                     child: Icon(
                       Icons.language_rounded,
                       size: 18,
-                      color: colorScheme.primary,
+                      color: widget.foregroundColor ?? colorScheme.primary,
                     ),
                   ),
                   if (!widget.compact) ...[
@@ -105,7 +112,7 @@ class _LanguageToggleState extends State<LanguageToggle>
                         languageName,
                         key: ValueKey(languageKey),
                         style: TextStyle(
-                          color: colorScheme.primary,
+                          color: widget.foregroundColor ?? colorScheme.primary,
                           fontWeight: FontWeight.w700,
                           fontSize: 12,
                         ),
@@ -115,8 +122,10 @@ class _LanguageToggleState extends State<LanguageToggle>
                   const SizedBox(width: 7),
                   _LanguagePill(
                     label: widget.isAmharic ? 'EN' : 'አማ',
-                    color: colorScheme.primary,
-                    onColor: colorScheme.onPrimary,
+                    color: widget.foregroundColor ?? colorScheme.primary,
+                    onColor: widget.foregroundColor == null
+                        ? colorScheme.onPrimary
+                        : colorScheme.primary,
                   ),
                 ],
               ),
