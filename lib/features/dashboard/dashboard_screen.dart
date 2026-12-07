@@ -150,9 +150,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      backgroundColor: Theme.of(context).brightness == Brightness.dark
-          ? AppColors.darkBackground
-          : AppColors.pageBackground,
+      backgroundColor: Colors.white,
       key: _scaffoldKey,
       drawer: AppDrawer(
         isAmharic: _isAmharic,
@@ -972,53 +970,15 @@ class _CategoryGrid extends StatelessWidget {
         final cardWidth = (constraints.maxWidth - spacing * 2) / 3;
         if (cardWidth <= 0) return const SizedBox.shrink();
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _CategorySectionHeader(
-              title: isAmharic ? 'ጥናት እና ትምህርት' : 'Study & Learning',
-              icon: Icons.auto_stories_rounded,
-              iconColor: AppColors.primary,
-            ),
-            const SizedBox(height: 18),
-            _buildCardGrid(studyCards, cardWidth, spacing),
-            const SizedBox(height: spacing),
-            _buildCardGrid(
-              [mindMapCard],
-              constraints.maxWidth,
-              spacing,
-              horizontal: true,
-            ),
-            const SizedBox(height: 24),
-            _CategorySectionHeader(
-              title: isAmharic ? 'የፈተና ዝግጅት' : 'Exam Preparation',
-              icon: Icons.fact_check_rounded,
-              iconColor: const Color(0xFF79508E),
-            ),
-            const SizedBox(height: 18),
-            _buildCardGrid(examCards, cardWidth, spacing),
-            const SizedBox(height: spacing),
-            _buildCardGrid(
-              [cocCard],
-              constraints.maxWidth,
-              spacing,
-              horizontal: true,
-            ),
-            const SizedBox(height: 24),
-            _CategorySectionHeader(
-              title: isAmharic ? 'የተማሪ መሳሪያዎች' : 'Student Tools',
-              icon: Icons.tune_rounded,
-              iconColor: const Color(0xFF356B9A),
-            ),
-            const SizedBox(height: 18),
-            _buildCardGrid(
-              studentToolCards,
-              constraints.maxWidth,
-              spacing,
-              horizontal: true,
-            ),
-          ],
-        );
+        final allCards = [
+          mindMapCard,
+          ...studyCards,
+          ...examCards,
+          cocCard,
+          ...studentToolCards,
+        ];
+
+        return _buildCardGrid(allCards, cardWidth, spacing);
       },
     );
   }
@@ -1045,61 +1005,6 @@ class _CategoryGrid extends StatelessWidget {
             ),
           )
           .toList(),
-    );
-  }
-}
-
-class _CategorySectionHeader extends StatelessWidget {
-  const _CategorySectionHeader({
-    required this.title,
-    required this.icon,
-    required this.iconColor,
-  });
-
-  final String title;
-  final IconData icon;
-  final Color iconColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accentColor = isDark ? colorScheme.primary : iconColor;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: accentColor.withValues(alpha: isDark ? 0.08 : 0.07),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: accentColor.withValues(alpha: isDark ? 0.16 : 0.14),
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: accentColor.withValues(alpha: isDark ? 0.16 : 0.15),
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Icon(icon, color: accentColor, size: 21),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              title,
-              style: TextStyle(
-                color: colorScheme.onSurface,
-                fontSize: 17,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -0.2,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -1162,14 +1067,20 @@ class _StudyCardState extends State<_StudyCard> {
         Positioned(
           left: 2,
           right: 2,
-          top: 8,
+          top: 10,
           bottom: 0,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: isDark
-                  ? const Color(0xFF39463D)
-                  : data.color.withValues(alpha: 0.10),
+              color: Colors.transparent,
               borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.48 : 0.30),
+                  blurRadius: 18,
+                  spreadRadius: 1,
+                  offset: const Offset(0, 10),
+                ),
+              ],
             ),
           ),
         ),
@@ -1178,12 +1089,12 @@ class _StudyCardState extends State<_StudyCard> {
           curve: Curves.easeOutCubic,
           left: 0,
           right: 0,
-          top: _isPressed ? 4 : 0,
-          bottom: _isPressed ? 1 : 8,
+          top: _isPressed ? 5 : 0,
+          bottom: _isPressed ? 1 : 12,
           child: Material(
             color: colorScheme.surface,
-            elevation: _isPressed ? 0 : 3,
-            shadowColor: Colors.black.withValues(alpha: 0.14),
+            elevation: _isPressed ? 0 : 10,
+            shadowColor: Colors.black.withValues(alpha: 0.34),
             shape: shape,
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -1198,9 +1109,7 @@ class _StudyCardState extends State<_StudyCard> {
               highlightColor: data.color.withValues(alpha: 0.05),
               child: Ink(
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? Color.lerp(colorScheme.surface, data.color, 0.075)!
-                      : Color.lerp(colorScheme.surface, data.color, 0.08),
+                  color: isDark ? Color.lerp(colorScheme.surface, data.color, 0.075)! : Colors.white,
                   borderRadius: radius,
                 ),
                 child: Padding(
@@ -1217,7 +1126,7 @@ class _StudyCardState extends State<_StudyCard> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   _buildIcon(context, isDark),
-                                  const SizedBox(height: 12),
+                                  const SizedBox(height: 8),
                                   _buildLabels(colorScheme),
                                 ],
                               ),
