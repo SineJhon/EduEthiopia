@@ -179,12 +179,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         },
         onClose: () => _scaffoldKey.currentState?.closeDrawer(),
       ),
-      floatingActionButton: FloatingActionButton(
-        tooltip: _isAmharic ? 'AI እገዛ' : 'AI Assistant',
+      floatingActionButton: FloatingActionButton.extended(
+        tooltip: strings.aiAssistant,
         onPressed: _openAiAssistant,
         backgroundColor: colorScheme.primary,
         foregroundColor: colorScheme.onPrimary,
-        child: const Icon(Icons.chat_rounded, size: 22),
+        icon: const Icon(Icons.auto_awesome_rounded, size: 22),
+        label: Text(strings.aiAssistant),
       ),
       body: SafeArea(
         child: CustomScrollView(

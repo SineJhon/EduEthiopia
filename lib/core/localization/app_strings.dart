@@ -25,7 +25,7 @@ class AppStrings {
   String get midExams => isAmharic ? 'ሚድ ፈተና' : 'Mid Exams';
   String get finalExams => isAmharic ? 'የመጨረሻ' : 'Finals';
   String get videos => isAmharic ? 'ቪዲዮዎች' : 'Videos';
-  String get aiAssistant => isAmharic ? 'AI እገዛ' : 'AI Help';
+  String get aiAssistant => isAmharic ? 'AI እገዛ' : 'AI Assistance';
   String get dashboardTitle => isAmharic ? 'የጥናት ማዕከል' : 'Study hub';
   String get dashboardSubtitle => isAmharic
       ? 'የትምህርት ሞጁሎችዎን እና ማስታወሻዎችዎን ይክፈቱ።'
