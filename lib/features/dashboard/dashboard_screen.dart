@@ -215,7 +215,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     right: 0,
                     child: Container(
                       height: 290,
-                      color: AppColors.primary.withValues(alpha: 0.60),
+                      color: const Color(0xFF0B8D5B).withValues(alpha: 0.72),
                     ),
                   ),
                   Positioned(
@@ -369,10 +369,10 @@ class _DashboardWhiteArcClipper extends CustomClipper<Path> {
   Path getClip(Size size) => Path()
     ..moveTo(0, size.height - 12)
     ..cubicTo(
-      size.width * 0.24,
-      size.height - 64,
-      size.width * 0.76,
-      size.height - 64,
+      size.width * 0.14,
+      size.height - 154,
+      size.width * 0.86,
+      size.height - 154,
       size.width,
       size.height - 12,
     )
@@ -666,6 +666,32 @@ class _StudyPassCard extends StatelessWidget {
             ),
             child: Stack(
               children: [
+                Positioned.fill(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: FractionallySizedBox(
+                      widthFactor: 0.46,
+                      heightFactor: 1,
+                      child: Opacity(
+                        opacity: isDark ? 0.55 : 0.50,
+                        child: ShaderMask(
+                          shaderCallback: (bounds) => const LinearGradient(
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                            colors: [Colors.transparent, Colors.black],
+                            stops: [0.0, 0.42],
+                          ).createShader(bounds),
+                          blendMode: BlendMode.dstIn,
+                          child: Image.asset(
+                            'assets/images/profile_study_graduation.png',
+                            fit: BoxFit.cover,
+                            alignment: Alignment.centerRight,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
                 Positioned(
                   top: -64,
                   right: -36,
