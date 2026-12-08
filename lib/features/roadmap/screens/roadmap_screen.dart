@@ -967,55 +967,67 @@ class _ClaimButtonState extends State<_ClaimButton> {
   @override
   Widget build(BuildContext context) {
     final colors = RoadmapColors.of(context);
-    return GestureDetector(
-      onTapDown: widget.isClaimed
-          ? null
-          : (_) => setState(() => _pressed = true),
-      onTapCancel: () => setState(() => _pressed = false),
-      onTapUp: widget.isClaimed
-          ? null
-          : (_) {
-              setState(() => _pressed = false);
-              widget.onPressed?.call();
-            },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 100),
-        transform: Matrix4.translationValues(0, _pressed ? 3 : 0, 0),
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: BoxDecoration(
-          color: widget.isClaimed ? colors.lock : colors.g1,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: widget.isClaimed || _pressed
-              ? const []
-              : [
-                  BoxShadow(
-                    color: colors.g2,
-                    offset: const Offset(0, 4),
-                    blurRadius: 0,
-                  ),
-                ],
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            RoadmapIcon(
-              name: widget.isClaimed
-                  ? RoadmapIconName.check
-                  : RoadmapIconName.gift,
-              size: 18,
-              color: widget.isClaimed ? colors.muted : Colors.white,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              widget.isClaimed
-                  ? 'Claimed – come back tomorrow'
-                  : 'Claim +20 XP and 5 gems',
-              style: TextStyle(
+    return Semantics(
+      button: true,
+      enabled: !widget.isClaimed,
+      label: widget.isClaimed
+          ? 'Daily reward claimed, come back tomorrow'
+          : 'Claim 20 XP and 5 gems daily reward',
+      child: GestureDetector(
+        onTapDown: widget.isClaimed
+            ? null
+            : (_) => setState(() => _pressed = true),
+        onTapCancel: () => setState(() => _pressed = false),
+        onTapUp: widget.isClaimed
+            ? null
+            : (_) {
+                setState(() => _pressed = false);
+                widget.onPressed?.call();
+              },
+        child: AnimatedContainer(
+          constraints: const BoxConstraints(
+            minHeight: RoadmapUiConstants.minTapTarget,
+          ),
+          duration: const Duration(milliseconds: 100),
+          transform: Matrix4.translationValues(0, _pressed ? 3 : 0, 0),
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+            color: widget.isClaimed ? colors.lock : colors.g1,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: widget.isClaimed || _pressed
+                ? const []
+                : [
+                    BoxShadow(
+                      color: colors.g2,
+                      offset: const Offset(0, 4),
+                      blurRadius: 0,
+                    ),
+                  ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              RoadmapIcon(
+                name: widget.isClaimed
+                    ? RoadmapIconName.check
+                    : RoadmapIconName.gift,
+                size: 18,
                 color: widget.isClaimed ? colors.muted : Colors.white,
-                fontWeight: FontWeight.w800,
               ),
-            ),
-          ],
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  widget.isClaimed
+                      ? 'Claimed – come back tomorrow'
+                      : 'Claim +20 XP and 5 gems',
+                  style: TextStyle(
+                    color: widget.isClaimed ? colors.muted : Colors.white,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

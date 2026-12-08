@@ -123,7 +123,10 @@ class _QuestRow extends StatelessWidget {
               foregroundColor: const Color(0xFF5A4200),
               backgroundColor: colors.gold.withValues(alpha: 0.32),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              minimumSize: const Size(48, 36),
+              minimumSize: const Size(
+                RoadmapUiConstants.minTapTarget,
+                RoadmapUiConstants.minTapTarget,
+              ),
             ),
             child: Text('+${quest.gemReward} gem'),
           )

@@ -25,6 +25,7 @@ abstract final class RoadmapUiConstants {
   static const double chapterBadgeSize = 56;
   static const double chapterConnectorHeight = 22;
   static const double badgeCircleSize = 58;
+  static const double minTapTarget = 48;
   static const int ringAnimationMilliseconds = 650;
   static const int pulseAnimationMilliseconds = 1100;
   static const int answerShakeMilliseconds = 320;
