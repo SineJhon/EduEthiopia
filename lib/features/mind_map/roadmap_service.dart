@@ -99,16 +99,25 @@ class RoadmapService {
         ),
       );
 
-      final hasMidExercises =
-          learningUnits.length > 1 &&
+      final noteByQuizId = <String, StudyNoteUnit>{
+        for (final entry in quizByNoteUnit.entries)
+          entry.value.unitId: learningUnits.firstWhere(
+            (unit) => unit.id == entry.key,
+          ),
+      };
+      final unmatchedNotes = learningUnits
+          .where((unit) => !quizByNoteUnit.containsKey(unit.id))
+          .toList(growable: false);
+      final learningUnitCount = quizUnits.length > learningUnits.length
+          ? quizUnits.length
+          : learningUnits.length;
+      final hasMidExam =
+          learningUnitCount > 1 &&
           MidExamCatalog.filesFor(department, subject).isNotEmpty;
-      final halfwayUnitCount = learningUnits.length ~/ 2;
+      final halfwayUnitCount = (learningUnitCount + 1) ~/ 2;
 
-      for (var unitIndex = 0; unitIndex < learningUnits.length; unitIndex++) {
-        final noteUnit = learningUnits[unitIndex];
-        final quizUnit = quizByNoteUnit[noteUnit.id];
+      void addUnitNote(StudyNoteUnit noteUnit, {QuizUnit? quizUnit}) {
         final checkpointId = quizUnit?.unitId ?? noteUnit.id;
-
         nodes.add(
           _node(
             id: '${subjectSlug}_${checkpointId}_note',
@@ -122,37 +131,56 @@ class RoadmapService {
             color: const Color(0xFF356B9A),
           ),
         );
+      }
 
-        if (quizUnit != null) {
-          nodes.add(
-            _node(
-              id: '${subjectSlug}_${quizUnit.unitId}',
-              subject: subject,
-              type: RoadmapNodeType.practiceQuiz,
-              title: '${noteUnit.title} Practice',
-              description: 'Practice questions for ${noteUnit.title}',
-              unitId: quizUnit.unitId,
-              orderIndex: order++,
-              icon: Icons.quiz_rounded,
-              color: const Color(0xFF79508E),
-            ),
-          );
+      void addPracticeQuiz(QuizUnit quizUnit, {String? unitTitle}) {
+        final title = unitTitle ?? quizUnit.title;
+        nodes.add(
+          _node(
+            id: '${subjectSlug}_${quizUnit.unitId}',
+            subject: subject,
+            type: RoadmapNodeType.practiceQuiz,
+            title: '$title Practice',
+            description: 'Practice questions for $title',
+            unitId: quizUnit.unitId,
+            orderIndex: order++,
+            icon: Icons.quiz_rounded,
+            color: const Color(0xFF79508E),
+          ),
+        );
+      }
+
+      void addMidExam() {
+        nodes.add(
+          _node(
+            id: '${subjectSlug}_mid_exercises',
+            subject: subject,
+            type: RoadmapNodeType.midExam,
+            title: 'Mid Exam',
+            description: 'Try past papers for $subject',
+            unitId: null,
+            orderIndex: order++,
+            icon: Icons.assignment_rounded,
+            color: const Color(0xFF8E2437),
+          ),
+        );
+      }
+
+      for (var unitIndex = 0; unitIndex < learningUnitCount; unitIndex++) {
+        if (unitIndex < quizUnits.length) {
+          final quizUnit = quizUnits[unitIndex];
+          final noteUnit = noteByQuizId[quizUnit.unitId];
+          if (noteUnit != null) addUnitNote(noteUnit, quizUnit: quizUnit);
+          addPracticeQuiz(quizUnit, unitTitle: noteUnit?.title);
+        } else {
+          final noteIndex = unitIndex - quizUnits.length;
+          if (noteIndex < unmatchedNotes.length) {
+            addUnitNote(unmatchedNotes[noteIndex]);
+          }
         }
 
-        if (hasMidExercises && unitIndex + 1 == halfwayUnitCount) {
-          nodes.add(
-            _node(
-              id: '${subjectSlug}_mid_exercises',
-              subject: subject,
-              type: RoadmapNodeType.midExam,
-              title: 'Mid Exam',
-              description: 'Try past papers for $subject',
-              unitId: null,
-              orderIndex: order++,
-              icon: Icons.assignment_rounded,
-              color: const Color(0xFF8E2437),
-            ),
-          );
+        if (hasMidExam && unitIndex + 1 == halfwayUnitCount) {
+          addMidExam();
         }
       }
 
