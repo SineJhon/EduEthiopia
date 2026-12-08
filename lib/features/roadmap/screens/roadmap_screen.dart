@@ -12,6 +12,7 @@ import '../theme/roadmap_colors.dart';
 import '../theme/roadmap_theme_data.dart';
 import '../widgets/roadmap_chapter_list.dart';
 import '../widgets/roadmap_icon.dart';
+import '../widgets/roadmap_quiz_sheet.dart';
 import 'roadmap_theme_debug_screen.dart';
 
 /// Gamified learning roadmap entry screen.
@@ -80,20 +81,10 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
     );
   }
 
-  RoadmapIconName _iconForChapter(RoadmapChapter chapter) =>
-      switch (chapter.iconName) {
-        'book' => RoadmapIconName.book,
-        'bulb' => RoadmapIconName.bulb,
-        'flask' => RoadmapIconName.flask,
-        'target' => RoadmapIconName.target,
-        'heart' => RoadmapIconName.heart,
-        'cap' => RoadmapIconName.cap,
-        _ => RoadmapIconName.book,
-      };
-
-  Future<void> _openChapterIntro(RoadmapChapter chapter) {
+  Future<void> _openChapterIntro(RoadmapChapter chapter) async {
     final colors = RoadmapColors.of(context);
-    return showModalBottomSheet<void>(
+    final focusBeforeSheet = FocusManager.instance.primaryFocus;
+    final result = await showModalBottomSheet<RoadmapActionResult>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -101,72 +92,46 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (sheetContext) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 10, 24, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: IconButton(
-                tooltip: 'Close chapter details',
-                onPressed: () => Navigator.of(sheetContext).pop(),
-                icon: const RoadmapIcon(name: RoadmapIconName.x),
-              ),
-            ),
-            Center(
-              child: Container(
-                width: 76,
-                height: 76,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: colors.gold.withValues(alpha: 0.2),
-                ),
-                child: RoadmapIcon(
-                  name: _iconForChapter(chapter),
-                  size: 34,
-                  color: colors.gold,
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              chapter.title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: colors.text,
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              '${chapter.topic} · 1 quick question',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: colors.muted),
-            ),
-            const SizedBox(height: 18),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 8,
-              children: [
-                _IntroRewardChip(label: 'up to +50 XP', color: colors.gold),
-                _IntroRewardChip(label: '+5 gem', color: colors.cyan),
-              ],
-            ),
-            const SizedBox(height: 22),
-            FilledButton(
-              onPressed: () {
-                Navigator.of(sheetContext).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Quiz flow coming next')),
-                );
-              },
-              child: const Text('Start chapter'),
-            ),
-          ],
+      builder: (_) => RoadmapQuizSheet(chapter: chapter),
+    );
+    if (focusBeforeSheet?.canRequestFocus == true) {
+      focusBeforeSheet!.requestFocus();
+    }
+    if (result != null) _onChapterCollected(result);
+  }
+
+  void _onChapterCollected(RoadmapActionResult result) {
+    if (!mounted || !result.success) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            '+${result.xpGained} XP  ·  +${result.gemsGained} gems',
+          ),
         ),
+      );
+    if (result.leveledUp) _showLevelUp(result.currentLevel);
+  }
+
+  Future<void> _showLevelUp(int level) {
+    final colors = RoadmapColors.of(context);
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: RoadmapIcon(
+          name: RoadmapIconName.trophy,
+          size: 42,
+          color: colors.gold,
+        ),
+        title: Text('Level $level!'),
+        content: Text('You are now a ${rankForLevel(level)}.'),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Continue'),
+          ),
+        ],
       ),
     );
   }
@@ -306,31 +271,6 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
           if (index == 1) return;
           _showComingSoon(const ['Home', 'Roadmap', 'Ranks', 'Profile'][index]);
         },
-      ),
-    );
-  }
-}
-
-class _IntroRewardChip extends StatelessWidget {
-  const _IntroRewardChip({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: RoadmapColors.of(context).text,
-          fontWeight: FontWeight.w800,
-        ),
       ),
     );
   }
