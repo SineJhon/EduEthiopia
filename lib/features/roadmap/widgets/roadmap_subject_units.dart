@@ -60,8 +60,6 @@ class _RoadmapSubjectUnitsState extends State<RoadmapSubjectUnits> {
     _selectedSubject =
         _subjects.contains('Communicative English Language Skills')
         ? 'Communicative English Language Skills'
-        : _subjects.contains('Communicative English II')
-        ? 'Communicative English II'
         : _subjects.contains('General Psychology')
         ? 'General Psychology'
         : _subjects.firstOrNull;

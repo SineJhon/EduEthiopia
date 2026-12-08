@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/course_catalog.dart';
+import '../../../core/widgets/department_selector.dart';
 import '../../../core/widgets/language_toggle.dart';
 import '../game/chapters.dart';
 import '../game/constants.dart';
@@ -95,20 +96,6 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
       (courseSubjectsByDepartment.containsKey(widget.category)
           ? widget.category
           : 'Freshman');
-
-  String _departmentLabel(String department) {
-    if (!_isAmharic) return department;
-    return switch (department) {
-      'Pre-Engineering' => 'ፕሪ-ኢንጂነሪንግ',
-      'Others' => 'ሌሎች',
-      _ => 'ፍሬሽማን',
-    };
-  }
-
-  String _departmentShortLabel(String department) {
-    if (_isAmharic) return _departmentLabel(department);
-    return department == 'Pre-Engineering' ? 'Pre-Eng.' : department;
-  }
 
   ConfettiController get _confetti =>
       _confettiController ??= ConfettiController(
@@ -647,61 +634,6 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
-                const SizedBox(width: 7),
-                PopupMenuButton<String>(
-                  tooltip: _isAmharic ? 'ዲፓርትመንት ይቀይሩ' : 'Change department',
-                  initialValue: _activeDepartment,
-                  onSelected: _selectDepartment,
-                  itemBuilder: (context) => [
-                    for (final department in courseSubjectsByDepartment.keys)
-                      PopupMenuItem<String>(
-                        value: department,
-                        child: Row(
-                          children: [
-                            Expanded(child: Text(_departmentLabel(department))),
-                            if (department == _activeDepartment)
-                              const Icon(Icons.check_rounded, size: 18),
-                          ],
-                        ),
-                      ),
-                  ],
-                  child: Container(
-                    constraints: const BoxConstraints(maxWidth: 132),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.school_rounded,
-                          size: 15,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                        const SizedBox(width: 5),
-                        Flexible(
-                          child: Text(
-                            _departmentShortLabel(_activeDepartment),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        const Icon(Icons.keyboard_arrow_down_rounded, size: 17),
-                      ],
-                    ),
-                  ),
-                ),
               ],
             ),
             actions: [
@@ -721,6 +653,11 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
                 icon: RoadmapIcon(
                   name: isDark ? RoadmapIconName.sun : RoadmapIconName.moon,
                 ),
+              ),
+              DepartmentSelector(
+                department: _activeDepartment,
+                isAmharic: _isAmharic,
+                onChanged: _selectDepartment,
               ),
               const SizedBox(width: 4),
             ],
