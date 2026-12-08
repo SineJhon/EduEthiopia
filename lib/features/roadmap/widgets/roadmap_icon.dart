@@ -1,5 +1,4 @@
 import 'package:flutter/widgets.dart';
-import 'package:lucide_icons/lucide_icons.dart';
 
 enum RoadmapIconName {
   flame,
@@ -39,30 +38,120 @@ class RoadmapIcon extends StatelessWidget {
   final double size;
   final Color? color;
 
-  IconData get _icon => switch (name) {
-    RoadmapIconName.flame => LucideIcons.flame,
-    RoadmapIconName.gem => LucideIcons.gem,
-    RoadmapIconName.book => LucideIcons.bookOpen,
-    RoadmapIconName.lock => LucideIcons.lock,
-    RoadmapIconName.check => LucideIcons.check,
-    RoadmapIconName.trophy => LucideIcons.trophy,
-    RoadmapIconName.star => LucideIcons.star,
-    RoadmapIconName.zap => LucideIcons.zap,
-    RoadmapIconName.gift => LucideIcons.gift,
-    RoadmapIconName.home => LucideIcons.home,
-    RoadmapIconName.map => LucideIcons.map,
-    RoadmapIconName.user => LucideIcons.user,
-    RoadmapIconName.back => LucideIcons.arrowLeft,
-    RoadmapIconName.moon => LucideIcons.moon,
-    RoadmapIconName.sun => LucideIcons.sun,
-    RoadmapIconName.bulb => LucideIcons.lightbulb,
-    RoadmapIconName.flask => LucideIcons.flaskConical,
-    RoadmapIconName.target => LucideIcons.target,
-    RoadmapIconName.heart => LucideIcons.heart,
-    RoadmapIconName.cap => LucideIcons.graduationCap,
-    RoadmapIconName.play => LucideIcons.play,
-    RoadmapIconName.x => LucideIcons.x,
+  static const Map<RoadmapIconName, IconData> _icons = {
+    RoadmapIconName.flame: IconData(
+      0xf2e9,
+      fontFamily: 'Lucide',
+      fontPackage: 'lucide_icons',
+    ),
+    RoadmapIconName.gem: IconData(
+      0xf32a,
+      fontFamily: 'Lucide',
+      fontPackage: 'lucide_icons',
+    ),
+    RoadmapIconName.book: IconData(
+      0xf1b6,
+      fontFamily: 'Lucide',
+      fontPackage: 'lucide_icons',
+    ),
+    RoadmapIconName.lock: IconData(
+      0xf3ae,
+      fontFamily: 'Lucide',
+      fontPackage: 'lucide_icons',
+    ),
+    RoadmapIconName.check: IconData(
+      0xf1ee,
+      fontFamily: 'Lucide',
+      fontPackage: 'lucide_icons',
+    ),
+    RoadmapIconName.trophy: IconData(
+      0xf54e,
+      fontFamily: 'Lucide',
+      fontPackage: 'lucide_icons',
+    ),
+    RoadmapIconName.star: IconData(
+      0xf500,
+      fontFamily: 'Lucide',
+      fontPackage: 'lucide_icons',
+    ),
+    RoadmapIconName.zap: IconData(
+      0xf5a3,
+      fontFamily: 'Lucide',
+      fontPackage: 'lucide_icons',
+    ),
+    RoadmapIconName.gift: IconData(
+      0xf32c,
+      fontFamily: 'Lucide',
+      fontPackage: 'lucide_icons',
+    ),
+    RoadmapIconName.home: IconData(
+      0xf35e,
+      fontFamily: 'Lucide',
+      fontPackage: 'lucide_icons',
+    ),
+    RoadmapIconName.map: IconData(
+      0xf3bf,
+      fontFamily: 'Lucide',
+      fontPackage: 'lucide_icons',
+    ),
+    RoadmapIconName.user: IconData(
+      0xf564,
+      fontFamily: 'Lucide',
+      fontPackage: 'lucide_icons',
+    ),
+    RoadmapIconName.back: IconData(
+      0xf14f,
+      fontFamily: 'Lucide',
+      fontPackage: 'lucide_icons',
+    ),
+    RoadmapIconName.moon: IconData(
+      0xf3eb,
+      fontFamily: 'Lucide',
+      fontPackage: 'lucide_icons',
+    ),
+    RoadmapIconName.sun: IconData(
+      0xf50f,
+      fontFamily: 'Lucide',
+      fontPackage: 'lucide_icons',
+    ),
+    RoadmapIconName.bulb: IconData(
+      0xf394,
+      fontFamily: 'Lucide',
+      fontPackage: 'lucide_icons',
+    ),
+    RoadmapIconName.flask: IconData(
+      0xf2ec,
+      fontFamily: 'Lucide',
+      fontPackage: 'lucide_icons',
+    ),
+    RoadmapIconName.target: IconData(
+      0xf528,
+      fontFamily: 'Lucide',
+      fontPackage: 'lucide_icons',
+    ),
+    RoadmapIconName.heart: IconData(
+      0xf354,
+      fontFamily: 'Lucide',
+      fontPackage: 'lucide_icons',
+    ),
+    RoadmapIconName.cap: IconData(
+      0xf33e,
+      fontFamily: 'Lucide',
+      fontPackage: 'lucide_icons',
+    ),
+    RoadmapIconName.play: IconData(
+      0xf457,
+      fontFamily: 'Lucide',
+      fontPackage: 'lucide_icons',
+    ),
+    RoadmapIconName.x: IconData(
+      0xf59e,
+      fontFamily: 'Lucide',
+      fontPackage: 'lucide_icons',
+    ),
   };
+
+  IconData get _icon => _icons[name]!;
 
   @override
   Widget build(BuildContext context) {
