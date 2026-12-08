@@ -17,6 +17,8 @@ abstract final class RoadmapUiConstants {
   static const double heroRingSize = 64;
   static const double heroRingStroke = 6;
   static const double navigationHeight = 68;
+  static const double chapterBadgeSize = 56;
+  static const double chapterConnectorHeight = 22;
   static const int ringAnimationMilliseconds = 650;
   static const int pulseAnimationMilliseconds = 1100;
 }
