@@ -647,7 +647,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                         ),
                         itemCount: visibleItems.length,
                         separatorBuilder: (context, index) =>
-                            const SizedBox(height: AppDimensions.sm),
+                            const SizedBox(height: AppDimensions.md),
                         itemBuilder: (context, index) {
                           final item = visibleItems[index];
 

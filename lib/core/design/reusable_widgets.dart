@@ -295,8 +295,10 @@ class _CourseCardState extends State<CourseCard> {
       scale: _isPressed ? 0.99 : 1,
       child: Material(
         color: Color.lerp(colorScheme.surface, color, isDark ? 0.13 : 0.075),
-        elevation: _isPressed ? 1 : 5,
-        shadowColor: color.withValues(alpha: isDark ? 0.16 : 0.14),
+        elevation: _isPressed ? 1 : 14,
+        shadowColor: isDark
+            ? color.withValues(alpha: 0.52)
+            : Colors.black.withValues(alpha: 0.28),
         shape: RoundedRectangleBorder(
           borderRadius: radius,
           side: BorderSide(
