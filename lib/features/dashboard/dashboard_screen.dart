@@ -16,7 +16,7 @@ import '../../core/widgets/sidebar/app_drawer.dart';
 import '../../core/widgets/animated/page_transition.dart';
 import '../ai/ai_assistant_screen.dart';
 import '../modules/learning_module_screen.dart';
-import '../mind_map/mind_map_screen.dart';
+import '../roadmap/screens/roadmap_screen.dart';
 import '../gpa_calculator/gpa_calculator_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -989,7 +989,7 @@ class _CategoryGrid extends StatelessWidget {
         color: const Color(0xFF356B9A),
         onTap: () => slideFadePush<void>(
           context,
-          (_) => MindMapScreen(
+          (_) => RoadmapScreen(
             isAmharic: isAmharic,
             category: category,
             onLanguageChanged: (value) {},
