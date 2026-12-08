@@ -43,7 +43,6 @@ dependencies:
   flutter_riverpod: ^3.5.0
   shared_preferences: ^2.5.6
   confetti: ^0.8.0
-  lucide_icons: ^0.257.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -210,3 +209,8 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+  fonts:
+    - family: Lucide
+      fonts:
+        - asset: assets/fonts/lucide.ttf

@@ -7,3 +7,16 @@ abstract final class RoadmapGameConstants {
   static const int streakXpReward = 20;
   static const int streakGemReward = 5;
 }
+
+/// Shared layout and motion values for the roadmap widgets.
+abstract final class RoadmapUiConstants {
+  static const double contentMaxWidth = 430;
+  static const double pageHorizontalPadding = 20;
+  static const double cardRadius = 24;
+  static const double cardGap = 16;
+  static const double heroRingSize = 64;
+  static const double heroRingStroke = 6;
+  static const double navigationHeight = 68;
+  static const int ringAnimationMilliseconds = 650;
+  static const int pulseAnimationMilliseconds = 1100;
+}
