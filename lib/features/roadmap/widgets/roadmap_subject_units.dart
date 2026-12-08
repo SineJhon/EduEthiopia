@@ -131,7 +131,7 @@ class _RoadmapSubjectUnitsState extends State<RoadmapSubjectUnits> {
     if (plan == null) return;
     final status = RoadmapService.instance.getNodeStatus(node, nodes, plan);
     if (status == RoadmapNodeStatus.locked) {
-      _showLockedDialog(node);
+      _showLockedDialog(node, _requiredPrerequisite(node));
       return;
     }
     if (status == RoadmapNodeStatus.completed) return;
@@ -247,7 +247,24 @@ class _RoadmapSubjectUnitsState extends State<RoadmapSubjectUnits> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _showLockedDialog(RoadmapNode node) async {
+  RoadmapNode? _requiredPrerequisite(RoadmapNode node) {
+    final plan = _plan;
+    if (plan == null) return null;
+    final nodeIndex = _nodes.indexWhere((candidate) => candidate.id == node.id);
+    if (nodeIndex <= 0) return null;
+    for (final candidate in _nodes.take(nodeIndex)) {
+      if (candidate.subject == node.subject &&
+          !plan.completedNodeIds.contains(candidate.id)) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _showLockedDialog(
+    RoadmapNode node,
+    RoadmapNode? prerequisite,
+  ) async {
     final colors = RoadmapColors.of(context);
     final strings = RoadmapLocalization(widget.isAmharic);
     await showDialog<void>(
@@ -294,7 +311,7 @@ class _RoadmapSubjectUnitsState extends State<RoadmapSubjectUnits> {
               Text(
                 widget.isAmharic
                     ? 'ይህን ይዘት ለመክፈት ከዚህ በፊት ያለውን ይዘት ያጠናቅቁ።'
-                    : 'Finish the previous content first to unlock “${node.title}.”',
+                    : 'Complete the required checkpoint below first to unlock ${node.title}.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: colors.muted,
@@ -303,6 +320,43 @@ class _RoadmapSubjectUnitsState extends State<RoadmapSubjectUnits> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
+              if (prerequisite != null) ...[
+                const SizedBox(height: 16),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(15),
+                  decoration: BoxDecoration(
+                    color: colors.orange.withValues(alpha: 0.09),
+                    borderRadius: BorderRadius.circular(17),
+                    border: Border.all(
+                      color: colors.orange.withValues(alpha: 0.24),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.isAmharic ? 'መጀመሪያ ይማሩ' : 'COMPLETE THIS FIRST',
+                        style: TextStyle(
+                          color: colors.orange,
+                          fontSize: 10,
+                          letterSpacing: 0.8,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        prerequisite.title,
+                        style: TextStyle(
+                          color: colors.text,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 22),
               SizedBox(
                 width: double.infinity,
