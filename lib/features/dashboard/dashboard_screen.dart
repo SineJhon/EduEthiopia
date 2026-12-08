@@ -992,7 +992,7 @@ class _CategoryGrid extends StatelessWidget {
           (_) => RoadmapScreen(
             isAmharic: isAmharic,
             category: category,
-            onLanguageChanged: (value) {},
+            onLanguageChanged: onLanguageChanged,
           ),
         ),
       ),

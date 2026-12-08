@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../game/chapters.dart';
 import '../game/constants.dart';
 import '../game/game_rules.dart';
+import '../game/roadmap_localization.dart';
 import '../state/roadmap_state.dart';
 import '../theme/roadmap_colors.dart';
 import 'roadmap_icon.dart';
@@ -16,6 +17,7 @@ class RoadmapChapterList extends StatelessWidget {
     required this.animate,
     required this.onCurrentChapter,
     required this.onToast,
+    this.isAmharic = false,
     super.key,
   });
 
@@ -23,10 +25,12 @@ class RoadmapChapterList extends StatelessWidget {
   final bool animate;
   final ValueChanged<RoadmapChapter> onCurrentChapter;
   final ValueChanged<String> onToast;
+  final bool isAmharic;
 
   @override
   Widget build(BuildContext context) {
     final colors = RoadmapColors.of(context);
+    final strings = RoadmapLocalization(isAmharic);
     final doneCount = state.currentChapter.clamp(0, roadmapChapters.length);
     final progress = doneCount / roadmapChapters.length;
 
@@ -50,7 +54,7 @@ class RoadmapChapterList extends StatelessWidget {
               const SizedBox(width: 9),
               Expanded(
                 child: Text(
-                  'General Psychology',
+                  strings.course,
                   style: TextStyle(
                     color: colors.text,
                     fontSize: 16,
@@ -103,6 +107,7 @@ class RoadmapChapterList extends StatelessWidget {
               ),
             _ChapterRow(
               chapter: roadmapChapters[index],
+              isAmharic: isAmharic,
               index: index,
               state: state,
               animate: animate,
@@ -120,7 +125,11 @@ class RoadmapChapterList extends StatelessWidget {
                     break;
                   case ChapterProgressState.locked:
                     HapticFeedback.selectionClick();
-                    onToast('Finish the previous chapter first');
+                    onToast(
+                      isAmharic
+                          ? 'መጀመሪያ ያለፈውን ምዕራፍ ይጨርሱ'
+                          : 'Finish the previous chapter first',
+                    );
                     break;
                 }
               },
@@ -135,6 +144,7 @@ class RoadmapChapterList extends StatelessWidget {
 class _ChapterRow extends StatefulWidget {
   const _ChapterRow({
     required this.chapter,
+    required this.isAmharic,
     required this.index,
     required this.state,
     required this.animate,
@@ -142,6 +152,7 @@ class _ChapterRow extends StatefulWidget {
   });
 
   final RoadmapChapter chapter;
+  final bool isAmharic;
   final int index;
   final RoadmapState state;
   final bool animate;
@@ -206,6 +217,7 @@ class _ChapterRowState extends State<_ChapterRow>
         Expanded(
           child: _ChapterCard(
             chapter: widget.chapter,
+            isAmharic: widget.isAmharic,
             state: _chapterState,
             stars: stars,
             icon: icon,
@@ -312,6 +324,7 @@ class _ChapterBadge extends StatelessWidget {
 class _ChapterCard extends StatelessWidget {
   const _ChapterCard({
     required this.chapter,
+    required this.isAmharic,
     required this.state,
     required this.stars,
     required this.icon,
@@ -320,6 +333,7 @@ class _ChapterCard extends StatelessWidget {
   });
 
   final RoadmapChapter chapter;
+  final bool isAmharic;
   final ChapterProgressState state;
   final int stars;
   final RoadmapIconName icon;
@@ -329,6 +343,7 @@ class _ChapterCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = RoadmapColors.of(context);
+    final strings = RoadmapLocalization(isAmharic);
     final current = state == ChapterProgressState.now;
     final locked = state == ChapterProgressState.locked;
     final textColor = locked ? colors.muted : colors.text;
@@ -357,7 +372,7 @@ class _ChapterCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  chapter.title,
+                  strings.chapterTitle(chapter),
                   style: TextStyle(
                     color: textColor,
                     fontWeight: FontWeight.w900,
@@ -366,7 +381,7 @@ class _ChapterCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  chapter.topic,
+                  strings.chapterTopic(chapter),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: colors.muted, fontSize: 11),
@@ -392,8 +407,14 @@ class _ChapterCard extends StatelessWidget {
                     spacing: 6,
                     runSpacing: 5,
                     children: [
-                      _RewardChip(label: 'up to +50 XP', color: colors.gold),
-                      _RewardChip(label: '+5 gem', color: colors.cyan),
+                      _RewardChip(
+                        label: isAmharic ? 'እስከ +50 XP' : 'up to +50 XP',
+                        color: colors.gold,
+                      ),
+                      _RewardChip(
+                        label: '+5 ${strings.gem}',
+                        color: colors.cyan,
+                      ),
                     ],
                   ),
                 ],

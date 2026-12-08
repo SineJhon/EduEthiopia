@@ -5,19 +5,19 @@ import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/language_toggle.dart';
 import '../game/chapters.dart';
 import '../game/constants.dart';
 import '../game/game_rules.dart';
+import '../game/roadmap_localization.dart';
 import '../state/roadmap_controller.dart';
 import '../state/roadmap_state.dart';
 import '../theme/roadmap_colors.dart';
 import '../theme/roadmap_theme_data.dart';
-import '../widgets/roadmap_chapter_list.dart';
-import '../widgets/roadmap_badges_card.dart';
 import '../widgets/roadmap_icon.dart';
 import '../widgets/roadmap_quest_card.dart';
 import '../widgets/roadmap_quiz_sheet.dart';
-import 'roadmap_theme_debug_screen.dart';
+import '../widgets/roadmap_subject_units.dart';
 
 /// Gamified learning roadmap entry screen.
 class RoadmapScreen extends ConsumerStatefulWidget {
@@ -39,7 +39,7 @@ class RoadmapScreen extends ConsumerStatefulWidget {
 class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _pulseController;
-  late final ConfettiController _confettiController;
+  ConfettiController? _confettiController;
   Timer? _midnightTimer;
   Timer? _toastTimer;
   Timer? _floatingXpTimer;
@@ -47,23 +47,28 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
   OverlayEntry? _floatingXpEntry;
   final Queue<String> _toastQueue = Queue<String>();
   bool _toastIsVisible = false;
+  bool _isAmharic = false;
+  int _selectedNavIndex = 0;
 
   @override
   void initState() {
     super.initState();
+    _isAmharic = widget.isAmharic;
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(
         milliseconds: RoadmapUiConstants.pulseAnimationMilliseconds,
       ),
     )..repeat(reverse: true);
-    _confettiController = ConfettiController(
-      duration: const Duration(
-        seconds: RoadmapGameConstants.confettiDurationSeconds,
-      ),
-    );
     _scheduleMidnightRefresh();
   }
+
+  ConfettiController get _confetti =>
+      _confettiController ??= ConfettiController(
+        duration: const Duration(
+          seconds: RoadmapGameConstants.confettiDurationSeconds,
+        ),
+      );
 
   void _scheduleMidnightRefresh() {
     _midnightTimer?.cancel();
@@ -84,7 +89,7 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
     _toastEntry?.remove();
     _floatingXpEntry?.remove();
     _pulseController.dispose();
-    _confettiController.dispose();
+    _confettiController?.dispose();
     super.dispose();
   }
 
@@ -229,13 +234,12 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
   }
 
   void _showComingSoon(String feature) {
-    _queueToast('$feature · Coming soon');
+    _queueToast('$feature · ${RoadmapLocalization(_isAmharic).comingSoon}');
   }
 
-  void _openThemeDebug() {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => const RoadmapThemeDebugScreen()),
-    );
+  void _openContinueChapter(RoadmapState state) {
+    if (state.currentChapter >= roadmapChapters.length) return;
+    _openChapterIntro(roadmapChapters[state.currentChapter]);
   }
 
   Future<void> _openChapterIntro(RoadmapChapter chapter) async {
@@ -249,7 +253,7 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (_) => RoadmapQuizSheet(chapter: chapter),
+      builder: (_) => RoadmapQuizSheet(chapter: chapter, isAmharic: _isAmharic),
     );
     if (focusBeforeSheet?.canRequestFocus == true) {
       focusBeforeSheet!.requestFocus();
@@ -283,7 +287,8 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
   void _showBadgeUnlocks(Set<String> badgeIds) {
     for (final badgeId in badgeIds) {
       final badge = roadmapBadges.firstWhere((item) => item.id == badgeId);
-      _queueToast('Badge unlocked: ${badge.title}');
+      final strings = RoadmapLocalization(_isAmharic);
+      _queueToast('${strings.badgeUnlocked}: ${strings.badgeTitle(badge)}');
     }
   }
 
@@ -305,7 +310,7 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
   }
 
   void _celebrate() {
-    if (_animationsEnabled) _confettiController.play();
+    if (_animationsEnabled) _confetti.play();
   }
 
   Future<void> _showLevelUp(int level) {
@@ -318,12 +323,16 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
           size: 42,
           color: colors.gold,
         ),
-        title: Text('Level $level!'),
-        content: Text('You are now a ${rankForLevel(level)}.'),
+        title: Text('${RoadmapLocalization(_isAmharic).level} $level!'),
+        content: Text(
+          _isAmharic
+              ? 'አሁን ${RoadmapLocalization(_isAmharic).rank(level)} ነዎት።'
+              : 'You are now a ${rankForLevel(level)}.',
+        ),
         actions: [
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Continue'),
+            child: Text(RoadmapLocalization(_isAmharic).continueLabel),
           ),
         ],
       ),
@@ -382,35 +391,29 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
         Scaffold(
           appBar: AppBar(
             leading: IconButton(
-              tooltip: 'Back',
+              tooltip: RoadmapLocalization(_isAmharic).back,
               onPressed: () => Navigator.of(context).maybePop(),
               icon: const RoadmapIcon(name: RoadmapIconName.back),
             ),
-            title: const Text(
-              'Roadmap',
-              style: TextStyle(fontWeight: FontWeight.w800),
+            title: Text(
+              _selectedNavIndex == 0
+                  ? RoadmapLocalization(_isAmharic).home
+                  : RoadmapLocalization(_isAmharic).title,
+              style: const TextStyle(fontWeight: FontWeight.w800),
             ),
             actions: [
-              _TopStatChip(
-                icon: RoadmapIconName.flame,
-                label: '${state.streak}',
-                color: colors.orange,
-              ),
-              const SizedBox(width: 6),
-              _TopStatChip(
-                icon: RoadmapIconName.gem,
-                label: '${state.gems}',
-                color: colors.cyan,
-              ),
-              IconButton(
-                tooltip: 'Roadmap theme preview',
-                onPressed: _openThemeDebug,
-                icon: const Icon(Icons.palette_outlined),
+              LanguageToggle(
+                compact: true,
+                isAmharic: _isAmharic,
+                onChanged: (value) {
+                  setState(() => _isAmharic = value);
+                  widget.onLanguageChanged?.call(value);
+                },
               ),
               IconButton(
                 tooltip: isDark
-                    ? 'Switch to light theme'
-                    : 'Switch to dark theme',
+                    ? RoadmapLocalization(_isAmharic).switchToLight
+                    : RoadmapLocalization(_isAmharic).switchToDark,
                 onPressed: () => _toggleTheme(isDark),
                 icon: RoadmapIcon(
                   name: isDark ? RoadmapIconName.sun : RoadmapIconName.moon,
@@ -435,64 +438,94 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _HeroCard(state: state, animate: _animationsEnabled),
-                      const SizedBox(height: RoadmapUiConstants.cardGap),
-                      _StreakCard(
-                        state: state,
-                        pulse: _pulseController,
-                        animate: _animationsEnabled,
-                        onClaim: () async {
-                          final result = await ref
-                              .read(roadmapControllerProvider.notifier)
-                              .claimStreak();
-                          _handleRewardResult(
-                            result,
-                            'Daily reward claimed!',
-                            celebrate: result.success,
-                          );
-                        },
-                      ),
-                      const SizedBox(height: RoadmapUiConstants.cardGap),
-                      RoadmapChapterList(
-                        state: state,
-                        animate: _animationsEnabled,
-                        onCurrentChapter: _openChapterIntro,
-                        onToast: _queueToast,
-                      ),
-                      const SizedBox(height: RoadmapUiConstants.cardGap),
-                      RoadmapQuestCard(
-                        todayXp: state.todayXp,
-                        todayChaptersDone: state.todayChaptersDone,
-                        claimedQuestIds: state.claimedQuestIds,
-                        onClaim: (questId) async {
-                          final result = await ref
-                              .read(roadmapControllerProvider.notifier)
-                              .claimQuest(questId: questId);
-                          _handleRewardResult(
-                            result,
-                            'Quest reward claimed!',
-                            celebrate: result.success,
-                          );
-                        },
-                      ),
-                      const SizedBox(height: RoadmapUiConstants.cardGap),
-                      RoadmapBadgesCard(
-                        unlockedBadgeIds: state.unlockedBadgeIds,
-                      ),
-                      const SizedBox(height: RoadmapUiConstants.cardGap),
-                    ],
+                    children: _selectedNavIndex == 0
+                        ? [
+                            _HeroCard(
+                              state: state,
+                              animate: _animationsEnabled,
+                              isAmharic: _isAmharic,
+                            ),
+                            const SizedBox(height: RoadmapUiConstants.cardGap),
+                            _StreakCard(
+                              state: state,
+                              pulse: _pulseController,
+                              animate: _animationsEnabled,
+                              isAmharic: _isAmharic,
+                              onClaim: () async {
+                                final result = await ref
+                                    .read(roadmapControllerProvider.notifier)
+                                    .claimStreak();
+                                _handleRewardResult(
+                                  result,
+                                  RoadmapLocalization(_isAmharic).dailyReward,
+                                  celebrate: result.success,
+                                );
+                              },
+                            ),
+                            const SizedBox(height: RoadmapUiConstants.cardGap),
+                            _DailyActivityOverview(
+                              state: state,
+                              isAmharic: _isAmharic,
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              height: RoadmapUiConstants.minTapTarget,
+                              child: FilledButton.icon(
+                                onPressed:
+                                    state.currentChapter >=
+                                        roadmapChapters.length
+                                    ? null
+                                    : () => _openContinueChapter(state),
+                                icon: const RoadmapIcon(
+                                  name: RoadmapIconName.play,
+                                ),
+                                label: Text(
+                                  state.currentChapter >= roadmapChapters.length
+                                      ? RoadmapLocalization(_isAmharic)
+                                            .allChaptersDone
+                                      : RoadmapLocalization(_isAmharic)
+                                            .continueFromLast,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: RoadmapUiConstants.cardGap),
+                            RoadmapQuestCard(
+                              isAmharic: _isAmharic,
+                              todayXp: state.todayXp,
+                              todayChaptersDone: state.todayChaptersDone,
+                              claimedQuestIds: state.claimedQuestIds,
+                              onClaim: (questId) async {
+                                final result = await ref
+                                    .read(roadmapControllerProvider.notifier)
+                                    .claimQuest(questId: questId);
+                                _handleRewardResult(
+                                  result,
+                                  RoadmapLocalization(_isAmharic).questReward,
+                                  celebrate: result.success,
+                                );
+                              },
+                            ),
+                          ]
+                        : [
+                            RoadmapSubjectUnits(
+                              department: widget.category,
+                              isAmharic: _isAmharic,
+                            ),
+                          ],
                   ),
                 ),
               ),
             ),
           ),
           bottomNavigationBar: _RoadmapNavigation(
+            isAmharic: _isAmharic,
+            selectedIndex: _selectedNavIndex,
             onSelect: (index) {
-              if (index == 1) return;
-              _showComingSoon(
-                const ['Home', 'Roadmap', 'Ranks', 'Profile'][index],
-              );
+              if (index == 2) {
+                _showComingSoon(RoadmapLocalization(_isAmharic).activityCenter);
+                return;
+              }
+              setState(() => _selectedNavIndex = index);
             },
           ),
         ),
@@ -500,7 +533,7 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
           Positioned.fill(
             child: IgnorePointer(
               child: ConfettiWidget(
-                confettiController: _confettiController,
+                confettiController: _confetti,
                 blastDirectionality: BlastDirectionality.explosive,
                 shouldLoop: false,
                 emissionFrequency:
@@ -550,15 +583,214 @@ class _TopStatChip extends StatelessWidget {
   }
 }
 
-class _HeroCard extends StatelessWidget {
-  const _HeroCard({required this.state, required this.animate});
+class _DailyActivityOverview extends StatelessWidget {
+  const _DailyActivityOverview({required this.state, required this.isAmharic});
 
   final RoadmapState state;
-  final bool animate;
+  final bool isAmharic;
 
   @override
   Widget build(BuildContext context) {
     final colors = RoadmapColors.of(context);
+    final strings = RoadmapLocalization(isAmharic);
+    final questsClaimed = state.claimedQuestIds
+        .where((id) => dailyQuests.any((quest) => quest.id == id))
+        .length;
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(RoadmapUiConstants.cardRadius),
+        border: Border.all(color: colors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              RoadmapIcon(name: RoadmapIconName.zap, color: colors.gold),
+              const SizedBox(width: 9),
+              Text(
+                strings.todayActivity,
+                style: TextStyle(
+                  color: colors.text,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: colors.gold.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: colors.gold.withValues(alpha: 0.2)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: colors.gold.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: RoadmapIcon(
+                        name: RoadmapIconName.zap,
+                        color: colors.gold,
+                      ),
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Text(
+                        strings.xpEarned,
+                        style: TextStyle(
+                          color: colors.muted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${state.todayXp} XP',
+                      style: TextStyle(
+                        color: colors.text,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: (state.todayXp / 50).clamp(0.0, 1.0),
+                    minHeight: 8,
+                    backgroundColor: colors.line,
+                    valueColor: AlwaysStoppedAnimation(colors.gold),
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  strings.xpGoal,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                    color: colors.muted,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _ActivityMetric(
+                  icon: RoadmapIconName.book,
+                  value: '${state.todayChaptersDone}',
+                  label: strings.chaptersDone,
+                  color: colors.g1,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _ActivityMetric(
+                  icon: RoadmapIconName.check,
+                  value: '$questsClaimed/${dailyQuests.length}',
+                  label: strings.questsDone,
+                  color: colors.cyan,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActivityMetric extends StatelessWidget {
+  const _ActivityMetric({
+    required this.icon,
+    required this.value,
+    required this.label,
+    required this.color,
+  });
+
+  final RoadmapIconName icon;
+  final String value;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = RoadmapColors.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: color.withValues(alpha: 0.16)),
+      ),
+      child: Row(
+        children: [
+          RoadmapIcon(name: icon, size: 18, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  style: TextStyle(
+                    color: colors.text,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: colors.muted,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroCard extends StatelessWidget {
+  const _HeroCard({
+    required this.state,
+    required this.animate,
+    required this.isAmharic,
+  });
+
+  final RoadmapState state;
+  final bool animate;
+  final bool isAmharic;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = RoadmapColors.of(context);
+    final strings = RoadmapLocalization(isAmharic);
     final level = state.level;
     final currentXp = state.xpInLevel;
     final progress = currentXp / RoadmapGameConstants.xpPerLevel;
@@ -588,8 +820,8 @@ class _HeroCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'YOUR LEARNING JOURNEY',
+                          Text(
+                            strings.journey,
                             style: TextStyle(
                               color: Color(0xFFD6F4E0),
                               fontSize: 10,
@@ -599,7 +831,7 @@ class _HeroCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 5),
                           Text(
-                            rankForLevel(level),
+                            strings.rank(level),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 23,
@@ -627,7 +859,7 @@ class _HeroCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            'Lv $level',
+                            '${strings.level} $level',
                             style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.w800,
@@ -666,11 +898,33 @@ class _HeroCard extends StatelessWidget {
                     ),
                     const Spacer(),
                     Text(
-                      '$xpRemaining XP to Lv ${level + 1}',
+                      '$xpRemaining ${strings.xpToLevel} ${level + 1}',
                       style: const TextStyle(
                         color: Color(0xFFD6F4E0),
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Semantics(
+                      label: '${state.streak} ${strings.streakTitle}',
+                      child: _TopStatChip(
+                        icon: RoadmapIconName.flame,
+                        label: '${state.streak}',
+                        color: colors.orange,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Semantics(
+                      label: '${state.gems} ${strings.gem}',
+                      child: _TopStatChip(
+                        icon: RoadmapIconName.gem,
+                        label: '${state.gems}',
+                        color: colors.cyan,
                       ),
                     ),
                   ],
@@ -765,16 +1019,19 @@ class _StreakCard extends StatelessWidget {
     required this.pulse,
     required this.animate,
     required this.onClaim,
+    required this.isAmharic,
   });
 
   final RoadmapState state;
   final Animation<double> pulse;
   final bool animate;
   final VoidCallback onClaim;
+  final bool isAmharic;
 
   @override
   Widget build(BuildContext context) {
     final colors = RoadmapColors.of(context);
+    final strings = RoadmapLocalization(isAmharic);
     final today = localCalendarDate(DateTime.now());
     final todayKey = localDateKey(today);
     final isClaimed = state.lastClaimDate == todayKey;
@@ -827,7 +1084,7 @@ class _StreakCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${state.streak} day streak',
+                      '${state.streak} ${strings.streakTitle}',
                       style: TextStyle(
                         color: colors.text,
                         fontSize: 17,
@@ -836,7 +1093,7 @@ class _StreakCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Claim daily to keep it burning',
+                      strings.streakHint,
                       style: TextStyle(color: colors.muted, fontSize: 11),
                     ),
                   ],
@@ -857,6 +1114,7 @@ class _StreakCard extends StatelessWidget {
                     isTodayClaimed: isClaimed,
                     pulse: pulse,
                     animate: animate,
+                    isAmharic: isAmharic,
                   ),
                 ),
                 if (dayIndex < 6) const SizedBox(width: 4),
@@ -866,6 +1124,7 @@ class _StreakCard extends StatelessWidget {
           const SizedBox(height: 18),
           _ClaimButton(
             isClaimed: isClaimed,
+            isAmharic: isAmharic,
             onPressed: isClaimed ? null : onClaim,
           ),
         ],
@@ -883,6 +1142,7 @@ class _WeekdayMark extends StatelessWidget {
     required this.isTodayClaimed,
     required this.pulse,
     required this.animate,
+    required this.isAmharic,
   });
 
   final DateTime day;
@@ -892,10 +1152,13 @@ class _WeekdayMark extends StatelessWidget {
   final bool isTodayClaimed;
   final Animation<double> pulse;
   final bool animate;
+  final bool isAmharic;
 
   @override
   Widget build(BuildContext context) {
-    const labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    final labels = isAmharic
+        ? const ['ሰ', 'ማ', 'ረ', 'ሐ', 'ዓ', 'ቅ', 'እ']
+        : const ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     final colors = RoadmapColors.of(context);
     final dayKey = localDateKey(day);
     final hasClaimedDay =
@@ -952,9 +1215,14 @@ class _WeekdayMark extends StatelessWidget {
 }
 
 class _ClaimButton extends StatefulWidget {
-  const _ClaimButton({required this.isClaimed, required this.onPressed});
+  const _ClaimButton({
+    required this.isClaimed,
+    required this.isAmharic,
+    required this.onPressed,
+  });
 
   final bool isClaimed;
+  final bool isAmharic;
   final VoidCallback? onPressed;
 
   @override
@@ -971,8 +1239,12 @@ class _ClaimButtonState extends State<_ClaimButton> {
       button: true,
       enabled: !widget.isClaimed,
       label: widget.isClaimed
-          ? 'Daily reward claimed, come back tomorrow'
-          : 'Claim 20 XP and 5 gems daily reward',
+          ? (widget.isAmharic
+                ? 'ሽልማቱ ተወስዷል፣ ነገ ይመለሱ'
+                : 'Daily reward claimed, come back tomorrow')
+          : (widget.isAmharic
+                ? 'የዕለት ሽልማት፦ 20 XP እና 5 አልማዝ ውሰድ'
+                : 'Claim 20 XP and 5 gems daily reward'),
       child: GestureDetector(
         onTapDown: widget.isClaimed
             ? null
@@ -1018,8 +1290,12 @@ class _ClaimButtonState extends State<_ClaimButton> {
               Flexible(
                 child: Text(
                   widget.isClaimed
-                      ? 'Claimed – come back tomorrow'
-                      : 'Claim +20 XP and 5 gems',
+                      ? (widget.isAmharic
+                            ? 'ተወስዷል፤ ነገ ይመለሱ'
+                            : 'Claimed – come back tomorrow')
+                      : (widget.isAmharic
+                            ? '+20 XP እና 5 አልማዝ ውሰድ'
+                            : 'Claim +20 XP and 5 gems'),
                   style: TextStyle(
                     color: widget.isClaimed ? colors.muted : Colors.white,
                     fontWeight: FontWeight.w800,
@@ -1035,15 +1311,20 @@ class _ClaimButtonState extends State<_ClaimButton> {
 }
 
 class _RoadmapNavigation extends StatelessWidget {
-  const _RoadmapNavigation({required this.onSelect});
+  const _RoadmapNavigation({
+    required this.onSelect,
+    required this.isAmharic,
+    required this.selectedIndex,
+  });
 
   final ValueChanged<int> onSelect;
+  final bool isAmharic;
+  final int selectedIndex;
 
   static const _items = [
-    (RoadmapIconName.home, 'Home'),
-    (RoadmapIconName.map, 'Roadmap'),
-    (RoadmapIconName.trophy, 'Ranks'),
-    (RoadmapIconName.user, 'Profile'),
+    RoadmapIconName.home,
+    RoadmapIconName.map,
+    RoadmapIconName.zap,
   ];
 
   @override
@@ -1062,9 +1343,13 @@ class _RoadmapNavigation extends StatelessWidget {
             for (var index = 0; index < _items.length; index++)
               Expanded(
                 child: _NavigationItem(
-                  icon: _items[index].$1,
-                  label: _items[index].$2,
-                  selected: index == 1,
+                  icon: _items[index],
+                  label: [
+                    isAmharic ? 'መነሻ' : 'Home',
+                    isAmharic ? 'የትምህርት መንገድ' : 'Road Map',
+                    isAmharic ? 'የእንቅስቃሴ ማዕከል' : 'Activity Center',
+                  ][index],
+                  selected: index == selectedIndex,
                   onTap: () => onSelect(index),
                 ),
               ),

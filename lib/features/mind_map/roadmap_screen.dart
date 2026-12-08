@@ -12,13 +12,11 @@ import '../../core/widgets/app_notification.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/design/app_colors.dart';
 import '../../core/localization/app_strings.dart';
 import '../../core/security/screen_capture_protection.dart';
 import '../../core/widgets/animated/page_transition.dart';
 import '../../core/widgets/language_toggle.dart';
 import '../../core/widgets/theme_toggle.dart';
-import '../access/access_lock_ui.dart';
 import '../modules/communicative_english_notes_screen.dart';
 import '../modules/learning_module_screen.dart';
 import '../modules/practice/quiz_data.dart';
@@ -57,6 +55,7 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
   List<RoadmapNode> _nodes = const [];
   bool _loading = true;
   String? _selectedSubject;
+  String? _loadError;
   Timer? _midnightRefresh;
 
   List<String> get _subjects => _nodes
@@ -72,14 +71,22 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
     return _subjects.isEmpty ? '' : _subjects.first;
   }
 
-  RoadmapNode? get _nextNode {
-    for (final node in _nodes) {
-      if (_nodeStatus(node) == RoadmapNodeStatus.active) return node;
+  int _nextDailyRewardXp() {
+    final today = DateTime.now().toIso8601String().split('T').first;
+    final yesterday = DateTime.now()
+        .subtract(const Duration(days: 1))
+        .toIso8601String()
+        .split('T')
+        .first;
+    final nextStreak = _plan.lastStudyDate == yesterday ? _plan.streak + 1 : 1;
+    var reward = 5;
+    if (nextStreak >= 3 && !_plan.earnedBadgeIds.contains('streak_3')) {
+      reward += RoadmapBadges.streak3.xpReward;
     }
-    return _nodes.cast<RoadmapNode?>().firstWhere(
-      (node) => node != null && !_plan.completedNodeIds.contains(node.id),
-      orElse: () => null,
-    );
+    if (nextStreak >= 7 && !_plan.earnedBadgeIds.contains('streak_7')) {
+      reward += RoadmapBadges.streak7.xpReward;
+    }
+    return _plan.lastStudyDate == today ? 0 : reward;
   }
 
   @override
@@ -108,15 +115,27 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
   }
 
   Future<void> _load() async {
-    final nodes = RoadmapService.instance.buildRoadmap(widget.department);
-    final plan = await RoadmapService.instance.loadPlan(widget.department);
-    if (!mounted) return;
     setState(() {
-      _nodes = nodes;
-      _plan = plan;
-      _selectedSubject = _currentSubject;
-      _loading = false;
+      _loading = true;
+      _loadError = null;
     });
+    try {
+      final nodes = RoadmapService.instance.buildRoadmap(widget.department);
+      final plan = await RoadmapService.instance.loadPlan(widget.department);
+      if (!mounted) return;
+      setState(() {
+        _nodes = nodes;
+        _plan = plan;
+        _selectedSubject = _currentSubject;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = error.toString();
+        _loading = false;
+      });
+    }
   }
 
   /// Whether a node can be tapped right now (hard gate enforcement).
@@ -188,26 +207,6 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
       _showLockedDialog(node);
       return;
     }
-    if (!isPracticeAccessFree(
-      category: widget.department,
-      subject: node.subject,
-    )) {
-      showAccessRequestSheet(
-        context,
-        title: node.subject,
-        amount: '250 Birr',
-        isAmharic: _isAmharic,
-        onLanguageChanged: (value) {
-          setState(() {
-            _isAmharic = value;
-            _strings = AppStrings(value);
-          });
-          widget.onLanguageChanged?.call(value);
-        },
-      );
-      return;
-    }
-
     final unit = quizUnitsForSubject(node.subject)
         .firstWhere((unit) => unit.unitId == node.unitId);
     final result = await slideFadePush<QuizAttemptResult>(
@@ -244,13 +243,19 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
       );
       if (!mounted) return;
       final leveledUp = result.plan.level > plan.level;
+      final xpGained = result.plan.xp - plan.xp;
       setState(() {
         _plan = result.plan;
       });
+      HapticFeedback.mediumImpact();
       if (leveledUp) {
-        _showLevelUpDialog(result.plan.level);
+        _showLevelUpDialog(
+          result.plan.level,
+          xpGained: xpGained,
+          newBadges: result.newBadges,
+        );
       } else {
-        _showPassDialog(result.newBadges);
+        _showPassDialog(result.newBadges, xpGained: xpGained);
       }
     } else {
       setState(() => _plan = plan);
@@ -273,13 +278,25 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
     );
     if (!mounted) return;
     final leveledUp = result.plan.level > plan.level;
+    final xpGained = result.plan.xp - plan.xp;
     setState(() {
       _plan = result.plan;
     });
+    HapticFeedback.mediumImpact();
     if (leveledUp) {
-      _showLevelUpDialog(result.plan.level);
+      _showLevelUpDialog(
+        result.plan.level,
+        xpGained: xpGained,
+        newBadges: result.newBadges,
+      );
     } else if (result.newBadges.isNotEmpty) {
-      _showBadgeEarnedDialog(result.newBadges);
+      _showBadgeEarnedDialog(result.newBadges, xpGained: xpGained);
+    } else {
+      AppNotification.show(
+        context,
+        message: 'Checkpoint complete · +$xpGained XP',
+        type: AppNotificationType.success,
+      );
     }
   }
 
@@ -380,7 +397,11 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
                   itemBuilder: (context, index) {
                     final badge = RoadmapBadges.all[index];
                     final earned = _plan.earnedBadgeIds.contains(badge.id);
-                    final color = earned ? badge.color : scheme.outline;
+                    final color = earned
+                        ? (Theme.of(context).brightness == Brightness.dark
+                              ? Color.lerp(badge.color, Colors.white, 0.28)!
+                              : badge.color)
+                        : scheme.outline;
                     return ListTile(
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
@@ -448,14 +469,15 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
     );
   }
 
-  void _showPassDialog(List<RoadmapBadge> newBadges) {
+  void _showPassDialog(List<RoadmapBadge> newBadges, {required int xpGained}) {
+    final scheme = Theme.of(context).colorScheme;
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (_) => AlertDialog(
         title: Row(
           children: [
-            Icon(Icons.celebration_rounded, color: AppColors.primary, size: 28),
+            Icon(Icons.celebration_rounded, color: scheme.primary, size: 28),
             const SizedBox(width: 8),
             Expanded(child: Text(_strings.roadmapPassed)),
           ],
@@ -468,13 +490,15 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
               'You passed! The next checkpoint is now unlocked.',
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
+            const SizedBox(height: 10),
+            _RewardPill(xp: xpGained),
             if (newBadges.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(
                 '🏆 Badge Earned!',
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
-                  color: AppColors.primary,
+                  color: scheme.primary,
                   fontSize: 14,
                 ),
               ),
@@ -494,18 +518,18 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
   }
 
   /// Show a dialog when a badge is earned from completing a note/checkpoint.
-  void _showBadgeEarnedDialog(List<RoadmapBadge> newBadges) {
+  void _showBadgeEarnedDialog(
+    List<RoadmapBadge> newBadges, {
+    int xpGained = 0,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (_) => AlertDialog(
         title: Row(
           children: [
-            Icon(
-              Icons.emoji_events_rounded,
-              color: AppColors.primary,
-              size: 28,
-            ),
+            Icon(Icons.emoji_events_rounded, color: scheme.primary, size: 28),
             const SizedBox(width: 8),
             Expanded(child: Text('Badge Earned!')),
           ],
@@ -513,7 +537,13 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [...newBadges.map((badge) => _BadgeRow(badge: badge))],
+          children: [
+            if (xpGained > 0) ...[
+              _RewardPill(xp: xpGained),
+              const SizedBox(height: 12),
+            ],
+            ...newBadges.map((badge) => _BadgeRow(badge: badge)),
+          ],
         ),
         actions: [
           FilledButton(
@@ -526,11 +556,17 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
   }
 
   /// Show a level-up celebration dialog.
-  void _showLevelUpDialog(int newLevel) {
+  void _showLevelUpDialog(
+    int newLevel, {
+    required int xpGained,
+    List<RoadmapBadge> newBadges = const [],
+  }) {
+    final scheme = Theme.of(context).colorScheme;
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (_) => AlertDialog(
+        scrollable: true,
         backgroundColor: Colors.transparent,
         elevation: 0,
         content: Container(
@@ -539,7 +575,7 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
             color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-              color: AppColors.primary.withValues(alpha: 0.3),
+              color: scheme.primary.withValues(alpha: 0.3),
               width: 2,
             ),
           ),
@@ -550,12 +586,12 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
                 width: 64,
                 height: 64,
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.15),
+                  color: scheme.primary.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.trending_up_rounded,
-                  color: AppColors.primary,
+                  color: scheme.primary,
                   size: 32,
                 ),
               ),
@@ -565,7 +601,7 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w900,
-                  color: Theme.of(context).colorScheme.onSurface,
+                  color: scheme.onSurface,
                 ),
               ),
               const SizedBox(height: 8),
@@ -574,9 +610,15 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.primary,
+                  color: scheme.primary,
                 ),
               ),
+              const SizedBox(height: 12),
+              _RewardPill(xp: xpGained),
+              if (newBadges.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                ...newBadges.map((badge) => _BadgeRow(badge: badge)),
+              ],
               const SizedBox(height: 20),
               SizedBox(
                 width: double.infinity,
@@ -688,17 +730,35 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
         DateTime.now().toIso8601String().split('T').first) {
       return;
     }
-    final updated = await RoadmapService.instance.checkIn(_plan);
+    final previousPlan = _plan;
+    final updated = await RoadmapService.instance.checkIn(previousPlan);
     if (!mounted) return;
     setState(() => _plan = updated);
     HapticFeedback.mediumImpact();
+    final newlyEarned = RoadmapBadges.all
+        .where(
+          (badge) =>
+              !previousPlan.earnedBadgeIds.contains(badge.id) &&
+              updated.earnedBadgeIds.contains(badge.id),
+        )
+        .toList(growable: false);
     if (_plan.lastStudyDate ==
         DateTime.now().toIso8601String().split('T').first) {
       AppNotification.show(
         context,
-        message: 'Daily check-in complete \u00b7 +5 XP',
+        message: 'Daily quest complete · +${updated.xp - previousPlan.xp} XP',
         type: AppNotificationType.success,
       );
+      final xpGained = updated.xp - previousPlan.xp;
+      if (updated.level > previousPlan.level) {
+        _showLevelUpDialog(
+          updated.level,
+          xpGained: xpGained,
+          newBadges: newlyEarned,
+        );
+      } else if (newlyEarned.isNotEmpty) {
+        _showBadgeEarnedDialog(newlyEarned, xpGained: xpGained);
+      }
     }
   }
 
@@ -716,7 +776,7 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'Edit roadmap',
+                _isAmharic ? 'የተጫዋች ሽልማቶች' : 'Player stats & rewards',
                 style: Theme.of(context).textTheme.titleLarge
                     ?.copyWith(fontWeight: FontWeight.w900),
               ),
@@ -750,7 +810,9 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
                 subtitle: Text(
                   checkedIn
                       ? (_isAmharic ? 'ዛሬ ተጠናቋል' : 'Done today')
-                      : (_isAmharic ? '+5 XP ያግኙ' : 'Claim +5 XP'),
+                      : (_isAmharic
+                            ? '+${_nextDailyRewardXp()} XP ያግኙ'
+                            : 'Claim +${_nextDailyRewardXp()} XP'),
                 ),
                 trailing: Icon(
                   checkedIn ? Icons.check_circle_rounded : Icons.chevron_right,
@@ -831,16 +893,30 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
     if (_loading) {
       return ScreenCaptureProtection(
         child: Scaffold(
-          appBar: AppBar(title: const Text('Loading...')),
-          body: const Center(child: CircularProgressIndicator()),
+          appBar: AppBar(title: Text(_isAmharic ? 'መንገድ ካርታ' : 'Roadmap')),
+          body: const _RoadmapLoadingState(),
+        ),
+      );
+    }
+
+    if (_loadError != null) {
+      return ScreenCaptureProtection(
+        child: Scaffold(
+          appBar: AppBar(title: Text(_isAmharic ? 'መንገድ ካርታ' : 'Roadmap')),
+          body: _RoadmapMessageState(
+            icon: Icons.cloud_off_rounded,
+            title: _isAmharic ? 'መንገድ ካርታው አልተጫነም' : 'Roadmap unavailable',
+            message: _isAmharic
+                ? 'እባክዎ እንደገና ይሞክሩ።'
+                : 'We could not load this learning path. Please try again.',
+            actionLabel: _isAmharic ? 'እንደገና ሞክር' : 'Try again',
+            onAction: _load,
+          ),
         ),
       );
     }
 
     final colorScheme = Theme.of(context).colorScheme;
-    final completedCount = _plan.completedNodeIds.length;
-    final total = _nodes.length;
-    final percent = total == 0 ? 0.0 : (completedCount / total) * 100;
     final subjectNodes = _nodes
         .where((node) => node.subject == _selectedSubject)
         .toList();
@@ -874,8 +950,10 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
             ),
             const SizedBox(width: 8),
             IconButton(
-              tooltip: 'Edit roadmap',
-              icon: const Icon(Icons.tune_rounded),
+              tooltip: _isAmharic
+                  ? 'ሽልማቶች እና ቅንብሮች'
+                  : 'Rewards and game settings',
+              icon: const Icon(Icons.emoji_events_rounded),
               onPressed: _editRoadmap,
             ),
             const SizedBox(width: 16),
@@ -888,49 +966,26 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
               // ── Progress and next checkpoint ────────────────────────────
-              _buildHeader(context, colorScheme, percent, _nextNode),
+              _buildHeader(context, colorScheme),
               const SizedBox(height: 12),
               _buildSubjectSelector(context),
-              if (subjectNodes.isNotEmpty)
-                _buildCheckpointHeading(context, subjectNodes),
-
               // ── Selected course checkpoints ──────────────────────────────
               if (_nodes.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text('No roadmap available for ${widget.department}'),
+                _RoadmapMessageState(
+                  icon: Icons.account_tree_outlined,
+                  title: _isAmharic
+                      ? 'ገና መንገድ ካርታ የለም'
+                      : 'Your map is taking shape',
+                  message: _isAmharic
+                      ? 'ለዚህ ክፍል የትምህርት ደረጃዎች ገና አልተጨመሩም።'
+                      : 'There are no learning checkpoints for ${widget.department} yet.',
+                  actionLabel: _isAmharic ? 'ክፍል ምረጥ' : 'Choose department',
+                  onAction: _changeDepartment,
                 )
-              else
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    const spacing = 10.0;
-                    final columns = 1;
-                    final tileWidth =
-                        (constraints.maxWidth - spacing * (columns - 1)) /
-                        columns;
-                    return Wrap(
-                      spacing: spacing,
-                      runSpacing: spacing,
-                      children: subjectNodes.asMap().entries.map((entry) {
-                        final node = entry.value;
-                        return SizedBox(
-                          width: tileWidth,
-                          child: _RoadmapNodeTile(
-                            key: ValueKey(node.id),
-                            node: node,
-                            levelNumber: entry.key + 1,
-                            status: _nodeStatus(node),
-                            isCompleted: _plan.completedNodeIds.contains(
-                              node.id,
-                            ),
-                            isAmharic: _isAmharic,
-                            onTap: () => _onNodeTap(node),
-                          ),
-                        );
-                      }).toList(),
-                    );
-                  },
-                ),
+              else if (subjectNodes.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                _buildCheckpointList(subjectNodes),
+              ],
             ],
           ),
         ),
@@ -938,73 +993,37 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
     );
   }
 
-  Widget _buildCheckpointHeading(
-    BuildContext context,
-    List<RoadmapNode> nodes,
-  ) {
-    final completed = nodes
-        .where((node) => _plan.completedNodeIds.contains(node.id))
-        .length;
-    final colorScheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 22, 2, 8),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: colorScheme.primaryContainer,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Icon(
-              Icons.route_rounded,
-              color: colorScheme.onPrimaryContainer,
-              size: 21,
-            ),
+  Widget _buildCheckpointList(List<RoadmapNode> nodes) {
+    return Column(
+      children: [
+        for (var index = 0; index < nodes.length; index++) ...[
+          _RoadmapNodeTile(
+            key: ValueKey(nodes[index].id),
+            node: nodes[index],
+            levelNumber: index + 1,
+            status: _nodeStatus(nodes[index]),
+            isCompleted: _plan.completedNodeIds.contains(nodes[index].id),
+            isAmharic: _isAmharic,
+            onTap: () => _onNodeTap(nodes[index]),
           ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _selectedSubject ?? '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleSmall
-                      ?.copyWith(fontWeight: FontWeight.w900),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            '$completed/${nodes.length}',
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
+          if (index < nodes.length - 1) const SizedBox(height: 12),
         ],
-      ),
+      ],
     );
   }
 
-  Widget _buildHeader(
-    BuildContext context,
-    ColorScheme colorScheme,
-    double percent,
-    RoadmapNode? nextNode,
-  ) {
+  Widget _buildHeader(BuildContext context, ColorScheme colorScheme) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final xpIntoLevel = _plan.xp % 100;
+    final today = DateTime.now().toIso8601String().split('T').first;
+    final checkedInToday = _plan.lastStudyDate == today;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            colorScheme.primary,
-            colorScheme.primary.withValues(alpha: 0.78),
-          ],
+          colors: isDark
+              ? const [Color(0xFF0C5138), Color(0xFF082F23)]
+              : const [Color(0xFF087B50), Color(0xFF075638)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -1061,6 +1080,35 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
                   ],
                 ),
               ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFD978).withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: const Color(0xFFFFD978).withValues(alpha: 0.32),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.stars_rounded,
+                      color: Color(0xFFFFD978),
+                      size: 16,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Lv ${_plan.level}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(width: 8),
               Tooltip(
                 message: _isAmharic
@@ -1098,141 +1146,97 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Expanded(
-                child: Text(
-                  _isAmharic ? 'እድገትዎ' : 'Your progress',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.82),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
+              const Icon(
+                Icons.bolt_rounded,
+                color: Color(0xFFFFD978),
+                size: 17,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                'LEVEL ${_plan.level} XP',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.88),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.7,
                 ),
               ),
+              const Spacer(),
               Text(
-                '${percent.toStringAsFixed(0)}%',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 24,
-                  height: 1,
-                  fontWeight: FontWeight.w900,
+                '$xpIntoLevel / 100 XP',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.9),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Tooltip(
+                message: checkedInToday
+                    ? (_isAmharic ? 'የዛሬ ሽልማት ተወስዷል' : 'Daily reward collected')
+                    : (_isAmharic ? 'የዛሬን ሽልማት ውሰድ' : 'Claim daily reward'),
+                child: Material(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(16),
+                  child: InkWell(
+                    onTap: checkedInToday ? null : _checkIn,
+                    borderRadius: BorderRadius.circular(16),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            checkedInToday
+                                ? Icons.check_circle_rounded
+                                : Icons.bolt_rounded,
+                            size: 15,
+                            color: checkedInToday
+                                ? Colors.white.withValues(alpha: 0.76)
+                                : const Color(0xFFFFD978),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            checkedInToday
+                                ? (_isAmharic ? 'ተወስዷል' : 'Done')
+                                : '+${_nextDailyRewardXp()} XP',
+                            style: TextStyle(
+                              color: Colors.white.withValues(
+                                alpha: checkedInToday ? 0.76 : 1,
+                              ),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 5),
           TweenAnimationBuilder<double>(
-            tween: Tween<double>(
-              begin: 0,
-              end: (percent / 100).clamp(0.0, 1.0),
-            ),
-            duration: const Duration(milliseconds: 350),
+            tween: Tween<double>(begin: 0, end: xpIntoLevel / 100),
+            duration: const Duration(milliseconds: 500),
             curve: Curves.easeOutCubic,
             builder: (context, value, _) => ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: LinearProgressIndicator(
                 value: value,
-                minHeight: 6,
-                backgroundColor: Colors.white.withValues(alpha: 0.25),
-                color: Colors.white,
+                minHeight: 5,
+                backgroundColor: Colors.white.withValues(alpha: 0.18),
+                color: const Color(0xFFFFD978),
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          _buildNextStep(context, nextNode, colorScheme),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildNextStep(
-    BuildContext context,
-    RoadmapNode? node,
-    ColorScheme colorScheme,
-  ) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              node?.nodeIcon ??
-                  (node == null
-                      ? Icons.emoji_events_rounded
-                      : Icons.play_arrow_rounded),
-              color: Colors.white,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  node == null
-                      ? (_isAmharic ? 'ጉዞው ተጠናቋል' : 'JOURNEY COMPLETE')
-                      : (_isAmharic ? 'ቀጣይ እርምጃ' : 'UP NEXT'),
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.72),
-                    fontSize: 10,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.8,
-                  ),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  node?.title ??
-                      (_isAmharic
-                          ? 'ሁሉንም የትምህርት ክፍሎች ጨርሰዋል'
-                          : 'All checkpoints completed'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          if (node == null)
-            const Icon(Icons.check_circle_rounded, color: Colors.white)
-          else
-            FilledButton(
-              onPressed: () => _onNodeTap(node),
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: colorScheme.primary,
-                padding: const EdgeInsets.symmetric(horizontal: 13),
-                minimumSize: const Size(0, 40),
-                visualDensity: VisualDensity.compact,
-              ),
-              child: Text(
-                _isAmharic ? 'ቀጥል' : 'Continue',
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
         ],
       ),
     );
@@ -1595,6 +1599,123 @@ class _RoadmapScreenState extends State<RoadmapScreen> {
   }
 }
 
+class _RoadmapLoadingState extends StatelessWidget {
+  const _RoadmapLoadingState();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final skeleton = scheme.surfaceContainerHighest.withValues(alpha: 0.72);
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(18),
+      children: [
+        Container(
+          height: 132,
+          decoration: BoxDecoration(
+            color: skeleton,
+            borderRadius: BorderRadius.circular(24),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Container(
+          height: 68,
+          decoration: BoxDecoration(
+            color: skeleton,
+            borderRadius: BorderRadius.circular(18),
+          ),
+        ),
+        const SizedBox(height: 24),
+        for (var index = 0; index < 4; index++) ...[
+          Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: skeleton,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Container(
+                  height: 104,
+                  decoration: BoxDecoration(
+                    color: skeleton,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
+}
+
+class _RoadmapMessageState extends StatelessWidget {
+  const _RoadmapMessageState({
+    required this.icon,
+    required this.title,
+    required this.message,
+    required this.actionLabel,
+    required this.onAction,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final String actionLabel;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 76,
+              height: 76,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Icon(icon, color: scheme.primary, size: 36),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: scheme.onSurfaceVariant, height: 1.45),
+            ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: onAction,
+              icon: const Icon(Icons.arrow_forward_rounded),
+              label: Text(actionLabel),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// A compact level tile on the roadmap.
 class _RoadmapNodeTile extends StatelessWidget {
   const _RoadmapNodeTile({
@@ -1640,7 +1761,43 @@ class _RoadmapNodeTile extends StatelessWidget {
       RoadmapNodeType.midExam => isAmharic ? '?? ???' : 'MID EXAM',
       RoadmapNodeType.finalExam => isAmharic ? '????? ???' : 'FINAL EXAM',
     };
-    final radius = BorderRadius.circular(22);
+    final xpReward = switch (node.type) {
+      RoadmapNodeType.integratedNote => RoadmapThresholds.xpReadNote,
+      RoadmapNodeType.practiceQuiz => RoadmapThresholds.xpPassQuiz,
+      RoadmapNodeType.midExam => RoadmapThresholds.xpMidTerm,
+      RoadmapNodeType.finalExam => RoadmapThresholds.xpFinals,
+    };
+    final radius = switch (node.type) {
+      RoadmapNodeType.integratedNote => BorderRadius.circular(27),
+      RoadmapNodeType.practiceQuiz => BorderRadius.circular(18),
+      RoadmapNodeType.midExam => const BorderRadius.only(
+        topLeft: Radius.circular(26),
+        topRight: Radius.circular(18),
+        bottomLeft: Radius.circular(18),
+        bottomRight: Radius.circular(26),
+      ),
+      RoadmapNodeType.finalExam => BorderRadius.circular(32),
+    };
+    final cardColor = isOpen
+        ? Color.alphaBlend(
+            scheme.primary.withValues(alpha: 0.07),
+            scheme.surface,
+          )
+        : isCompleted
+        ? Color.alphaBlend(accent.withValues(alpha: 0.08), scheme.surface)
+        : isFailed
+        ? Color.alphaBlend(
+            scheme.error.withValues(alpha: 0.055),
+            scheme.surface,
+          )
+        : scheme.surface;
+    final cardOutline = isOpen
+        ? scheme.primary.withValues(alpha: 0.42)
+        : isCompleted
+        ? accent.withValues(alpha: 0.34)
+        : isFailed
+        ? scheme.error.withValues(alpha: 0.36)
+        : scheme.outlineVariant.withValues(alpha: 0.72);
     return Semantics(
           button: true,
           selected: isCompleted,
@@ -1655,17 +1812,8 @@ class _RoadmapNodeTile extends StatelessWidget {
                 padding: const EdgeInsets.all(15),
                 decoration: BoxDecoration(
                   borderRadius: radius,
-                  color: isOpen
-                      ? Color.alphaBlend(
-                          scheme.primary.withValues(alpha: 0.055),
-                          scheme.surface,
-                        )
-                      : scheme.surface,
-                  border: Border.all(
-                    color: isOpen
-                        ? scheme.primary.withValues(alpha: 0.34)
-                        : scheme.outlineVariant.withValues(alpha: 0.72),
-                  ),
+                  color: cardColor,
+                  border: Border.all(color: cardOutline),
                   boxShadow: [
                     BoxShadow(
                       color: scheme.shadow.withValues(alpha: 0.045),
@@ -1709,7 +1857,7 @@ class _RoadmapNodeTile extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            kindLabel,
+                            '$kindLabel · +$xpReward XP',
                             style: TextStyle(
                               color: scheme.onSurfaceVariant,
                               fontSize: 9,
@@ -1786,11 +1934,54 @@ class _RoadmapNodeTile extends StatelessWidget {
           end: 0,
           duration: 300.ms,
           curve: Curves.easeOutCubic,
+        )
+        .scale(
+          begin: const Offset(0.97, 0.97),
+          end: const Offset(1, 1),
+          duration: 260.ms,
+          curve: Curves.easeOutCubic,
         );
   }
 }
 
 /// A single badge row in the earned badge dialog.
+class _RewardPill extends StatelessWidget {
+  const _RewardPill({required this.xp});
+
+  final int xp;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.bolt_rounded,
+            color: scheme.onSecondaryContainer,
+            size: 18,
+          ),
+          const SizedBox(width: 5),
+          Text(
+            '+$xp XP EARNED',
+            style: TextStyle(
+              color: scheme.onSecondaryContainer,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.3,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _BadgeRow extends StatelessWidget {
   const _BadgeRow({required this.badge});
 
@@ -1798,6 +1989,10 @@ class _BadgeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final badgeColor = isDark
+        ? Color.lerp(badge.color, Colors.white, 0.28)!
+        : badge.color;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -1806,10 +2001,10 @@ class _BadgeRow extends StatelessWidget {
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-              color: badge.color.withValues(alpha: 0.15),
+              color: badgeColor.withValues(alpha: 0.15),
               shape: BoxShape.circle,
             ),
-            child: Icon(badge.icon, color: badge.color, size: 18),
+            child: Icon(badge.icon, color: badgeColor, size: 18),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -1839,7 +2034,7 @@ class _BadgeRow extends StatelessWidget {
             '+${badge.xpReward} XP',
             style: TextStyle(
               fontWeight: FontWeight.w800,
-              color: badge.color,
+              color: badgeColor,
               fontSize: 11,
             ),
           ),

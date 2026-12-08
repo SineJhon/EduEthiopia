@@ -2,17 +2,24 @@ import 'package:flutter/material.dart';
 
 import '../game/constants.dart';
 import '../game/game_rules.dart';
+import '../game/roadmap_localization.dart';
 import '../theme/roadmap_colors.dart';
 import 'roadmap_icon.dart';
 
 class RoadmapBadgesCard extends StatelessWidget {
-  const RoadmapBadgesCard({required this.unlockedBadgeIds, super.key});
+  const RoadmapBadgesCard({
+    required this.unlockedBadgeIds,
+    this.isAmharic = false,
+    super.key,
+  });
 
   final Set<String> unlockedBadgeIds;
+  final bool isAmharic;
 
   @override
   Widget build(BuildContext context) {
     final colors = RoadmapColors.of(context);
+    final strings = RoadmapLocalization(isAmharic);
     final earnedCount = unlockedBadgeIds
         .where((id) => roadmapBadges.any((badge) => badge.id == id))
         .length;
@@ -37,7 +44,7 @@ class RoadmapBadgesCard extends StatelessWidget {
               const SizedBox(width: 9),
               Expanded(
                 child: Text(
-                  'Badges',
+                  strings.badges,
                   style: TextStyle(
                     color: colors.text,
                     fontSize: 16,
@@ -103,11 +110,11 @@ class RoadmapBadgesCard extends StatelessWidget {
                   ),
                 );
                 return Tooltip(
-                  message:
-                      '${badge.title}${unlocked ? ' · Unlocked' : ' · Locked'}',
+                message:
+                      '${strings.badgeTitle(badge)} · ${unlocked ? strings.unlocked : strings.locked}',
                   child: Semantics(
                     label:
-                        '${badge.title}, ${unlocked ? 'unlocked' : 'locked'}',
+                        '${strings.badgeTitle(badge)}, ${unlocked ? strings.unlocked : strings.locked}',
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -143,7 +150,7 @@ class RoadmapBadgesCard extends StatelessWidget {
                         SizedBox(
                           width: 68,
                           child: Text(
-                            badge.title,
+                            strings.badgeTitle(badge),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.center,

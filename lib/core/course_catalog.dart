@@ -31,5 +31,10 @@ const Map<String, List<String>> courseSubjectsByDepartment = {
   ],
 };
 
-List<String> courseSubjectsForDepartment(String department) =>
-    courseSubjectsByDepartment[department] ?? const <String>[];
+List<String> courseSubjectsForDepartment(String department) {
+  final normalized = department.trim().toLowerCase();
+  for (final entry in courseSubjectsByDepartment.entries) {
+    if (entry.key.toLowerCase() == normalized) return entry.value;
+  }
+  return const <String>[];
+}

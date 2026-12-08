@@ -8,15 +8,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../game/chapters.dart';
 import '../game/constants.dart';
 import '../game/game_rules.dart';
+import '../game/roadmap_localization.dart';
 import '../state/roadmap_controller.dart';
 import '../theme/roadmap_colors.dart';
 import '../widgets/roadmap_icon.dart';
 
 /// Full intro, one-question quiz, score, and reward collection flow.
 class RoadmapQuizSheet extends ConsumerStatefulWidget {
-  const RoadmapQuizSheet({required this.chapter, super.key});
+  const RoadmapQuizSheet({
+    required this.chapter,
+    this.isAmharic = false,
+    super.key,
+  });
 
   final RoadmapChapter chapter;
+  final bool isAmharic;
 
   @override
   ConsumerState<RoadmapQuizSheet> createState() => _RoadmapQuizSheetState();
@@ -134,7 +140,7 @@ class _RoadmapQuizSheetState extends ConsumerState<RoadmapQuizSheet> {
                 Align(
                   alignment: Alignment.centerRight,
                   child: IconButton(
-                    tooltip: 'Close chapter',
+                    tooltip: widget.isAmharic ? 'ምዕራፉን ዝጋ' : 'Close chapter',
                     onPressed: () => Navigator.of(context).maybePop(),
                     icon: const RoadmapIcon(name: RoadmapIconName.x),
                   ),
@@ -158,6 +164,7 @@ class _RoadmapQuizSheetState extends ConsumerState<RoadmapQuizSheet> {
   }
 
   Widget _buildIntro(RoadmapColors colors) {
+    final strings = RoadmapLocalization(widget.isAmharic);
     return Column(
       key: const ValueKey('intro'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -179,7 +186,7 @@ class _RoadmapQuizSheetState extends ConsumerState<RoadmapQuizSheet> {
         ),
         const SizedBox(height: 14),
         Text(
-          widget.chapter.title,
+          strings.chapterTitle(widget.chapter),
           textAlign: TextAlign.center,
           style: TextStyle(
             color: colors.text,
@@ -189,7 +196,7 @@ class _RoadmapQuizSheetState extends ConsumerState<RoadmapQuizSheet> {
         ),
         const SizedBox(height: 5),
         Text(
-          '${widget.chapter.topic} · 1 quick question',
+          '${strings.chapterTopic(widget.chapter)} · 1 ${widget.isAmharic ? 'ፈጣን ጥያቄ' : 'quick question'}',
           textAlign: TextAlign.center,
           style: TextStyle(color: colors.muted),
         ),
@@ -198,14 +205,14 @@ class _RoadmapQuizSheetState extends ConsumerState<RoadmapQuizSheet> {
           alignment: WrapAlignment.center,
           spacing: 8,
           children: [
-            _RewardChip(label: 'up to +50 XP', color: colors.gold),
-            _RewardChip(label: '+5 gem', color: colors.cyan),
+            _RewardChip(label: widget.isAmharic ? 'እስከ +50 XP' : 'up to +50 XP', color: colors.gold),
+            _RewardChip(label: '+5 ${strings.gem}', color: colors.cyan),
           ],
         ),
         const SizedBox(height: 22),
         FilledButton(
           onPressed: _startQuestion,
-          child: const Text('Start chapter'),
+          child: Text(widget.isAmharic ? 'ምዕራፉን ጀምር' : 'Start chapter'),
         ),
       ],
     );
@@ -213,12 +220,14 @@ class _RoadmapQuizSheetState extends ConsumerState<RoadmapQuizSheet> {
 
   Widget _buildQuestion(RoadmapColors colors) {
     final question = widget.chapter.question;
+    final strings = RoadmapLocalization(widget.isAmharic);
+    final options = strings.questionOptions(widget.chapter);
     return Column(
       key: const ValueKey('question'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'QUESTION 1 OF 1',
+          widget.isAmharic ? 'ጥያቄ 1 ከ 1' : 'QUESTION 1 OF 1',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: colors.g1,
@@ -229,7 +238,7 @@ class _RoadmapQuizSheetState extends ConsumerState<RoadmapQuizSheet> {
         ),
         const SizedBox(height: 10),
         Text(
-          question.prompt,
+          strings.questionPrompt(widget.chapter),
           textAlign: TextAlign.center,
           style: TextStyle(
             color: colors.text,
@@ -238,14 +247,16 @@ class _RoadmapQuizSheetState extends ConsumerState<RoadmapQuizSheet> {
           ),
         ),
         const SizedBox(height: 20),
-        for (var index = 0; index < question.options.length; index++) ...[
-          _buildOption(question.options[index], index),
-          if (index < question.options.length - 1) const SizedBox(height: 10),
+        for (var index = 0; index < options.length; index++) ...[
+          _buildOption(options[index], index),
+          if (index < options.length - 1) const SizedBox(height: 10),
         ],
         if (_showCorrectAnswer) ...[
           const SizedBox(height: 10),
           Text(
-            'Correct answer: ${question.options[question.correctOptionIndex]}',
+            widget.isAmharic
+                ? 'ትክክለኛው መልስ፦ ${options[question.correctOptionIndex]}'
+                : 'Correct answer: ${options[question.correctOptionIndex]}',
             textAlign: TextAlign.center,
             style: TextStyle(color: colors.g1, fontWeight: FontWeight.w800),
           ),
@@ -253,7 +264,7 @@ class _RoadmapQuizSheetState extends ConsumerState<RoadmapQuizSheet> {
         if (_wrongAnswers == 1 && !_answerLocked) ...[
           const SizedBox(height: 10),
           Text(
-            'Try another answer',
+            widget.isAmharic ? 'ሌላ መልስ ይሞክሩ' : 'Try another answer',
             textAlign: TextAlign.center,
             style: TextStyle(color: colors.muted),
           ),
@@ -303,16 +314,17 @@ class _RoadmapQuizSheetState extends ConsumerState<RoadmapQuizSheet> {
 
   Widget _buildResult(RoadmapColors colors) {
     final score = quizScoreForWrongAnswers(_wrongAnswers);
+    final strings = RoadmapLocalization(widget.isAmharic);
     final headline = switch (score.stars) {
-      3 => 'Perfect!',
-      2 => 'Great job!',
-      _ => 'Chapter complete',
+      3 => widget.isAmharic ? 'ፍጹም!' : 'Perfect!',
+      2 => widget.isAmharic ? 'በጣም ጥሩ!' : 'Great job!',
+      _ => widget.isAmharic ? 'ምዕራፉ ተጠናቋል' : 'Chapter complete',
     };
     final subline = score.stars == 3
-        ? 'You got it on the first try!'
+        ? (widget.isAmharic ? 'በመጀመሪያው ሙከራ ትክክል መለሱ!' : 'You got it on the first try!')
         : score.stars == 2
-        ? 'One more try and you got it.'
-        : 'Keep practicing to master this topic.';
+        ? (widget.isAmharic ? 'አንድ ተጨማሪ ሙከራ ብቻ ወስዶብዎታል።' : 'One more try and you got it.')
+        : (widget.isAmharic ? 'ይህን ርዕስ ለመቆጣጠር ልምምድ ይቀጥሉ።' : 'Keep practicing to master this topic.');
 
     return Column(
       key: const ValueKey('result'),
@@ -360,7 +372,7 @@ class _RoadmapQuizSheetState extends ConsumerState<RoadmapQuizSheet> {
           spacing: 8,
           children: [
             _RewardChip(label: '+${score.xpReward} XP', color: colors.gold),
-            _RewardChip(label: '+5 gem', color: colors.cyan),
+            _RewardChip(label: '+5 ${strings.gem}', color: colors.cyan),
           ],
         ),
         const SizedBox(height: 22),
@@ -372,7 +384,7 @@ class _RoadmapQuizSheetState extends ConsumerState<RoadmapQuizSheet> {
                   height: 20,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Collect rewards'),
+              : Text(widget.isAmharic ? 'ሽልማቶችን ውሰድ' : 'Collect rewards'),
         ),
       ],
     );

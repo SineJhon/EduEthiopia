@@ -145,7 +145,7 @@ class RoadmapService {
               id: '${subjectSlug}_mid_exercises',
               subject: subject,
               type: RoadmapNodeType.midExam,
-              title: 'Mid Exercises',
+              title: 'Mid Exam',
               description: 'Try past papers for $subject',
               unitId: null,
               orderIndex: order++,
@@ -437,6 +437,12 @@ class RoadmapService {
     if (index == -1) return RoadmapNodeStatus.locked;
     if (index == 0) return RoadmapNodeStatus.active;
 
+    // Allow each course to start independently while keeping its own steps gated.
+    final hasEarlierCheckpointInSubject = nodes
+        .take(index)
+        .any((candidate) => candidate.subject == node.subject);
+    if (!hasEarlierCheckpointInSubject) return RoadmapNodeStatus.active;
+
     final prev = nodes[index - 1];
 
     // ── Same-subject chain must be sequential ─────────────────────────────
@@ -487,6 +493,7 @@ class RoadmapService {
     if (node.type == RoadmapNodeType.finalExam) {
       final allBefore = nodes
           .sublist(0, index)
+          .where((candidate) => candidate.subject == node.subject)
           .every((n) => plan.completedNodeIds.contains(n.id));
       if (!allBefore) return RoadmapNodeStatus.locked;
       return RoadmapNodeStatus.active;
@@ -674,11 +681,22 @@ class RoadmapService {
   Future<StudyPlan> checkIn(StudyPlan plan) async {
     final updatedStreak = updateStreak(plan);
     if (updatedStreak.lastStudyDate == plan.lastStudyDate) return plan;
-    final xp = plan.xp + 5;
+    final earnedBadgeIds = Set<String>.from(plan.earnedBadgeIds);
+    var bonusXp = 0;
+    if (updatedStreak.streak >= 3 &&
+        earnedBadgeIds.add(RoadmapBadges.streak3.id)) {
+      bonusXp += RoadmapBadges.streak3.xpReward;
+    }
+    if (updatedStreak.streak >= 7 &&
+        earnedBadgeIds.add(RoadmapBadges.streak7.id)) {
+      bonusXp += RoadmapBadges.streak7.xpReward;
+    }
+    final xp = plan.xp + 5 + bonusXp;
     final updated = updatedStreak.copyWith(
       xp: xp,
       level: (xp ~/ 100) + 1,
       isRoadmapStarted: true,
+      earnedBadgeIds: earnedBadgeIds,
     );
     await savePlan(updated);
     return updated;
