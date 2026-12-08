@@ -17,6 +17,7 @@ import '../state/roadmap_state.dart';
 import '../theme/roadmap_colors.dart';
 import '../theme/roadmap_theme_data.dart';
 import '../widgets/roadmap_icon.dart';
+import '../widgets/roadmap_activity_center.dart';
 import '../widgets/roadmap_quest_card.dart';
 import '../widgets/roadmap_quiz_sheet.dart';
 import '../widgets/roadmap_subject_units.dart';
@@ -270,10 +271,6 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
         _floatingXpEntry = null;
       },
     );
-  }
-
-  void _showComingSoon(String feature) {
-    _queueToast('$feature · ${RoadmapLocalization(_isAmharic).comingSoon}');
   }
 
   void _openHomeDetails(String title, Widget content) {
@@ -634,7 +631,9 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
                   child: Text(
                     _selectedNavIndex == 0
                         ? RoadmapLocalization(_isAmharic).home
-                        : RoadmapLocalization(_isAmharic).title,
+                        : _selectedNavIndex == 1
+                        ? RoadmapLocalization(_isAmharic).title
+                        : RoadmapLocalization(_isAmharic).activityCenter,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w800),
@@ -712,7 +711,8 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
                           );
                         },
                       )
-                    : SingleChildScrollView(
+                    : _selectedNavIndex == 1
+                    ? SingleChildScrollView(
                         padding: const EdgeInsets.fromLTRB(
                           RoadmapUiConstants.pageHorizontalPadding,
                           8,
@@ -724,6 +724,21 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
                           department: _activeDepartment,
                           isAmharic: _isAmharic,
                         ),
+                      )
+                    : RoadmapActivityCenter(
+                        key: ValueKey('activity-$_activeDepartment'),
+                        state: state,
+                        isAmharic: _isAmharic,
+                        onClaimQuest: (questId) async {
+                          final result = await ref
+                              .read(roadmapControllerProvider.notifier)
+                              .claimQuest(questId: questId);
+                          _handleRewardResult(
+                            result,
+                            RoadmapLocalization(_isAmharic).questReward,
+                            celebrate: result.success,
+                          );
+                        },
                       ),
               ),
             ),
@@ -732,10 +747,6 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
             isAmharic: _isAmharic,
             selectedIndex: _selectedNavIndex,
             onSelect: (index) {
-              if (index == 2) {
-                _showComingSoon(RoadmapLocalization(_isAmharic).activityCenter);
-                return;
-              }
               setState(() => _selectedNavIndex = index);
             },
           ),

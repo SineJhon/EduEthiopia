@@ -163,6 +163,8 @@ class RoadmapLocalization {
       'finish_one_chapter' => '1 ምዕራፍ ጨርስ',
       'earn_50_xp' => 'ዛሬ 50 XP አግኝ',
       'finish_two_chapters' => '2 ምዕራፎችን ጨርስ',
+      'earn_100_xp' => 'ዛሬ 100 XP አግኝ',
+      'earn_150_xp' => 'ዛሬ 150 XP አግኝ',
       _ => quest.title,
     };
   }
@@ -175,6 +177,17 @@ class RoadmapLocalization {
       'level_2' => 'ደረጃ 2',
       'perfect' => 'ፍጹም',
       'gem_pro' => 'የአልማዝ ባለሙያ',
+      'steady_student' => 'ቋሚ ተማሪ',
+      'chapter_finisher' => 'ምዕራፍ ጨራሽ',
+      'week_warrior' => 'የሳምንት ተዋጊ',
+      'fortnight_scholar' => 'የ14 ቀን ምሁር',
+      'month_master' => 'የወር አሸናፊ',
+      'xp_champion' => 'XP አሸናፊ',
+      'xp_legend' => 'XP አፈ ታሪክ',
+      'gem_collector' => 'አልማዝ ሰብሳቢ',
+      'gem_tycoon' => 'አልማዝ ባለሀብት',
+      'star_collector' => 'ኮከብ ሰብሳቢ',
+      'perfect_trio' => 'ፍጹም ሶስት',
       _ => badge.title,
     };
   }

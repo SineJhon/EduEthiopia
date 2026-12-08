@@ -171,6 +171,20 @@ const dailyQuests = <DailyQuestDefinition>[
     target: 2,
     gemReward: 15,
   ),
+  DailyQuestDefinition(
+    id: 'earn_100_xp',
+    title: 'Earn 100 XP today',
+    metric: DailyQuestMetric.xp,
+    target: 100,
+    gemReward: 25,
+  ),
+  DailyQuestDefinition(
+    id: 'earn_150_xp',
+    title: 'Earn 150 XP today',
+    metric: DailyQuestMetric.xp,
+    target: 150,
+    gemReward: 40,
+  ),
 ];
 
 DailyQuestDefinition dailyQuestById(String id) {
@@ -229,6 +243,8 @@ class BadgeDefinition {
     required this.streakThreshold,
     required this.xpThreshold,
     required this.gemThreshold,
+    this.starThreshold = 0,
+    this.perfectChapterThreshold = 0,
     this.requiresPerfectChapter = false,
   });
 
@@ -238,6 +254,8 @@ class BadgeDefinition {
   final int streakThreshold;
   final int xpThreshold;
   final int gemThreshold;
+  final int starThreshold;
+  final int perfectChapterThreshold;
   final bool requiresPerfectChapter;
 }
 
@@ -283,6 +301,96 @@ const roadmapBadges = <BadgeDefinition>[
     xpThreshold: 0,
     gemThreshold: 20,
   ),
+  BadgeDefinition(
+    id: 'steady_student',
+    title: 'Steady Student',
+    chapterThreshold: 3,
+    streakThreshold: 0,
+    xpThreshold: 0,
+    gemThreshold: 0,
+  ),
+  BadgeDefinition(
+    id: 'chapter_finisher',
+    title: 'Chapter Finisher',
+    chapterThreshold: 6,
+    streakThreshold: 0,
+    xpThreshold: 0,
+    gemThreshold: 0,
+  ),
+  BadgeDefinition(
+    id: 'week_warrior',
+    title: 'Week Warrior',
+    chapterThreshold: 0,
+    streakThreshold: 7,
+    xpThreshold: 0,
+    gemThreshold: 0,
+  ),
+  BadgeDefinition(
+    id: 'fortnight_scholar',
+    title: 'Fortnight Scholar',
+    chapterThreshold: 0,
+    streakThreshold: 14,
+    xpThreshold: 0,
+    gemThreshold: 0,
+  ),
+  BadgeDefinition(
+    id: 'month_master',
+    title: 'Month Master',
+    chapterThreshold: 0,
+    streakThreshold: 30,
+    xpThreshold: 0,
+    gemThreshold: 0,
+  ),
+  BadgeDefinition(
+    id: 'xp_champion',
+    title: 'XP Champion',
+    chapterThreshold: 0,
+    streakThreshold: 0,
+    xpThreshold: 250,
+    gemThreshold: 0,
+  ),
+  BadgeDefinition(
+    id: 'xp_legend',
+    title: 'XP Legend',
+    chapterThreshold: 0,
+    streakThreshold: 0,
+    xpThreshold: 500,
+    gemThreshold: 0,
+  ),
+  BadgeDefinition(
+    id: 'gem_collector',
+    title: 'Gem Collector',
+    chapterThreshold: 0,
+    streakThreshold: 0,
+    xpThreshold: 0,
+    gemThreshold: 50,
+  ),
+  BadgeDefinition(
+    id: 'gem_tycoon',
+    title: 'Gem Tycoon',
+    chapterThreshold: 0,
+    streakThreshold: 0,
+    xpThreshold: 0,
+    gemThreshold: 150,
+  ),
+  BadgeDefinition(
+    id: 'star_collector',
+    title: 'Star Collector',
+    chapterThreshold: 0,
+    streakThreshold: 0,
+    xpThreshold: 0,
+    gemThreshold: 0,
+    starThreshold: 12,
+  ),
+  BadgeDefinition(
+    id: 'perfect_trio',
+    title: 'Perfect Trio',
+    chapterThreshold: 0,
+    streakThreshold: 0,
+    xpThreshold: 0,
+    gemThreshold: 0,
+    perfectChapterThreshold: 3,
+  ),
 ];
 
 Set<String> unlockedRoadmapBadges({
@@ -293,6 +401,13 @@ Set<String> unlockedRoadmapBadges({
   required Map<String, int> starsByChapter,
 }) {
   final hasPerfectChapter = starsByChapter.values.any((stars) => stars >= 3);
+  final totalStars = starsByChapter.values.fold<int>(
+    0,
+    (sum, stars) => sum + stars,
+  );
+  final perfectChapters = starsByChapter.values
+      .where((stars) => stars >= 3)
+      .length;
   return Set.unmodifiable(
     roadmapBadges
         .where(
@@ -301,6 +416,8 @@ Set<String> unlockedRoadmapBadges({
               streak >= badge.streakThreshold &&
               xp >= badge.xpThreshold &&
               gems >= badge.gemThreshold &&
+              totalStars >= badge.starThreshold &&
+              perfectChapters >= badge.perfectChapterThreshold &&
               (!badge.requiresPerfectChapter || hasPerfectChapter),
         )
         .map((badge) => badge.id),

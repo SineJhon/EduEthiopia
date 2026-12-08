@@ -94,10 +94,15 @@ class RoadmapController extends AsyncNotifier<RoadmapState> {
     }
 
     final normalized = _forLocalDate(loaded, now);
-    if (shouldPersist || !identical(normalized, loaded)) {
-      await _persist(normalized, department: department);
+    final badgeState = _withNewBadges(normalized).state;
+    final badgesChanged =
+        badgeState.unlockedBadgeIds.length !=
+            normalized.unlockedBadgeIds.length ||
+        !badgeState.unlockedBadgeIds.containsAll(normalized.unlockedBadgeIds);
+    if (shouldPersist || !identical(normalized, loaded) || badgesChanged) {
+      await _persist(badgeState, department: department);
     }
-    return normalized;
+    return badgeState;
   }
 
   Future<RoadmapState> refreshForNewDay({DateTime? now}) {
