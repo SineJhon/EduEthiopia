@@ -20,11 +20,15 @@ class DepartmentSelectionScreen extends StatefulWidget {
   const DepartmentSelectionScreen({
     this.isAmharic = false,
     this.onLanguageChanged,
+    this.themeAction,
+    this.onOpenThemeDebug,
     super.key,
   });
 
   final bool isAmharic;
   final ValueChanged<bool>? onLanguageChanged;
+  final Widget? themeAction;
+  final VoidCallback? onOpenThemeDebug;
 
   @override
   State<DepartmentSelectionScreen> createState() =>
@@ -143,7 +147,13 @@ class _DepartmentSelectionScreenState extends State<DepartmentSelectionScreen> {
           style: const TextStyle(fontWeight: FontWeight.w900),
         ),
         actions: [
-          const ThemeToggle(),
+          if (widget.onOpenThemeDebug != null)
+            IconButton(
+              tooltip: 'Roadmap theme preview',
+              onPressed: widget.onOpenThemeDebug,
+              icon: const Icon(Icons.palette_outlined),
+            ),
+          widget.themeAction ?? const ThemeToggle(),
           const SizedBox(width: 10),
           LanguageToggle(
             isAmharic: _isAmharic,
