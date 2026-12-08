@@ -53,6 +53,25 @@ class DepartmentSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final selectorBackground = isDark
+        ? const Color(0xFF294A36)
+        : colorScheme.primaryContainer;
+    final selectorBorder = isDark
+        ? const Color(0xFF78D89D)
+        : colorScheme.primary.withValues(alpha: 0.38);
+    final selectorAccent = isDark
+        ? const Color(0xFF86E0A8)
+        : colorScheme.primary;
+    final selectorIconBackground = isDark
+        ? const Color(0xFF287D4D)
+        : colorScheme.primary;
+    final optionIconSurface = isDark
+        ? const Color(0xFF354D3D)
+        : colorScheme.surfaceContainerHighest;
+    final optionIconColor = isDark
+        ? Colors.white
+        : colorScheme.onSurfaceVariant;
     return PopupMenuButton<String>(
       tooltip: _label(department),
       position: PopupMenuPosition.under,
@@ -73,17 +92,13 @@ class DepartmentSelector extends StatelessWidget {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: selected
-                      ? colorScheme.primaryContainer
-                      : colorScheme.surfaceContainerHighest,
+                  color: selected ? selectorBackground : optionIconSurface,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
                   _icon(value),
                   size: 19,
-                  color: selected
-                      ? colorScheme.primary
-                      : colorScheme.onSurfaceVariant,
+                  color: selected ? selectorAccent : optionIconColor,
                 ),
               ),
               const SizedBox(width: 10),
@@ -117,7 +132,7 @@ class DepartmentSelector extends StatelessWidget {
                 Icon(
                   Icons.check_circle_rounded,
                   size: 18,
-                  color: colorScheme.primary,
+                  color: selectorAccent,
                 ),
             ],
           ),
@@ -131,11 +146,9 @@ class DepartmentSelector extends StatelessWidget {
           maxHeight: 44,
         ),
         decoration: BoxDecoration(
-          color: colorScheme.primaryContainer,
+          color: selectorBackground,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: colorScheme.primary.withValues(alpha: 0.28),
-          ),
+          border: Border.all(color: selectorBorder),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 9),
         child: Row(
@@ -145,13 +158,13 @@ class DepartmentSelector extends StatelessWidget {
               width: 28,
               height: 28,
               decoration: BoxDecoration(
-                color: colorScheme.primary,
+                color: selectorIconBackground,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(
                 _icon(department),
                 size: 16,
-                color: colorScheme.onPrimary,
+                color: isDark ? Colors.white : colorScheme.onPrimary,
               ),
             ),
             const SizedBox(width: 7),
@@ -170,7 +183,7 @@ class DepartmentSelector extends StatelessWidget {
             Icon(
               Icons.keyboard_arrow_down_rounded,
               size: 17,
-              color: colorScheme.primary,
+              color: selectorAccent,
             ),
           ],
         ),

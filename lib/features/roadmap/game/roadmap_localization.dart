@@ -92,7 +92,15 @@ class RoadmapLocalization {
       isAmharic ? 'የተግባር ሽልማት ተወስዷል!' : 'Quest reward claimed!';
   String get badgeUnlocked => isAmharic ? 'ሽልማት ተከፍቷል' : 'Badge unlocked';
 
-  String rank(int level) {
+  String rank(int level, {String department = 'Freshman'}) {
+    if (level == 1 && department != 'Freshman') {
+      if (!isAmharic) {
+        return department == 'Pre-Engineering'
+            ? 'Engineering Learner'
+            : 'New Learner';
+      }
+      return department == 'Pre-Engineering' ? 'የኢንጂነሪንግ ተማሪ' : 'አዲስ ተማሪ';
+    }
     if (!isAmharic) return rankForLevel(level);
     return switch (level) {
       1 => 'ጀማሪ',

@@ -32,33 +32,33 @@ class RoadmapColors extends ThemeExtension<RoadmapColors> {
   final Color cyan;
 
   static const light = RoadmapColors(
-    bg: Color(0xFFE8F0EA),
+    bg: Color(0xFFF1F6F2),
     card: Color(0xFFFFFFFF),
     text: Color(0xFF12251A),
-    muted: Color(0xFF697C70),
-    line: Color(0xFFD3E1D8),
-    lock: Color(0xFFCDD7D0),
-    g1: Color(0xFF14804F),
-    g2: Color(0xFF0A4D31),
-    gold: Color(0xFFF5B72E),
-    red: Color(0xFFE5484D),
-    orange: Color(0xFFFF7A1A),
-    cyan: Color(0xFF18B6D9),
+    muted: Color(0xFF53685B),
+    line: Color(0xFFC6D5CB),
+    lock: Color(0xFFE2EAE4),
+    g1: Color(0xFF126D43),
+    g2: Color(0xFF08462D),
+    gold: Color(0xFF946000),
+    red: Color(0xFFB52C39),
+    orange: Color(0xFFAC4700),
+    cyan: Color(0xFF006D83),
   );
 
   static const dark = RoadmapColors(
-    bg: Color(0xFF08110C),
-    card: Color(0xFF12201A),
-    text: Color(0xFFE8F5EC),
-    muted: Color(0xFF8AA093),
-    line: Color(0xFF1F3329),
-    lock: Color(0xFF2A3B32),
+    bg: Color(0xFF0A140E),
+    card: Color(0xFF192A20),
+    text: Color(0xFFF4FBF6),
+    muted: Color(0xFFC2D1C7),
+    line: Color(0xFF4A6152),
+    lock: Color(0xFF344B3B),
     g1: Color(0xFF14804F),
     g2: Color(0xFF0A4D31),
-    gold: Color(0xFFF5B72E),
-    red: Color(0xFFE5484D),
-    orange: Color(0xFFFF7A1A),
-    cyan: Color(0xFF18B6D9),
+    gold: Color(0xFFFFD166),
+    red: Color(0xFFFF7B83),
+    orange: Color(0xFFFFAA63),
+    cyan: Color(0xFF63D8ED),
   );
 
   static RoadmapColors of(BuildContext context) {

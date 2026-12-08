@@ -83,12 +83,17 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
   }
 
   void _selectDepartment(String department) {
-    if (!courseSubjectsByDepartment.containsKey(department) ||
-        department == _activeDepartment) {
-      return;
+    if (!courseSubjectsByDepartment.containsKey(department)) return;
+    final alreadySelected =
+        department == _activeDepartment &&
+        department == ref.read(roadmapDepartmentSelectionProvider);
+    if (alreadySelected) return;
+    if (department != _activeDepartment) {
+      setState(() => _selectedDepartment = department);
     }
-    setState(() => _selectedDepartment = department);
     ref.read(roadmapDepartmentSelectionProvider.notifier).select(department);
+    // Recreate the snapshot immediately for the newly selected department.
+    ref.invalidate(roadmapControllerProvider);
   }
 
   String get _activeDepartment =>
@@ -353,6 +358,7 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
           state: state,
           animate: _animationsEnabled,
           isAmharic: _isAmharic,
+          department: _activeDepartment,
           compact: compact,
         ),
         const SizedBox(height: 12),
@@ -539,8 +545,8 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
         title: Text('${RoadmapLocalization(_isAmharic).level} $level!'),
         content: Text(
           _isAmharic
-              ? 'አሁን ${RoadmapLocalization(_isAmharic).rank(level)} ነዎት።'
-              : 'You are now a ${rankForLevel(level)}.',
+              ? 'አሁን ${RoadmapLocalization(_isAmharic).rank(level, department: _activeDepartment)} ነዎት።'
+              : 'You are now a ${RoadmapLocalization(_isAmharic).rank(level, department: _activeDepartment)}.',
         ),
         actions: [
           FilledButton(
@@ -640,6 +646,8 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
               LanguageToggle(
                 compact: true,
                 isAmharic: _isAmharic,
+                foregroundColor: isDark ? const Color(0xFFB8F3CD) : null,
+                backgroundColor: isDark ? const Color(0xFF294A36) : null,
                 onChanged: (value) {
                   setState(() => _isAmharic = value);
                   widget.onLanguageChanged?.call(value);
@@ -760,24 +768,26 @@ class _DailyGoalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = RoadmapColors.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark
+        ? Color.lerp(colors.g1, Colors.white, 0.42)!
+        : colors.g1;
     final strings = RoadmapLocalization(isAmharic);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       decoration: BoxDecoration(
-        color: colors.gold.withValues(alpha: 0.09),
+        color: accent.withValues(alpha: isDark ? 0.2 : 0.1),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: colors.gold.withValues(alpha: 0.24)),
+        border: Border.all(
+          color: accent.withValues(alpha: isDark ? 0.58 : 0.3),
+        ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
-              RoadmapIcon(
-                name: RoadmapIconName.zap,
-                size: 17,
-                color: colors.gold,
-              ),
+              RoadmapIcon(name: RoadmapIconName.zap, size: 17, color: accent),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -794,7 +804,7 @@ class _DailyGoalCard extends StatelessWidget {
               Text(
                 '${state.todayXp}/50 XP',
                 style: TextStyle(
-                  color: colors.text,
+                  color: accent,
                   fontSize: 11,
                   fontWeight: FontWeight.w900,
                 ),
@@ -808,7 +818,7 @@ class _DailyGoalCard extends StatelessWidget {
               value: (state.todayXp / 50).clamp(0.0, 1.0),
               minHeight: 6,
               backgroundColor: colors.line,
-              valueColor: AlwaysStoppedAnimation(colors.gold),
+              valueColor: AlwaysStoppedAnimation(accent),
             ),
           ),
         ],
@@ -835,6 +845,10 @@ class _HomeQuickAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = RoadmapColors.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final readableColor = isDark
+        ? Color.lerp(color, Colors.white, 0.34)!
+        : color;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -846,7 +860,9 @@ class _HomeQuickAction extends StatelessWidget {
           decoration: BoxDecoration(
             color: colors.card,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: color.withValues(alpha: 0.24)),
+            border: Border.all(
+              color: readableColor.withValues(alpha: isDark ? 0.62 : 0.32),
+            ),
           ),
           child: Row(
             children: [
@@ -854,10 +870,10 @@ class _HomeQuickAction extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.13),
+                  color: readableColor.withValues(alpha: isDark ? 0.25 : 0.15),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: RoadmapIcon(name: icon, size: 21, color: color),
+                child: RoadmapIcon(name: icon, size: 21, color: readableColor),
               ),
               const SizedBox(width: 11),
               Expanded(
@@ -883,7 +899,7 @@ class _HomeQuickAction extends StatelessWidget {
                       style: TextStyle(
                         color: colors.muted,
                         fontSize: 10,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                   ],
@@ -1003,7 +1019,7 @@ class _DailyActivityOverview extends StatelessWidget {
                         style: TextStyle(
                           color: colors.muted,
                           fontSize: 12,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
@@ -1034,7 +1050,7 @@ class _DailyActivityOverview extends StatelessWidget {
                   style: TextStyle(
                     color: colors.muted,
                     fontSize: 10,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ],
@@ -1084,12 +1100,13 @@ class _ActivityMetric extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = RoadmapColors.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
+        color: color.withValues(alpha: isDark ? 0.18 : 0.1),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.16)),
+        border: Border.all(color: color.withValues(alpha: isDark ? 0.5 : 0.28)),
       ),
       child: Row(
         children: [
@@ -1114,7 +1131,7 @@ class _ActivityMetric extends StatelessWidget {
                   style: TextStyle(
                     color: colors.muted,
                     fontSize: 9,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ],
@@ -1131,12 +1148,14 @@ class _HeroCard extends StatelessWidget {
     required this.state,
     required this.animate,
     required this.isAmharic,
+    required this.department,
     this.compact = false,
   });
 
   final RoadmapState state;
   final bool animate;
   final bool isAmharic;
+  final String department;
   final bool compact;
 
   @override
@@ -1188,7 +1207,7 @@ class _HeroCard extends StatelessWidget {
                           ),
                           SizedBox(height: compact ? 3 : 5),
                           Text(
-                            strings.rank(level),
+                            strings.rank(level, department: department),
                             style: TextStyle(
                               color: Colors.white,
                               fontSize: compact ? 21 : 23,
@@ -1260,7 +1279,7 @@ class _HeroCard extends StatelessWidget {
                       style: TextStyle(
                         color: Color(0xFFD6F4E0),
                         fontSize: compact ? 9 : 11,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
@@ -1567,7 +1586,7 @@ class _WeekdayMark extends StatelessWidget {
           style: TextStyle(
             color: colors.muted,
             fontSize: 10,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
           ),
         ),
         const SizedBox(height: 7),
@@ -1760,7 +1779,7 @@ class _NavigationItem extends StatelessWidget {
                 style: TextStyle(
                   color: color,
                   fontSize: 10,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  fontWeight: FontWeight.w900,
                 ),
               ),
             ],

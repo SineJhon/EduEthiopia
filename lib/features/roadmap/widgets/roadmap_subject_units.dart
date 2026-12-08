@@ -315,7 +315,7 @@ class _RoadmapSubjectUnitsState extends State<RoadmapSubjectUnits> {
                   color: colors.muted,
                   fontSize: 14,
                   height: 1.5,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               if (prerequisite != null) ...[
@@ -381,6 +381,10 @@ class _RoadmapSubjectUnitsState extends State<RoadmapSubjectUnits> {
   @override
   Widget build(BuildContext context) {
     final colors = RoadmapColors.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark
+        ? Color.lerp(colors.g1, Colors.white, 0.34)!
+        : colors.g1;
     final strings = RoadmapLocalization(widget.isAmharic);
     final subject = _selectedSubject;
     final subjectNodes = _nodes
@@ -412,10 +416,7 @@ class _RoadmapSubjectUnitsState extends State<RoadmapSubjectUnits> {
                   color: colors.g1.withValues(alpha: 0.11),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: RoadmapIcon(
-                  name: RoadmapIconName.book,
-                  color: colors.g1,
-                ),
+                child: RoadmapIcon(name: RoadmapIconName.book, color: accent),
               ),
               const SizedBox(width: 11),
               Expanded(
@@ -447,9 +448,11 @@ class _RoadmapSubjectUnitsState extends State<RoadmapSubjectUnits> {
                   vertical: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: colors.g1.withValues(alpha: 0.06),
+                  color: colors.g1.withValues(alpha: isDark ? 0.26 : 0.06),
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: colors.g1.withValues(alpha: 0.2)),
+                  border: Border.all(
+                    color: colors.g1.withValues(alpha: isDark ? 0.82 : 0.2),
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -457,13 +460,15 @@ class _RoadmapSubjectUnitsState extends State<RoadmapSubjectUnits> {
                       width: 38,
                       height: 38,
                       decoration: BoxDecoration(
-                        color: colors.g1.withValues(alpha: 0.12),
+                        color: colors.g1.withValues(
+                          alpha: isDark ? 0.36 : 0.12,
+                        ),
                         borderRadius: BorderRadius.circular(13),
                       ),
                       child: RoadmapIcon(
                         name: RoadmapIconName.book,
                         size: 18,
-                        color: colors.g1,
+                        color: accent,
                       ),
                     ),
                     const SizedBox(width: 11),
@@ -481,15 +486,10 @@ class _RoadmapSubjectUnitsState extends State<RoadmapSubjectUnits> {
                               fontWeight: FontWeight.w900,
                             ),
                           ),
-                          const SizedBox(height: 3),
-                          Text(
-                            strings.browseCourses,
-                            style: TextStyle(color: colors.muted, fontSize: 10),
-                          ),
                         ],
                       ),
                     ),
-                    Icon(Icons.expand_more_rounded, color: colors.g1),
+                    Icon(Icons.expand_more_rounded, color: accent),
                   ],
                 ),
               ),
@@ -715,6 +715,10 @@ class _SubjectChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = RoadmapColors.of(context);
     final strings = RoadmapLocalization(isAmharic);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final selectedAccent = isDark
+        ? Color.lerp(colors.g1, Colors.white, 0.34)!
+        : colors.g1;
     return Semantics(
       button: true,
       selected: selected,
@@ -728,12 +732,14 @@ class _SubjectChoice extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               color: selected
-                  ? colors.g1.withValues(alpha: 0.085)
+                  ? selectedAccent.withValues(alpha: isDark ? 0.3 : 0.13)
+                  : isDark
+                  ? colors.bg
                   : colors.card,
               borderRadius: BorderRadius.circular(17),
               border: Border.all(
-                color: selected ? colors.g1 : colors.line,
-                width: selected ? 1.4 : 1,
+                color: selected ? selectedAccent : colors.line,
+                width: selected ? 1.8 : 1.2,
               ),
             ),
             child: Row(
@@ -742,15 +748,14 @@ class _SubjectChoice extends StatelessWidget {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: (selected ? colors.g1 : colors.muted).withValues(
-                      alpha: 0.11,
-                    ),
+                    color: (selected ? selectedAccent : colors.muted)
+                        .withValues(alpha: isDark ? 0.32 : 0.11),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: RoadmapIcon(
                     name: RoadmapIconName.book,
                     size: 17,
-                    color: selected ? colors.g1 : colors.muted,
+                    color: selected ? selectedAccent : colors.muted,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -780,7 +785,7 @@ class _SubjectChoice extends StatelessWidget {
                 RoadmapIcon(
                   name: selected ? RoadmapIconName.check : RoadmapIconName.play,
                   size: 17,
-                  color: selected ? colors.g1 : colors.muted,
+                  color: selected ? selectedAccent : colors.muted,
                 ),
               ],
             ),
@@ -814,18 +819,15 @@ class _RoadmapCheckpointTile extends StatelessWidget {
     RoadmapNodeType.finalExam => strings.finalExam,
   };
 
-  RoadmapIconName _icon() => switch (node.type) {
-    RoadmapNodeType.integratedNote => RoadmapIconName.book,
-    RoadmapNodeType.practiceQuiz => RoadmapIconName.target,
-    RoadmapNodeType.midExam => RoadmapIconName.flask,
-    RoadmapNodeType.finalExam => RoadmapIconName.trophy,
-  };
-
   @override
   Widget build(BuildContext context) {
     final colors = RoadmapColors.of(context);
     final strings = RoadmapLocalization(isAmharic);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = node.accentColor ?? colors.g1;
+    final readableAccent = isDark
+        ? Color.lerp(accent, Colors.white, 0.38)!
+        : accent;
     final isCompleted = status == RoadmapNodeStatus.completed;
     final isActive = status == RoadmapNodeStatus.active;
     final isFailed = status == RoadmapNodeStatus.failed;
@@ -837,9 +839,9 @@ class _RoadmapCheckpointTile extends StatelessWidget {
         ? strings.retryQuiz
         : strings.locked.toUpperCase();
     final statusColor = isCompleted
-        ? colors.g1
+        ? (isDark ? Color.lerp(colors.g1, Colors.white, 0.38)! : colors.g1)
         : isActive
-        ? accent
+        ? readableAccent
         : isFailed
         ? colors.red
         : colors.muted;
@@ -858,10 +860,26 @@ class _RoadmapCheckpointTile extends StatelessWidget {
           child: Ink(
             padding: const EdgeInsets.all(13),
             decoration: BoxDecoration(
-              color: statusColor.withValues(alpha: isActive ? 0.09 : 0.045),
+              color: isDark
+                  ? isActive
+                        ? statusColor.withValues(alpha: 0.26)
+                        : isFailed
+                        ? colors.red.withValues(alpha: 0.23)
+                        : isCompleted
+                        ? colors.g1.withValues(alpha: 0.25)
+                        : colors.lock
+                  : statusColor.withValues(alpha: isActive ? 0.12 : 0.06),
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
-                color: statusColor.withValues(alpha: isActive ? 0.42 : 0.18),
+                color: statusColor.withValues(
+                  alpha: isDark
+                      ? isActive
+                            ? 1.0
+                            : 0.72
+                      : isActive
+                      ? 0.58
+                      : 0.3,
+                ),
                 width: isActive ? 1.4 : 1,
               ),
             ),
@@ -871,7 +889,7 @@ class _RoadmapCheckpointTile extends StatelessWidget {
                   width: 42,
                   height: 42,
                   decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.13),
+                    color: statusColor.withValues(alpha: isDark ? 0.34 : 0.13),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Center(
@@ -902,63 +920,51 @@ class _RoadmapCheckpointTile extends StatelessWidget {
                         _typeLabel(strings),
                         style: TextStyle(
                           color: statusColor,
-                          fontSize: 9,
-                          letterSpacing: 0.55,
+                          fontSize: 10,
+                          letterSpacing: 0.35,
                           fontWeight: FontWeight.w900,
                         ),
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 5),
                       Text(
                         node.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: colors.text,
-                          fontSize: 12,
+                          fontSize: 14,
                           fontWeight: FontWeight.w900,
+                          height: 1.2,
                         ),
                       ),
-                      if (node.description != null) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          node.description!,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: colors.muted, fontSize: 10),
-                        ),
-                      ],
-                      const SizedBox(height: 7),
-                      Row(
-                        children: [
-                          RoadmapIcon(
-                            name: _icon(),
-                            size: 13,
-                            color: statusColor,
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '+${switch (node.type) {
-                              RoadmapNodeType.integratedNote => RoadmapThresholds.xpReadNote,
-                              RoadmapNodeType.practiceQuiz => RoadmapThresholds.xpPassQuiz,
-                              RoadmapNodeType.midExam => RoadmapThresholds.xpMidTerm,
-                              RoadmapNodeType.finalExam => RoadmapThresholds.xpFinals,
-                            }} XP',
-                            style: TextStyle(
-                              color: colors.muted,
-                              fontSize: 9,
-                              fontWeight: FontWeight.w700,
+                          decoration: BoxDecoration(
+                            color: statusColor.withValues(
+                              alpha: isDark ? 0.24 : 0.1,
+                            ),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: statusColor.withValues(
+                                alpha: isDark ? 0.6 : 0.28,
+                              ),
                             ),
                           ),
-                          const Spacer(),
-                          Text(
+                          child: Text(
                             statusLabel,
                             style: TextStyle(
                               color: statusColor,
-                              fontSize: 9,
+                              fontSize: 10,
                               fontWeight: FontWeight.w900,
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ],
                   ),

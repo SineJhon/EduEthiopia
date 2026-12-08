@@ -25,6 +25,7 @@ class RoadmapQuestCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = RoadmapColors.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final strings = RoadmapLocalization(isAmharic);
     final readyCount = dailyQuests.where((quest) {
       final progress = quest.progress(
@@ -42,7 +43,9 @@ class RoadmapQuestCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.card,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: colors.line.withValues(alpha: 0.85)),
+        border: Border.all(
+          color: colors.line.withValues(alpha: isDark ? 0.9 : 0.85),
+        ),
         boxShadow: [
           BoxShadow(
             color: colors.g2.withValues(alpha: 0.035),
@@ -115,18 +118,6 @@ class RoadmapQuestCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 5),
-          Padding(
-            padding: const EdgeInsets.only(left: 54),
-            child: Text(
-              strings.questSubtitle,
-              style: TextStyle(
-                color: colors.muted,
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
           const SizedBox(height: 14),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
@@ -175,6 +166,7 @@ class _QuestRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = RoadmapColors.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final strings = RoadmapLocalization(isAmharic);
     final ready = progress >= quest.target;
     final fraction = (progress / quest.target).clamp(0.0, 1.0);
@@ -196,10 +188,18 @@ class _QuestRow extends StatelessWidget {
                     : ready
                     ? colors.gold
                     : colors.g1)
-                .withValues(alpha: 0.055),
+                .withValues(alpha: isDark ? 0.15 : 0.075),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: accent.withValues(alpha: ready && !claimed ? 0.4 : 0.16),
+          color: accent.withValues(
+            alpha: isDark
+                ? ready && !claimed
+                      ? 0.82
+                      : 0.4
+                : ready && !claimed
+                ? 0.52
+                : 0.24,
+          ),
           width: ready && !claimed ? 1.4 : 1,
         ),
       ),
@@ -209,7 +209,7 @@ class _QuestRow extends StatelessWidget {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.14),
+              color: accent.withValues(alpha: isDark ? 0.28 : 0.16),
               borderRadius: BorderRadius.circular(13),
             ),
             child: RoadmapIcon(name: questIcon, size: 19, color: accent),
