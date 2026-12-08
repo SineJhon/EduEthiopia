@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:collection';
 
+import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,7 +13,9 @@ import '../state/roadmap_state.dart';
 import '../theme/roadmap_colors.dart';
 import '../theme/roadmap_theme_data.dart';
 import '../widgets/roadmap_chapter_list.dart';
+import '../widgets/roadmap_badges_card.dart';
 import '../widgets/roadmap_icon.dart';
+import '../widgets/roadmap_quest_card.dart';
 import '../widgets/roadmap_quiz_sheet.dart';
 import 'roadmap_theme_debug_screen.dart';
 
@@ -35,7 +39,14 @@ class RoadmapScreen extends ConsumerStatefulWidget {
 class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _pulseController;
+  late final ConfettiController _confettiController;
   Timer? _midnightTimer;
+  Timer? _toastTimer;
+  Timer? _floatingXpTimer;
+  OverlayEntry? _toastEntry;
+  OverlayEntry? _floatingXpEntry;
+  final Queue<String> _toastQueue = Queue<String>();
+  bool _toastIsVisible = false;
 
   @override
   void initState() {
@@ -46,6 +57,11 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
         milliseconds: RoadmapUiConstants.pulseAnimationMilliseconds,
       ),
     )..repeat(reverse: true);
+    _confettiController = ConfettiController(
+      duration: const Duration(
+        seconds: RoadmapGameConstants.confettiDurationSeconds,
+      ),
+    );
     _scheduleMidnightRefresh();
   }
 
@@ -63,16 +79,157 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
   @override
   void dispose() {
     _midnightTimer?.cancel();
+    _toastTimer?.cancel();
+    _floatingXpTimer?.cancel();
+    _toastEntry?.remove();
+    _floatingXpEntry?.remove();
     _pulseController.dispose();
+    _confettiController.dispose();
     super.dispose();
   }
 
   bool get _animationsEnabled => !MediaQuery.disableAnimationsOf(context);
 
+  void _queueToast(String message) {
+    _toastQueue.addLast(message);
+    if (!_toastIsVisible) _showNextToast();
+  }
+
+  void _showNextToast() {
+    if (!mounted || _toastQueue.isEmpty) {
+      _toastIsVisible = false;
+      return;
+    }
+    _toastIsVisible = true;
+    final message = _toastQueue.removeFirst();
+    final colors = RoadmapColors.of(context);
+    final entry = OverlayEntry(
+      builder: (overlayContext) => Positioned(
+        top: 0,
+        left: 0,
+        right: 0,
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            child: Center(
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: -54, end: 0),
+                duration: Duration(
+                  milliseconds: _animationsEnabled
+                      ? RoadmapUiConstants.toastEntryMilliseconds
+                      : 0,
+                ),
+                builder: (context, offset, child) => Transform.translate(
+                  offset: Offset(0, offset),
+                  child: child,
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.text,
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.18),
+                          blurRadius: 18,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: Text(
+                      message,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: colors.card,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    _toastEntry = entry;
+    Overlay.of(context, rootOverlay: true).insert(entry);
+    _toastTimer = Timer(
+      const Duration(
+        milliseconds: RoadmapUiConstants.toastDurationMilliseconds,
+      ),
+      () {
+        _toastEntry?.remove();
+        _toastEntry = null;
+        _toastIsVisible = false;
+        _showNextToast();
+      },
+    );
+  }
+
+  void _showFloatingXp(int xp) {
+    if (!_animationsEnabled || xp <= 0) return;
+    _floatingXpTimer?.cancel();
+    _floatingXpEntry?.remove();
+    final colors = RoadmapColors.of(context);
+    final entry = OverlayEntry(
+      builder: (overlayContext) => Positioned(
+        top: MediaQuery.sizeOf(overlayContext).height * 0.42,
+        left: 0,
+        right: 0,
+        child: Center(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(
+              milliseconds: RoadmapUiConstants.floatingXpDurationMilliseconds,
+            ),
+            builder: (context, value, child) => Opacity(
+              opacity: 1 - value,
+              child: Transform.translate(
+                offset: Offset(
+                  0,
+                  -RoadmapUiConstants.floatingXpRiseDistance * value,
+                ),
+                child: child,
+              ),
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: Text(
+                '+$xp XP',
+                style: TextStyle(
+                  color: colors.gold,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w900,
+                  shadows: [Shadow(color: colors.g2, blurRadius: 8)],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    _floatingXpEntry = entry;
+    Overlay.of(context, rootOverlay: true).insert(entry);
+    _floatingXpTimer = Timer(
+      const Duration(
+        milliseconds: RoadmapUiConstants.floatingXpDurationMilliseconds,
+      ),
+      () {
+        _floatingXpEntry?.remove();
+        _floatingXpEntry = null;
+      },
+    );
+  }
+
   void _showComingSoon(String feature) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('$feature · Coming soon')));
+    _queueToast('$feature · Coming soon');
   }
 
   void _openThemeDebug() {
@@ -97,21 +254,58 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
     if (focusBeforeSheet?.canRequestFocus == true) {
       focusBeforeSheet!.requestFocus();
     }
-    if (result != null) _onChapterCollected(result);
+    if (result != null) {
+      final stars = ref
+          .read(roadmapControllerProvider)
+          .asData
+          ?.value
+          .starsByChapter[chapter.id];
+      _onChapterCollected(result, isPerfect: stars == 3);
+    }
   }
 
-  void _onChapterCollected(RoadmapActionResult result) {
+  void _onChapterCollected(
+    RoadmapActionResult result, {
+    required bool isPerfect,
+  }) {
     if (!mounted || !result.success) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            '+${result.xpGained} XP  ·  +${result.gemsGained} gems',
-          ),
-        ),
-      );
+    if (isPerfect ||
+        result.newlyUnlockedBadgeIds.isNotEmpty ||
+        result.leveledUp) {
+      _celebrate();
+    }
+    _queueToast('+${result.xpGained} XP  ·  +${result.gemsGained} gems');
+    _showFloatingXp(result.xpGained);
+    _showBadgeUnlocks(result.newlyUnlockedBadgeIds);
     if (result.leveledUp) _showLevelUp(result.currentLevel);
+  }
+
+  void _showBadgeUnlocks(Set<String> badgeIds) {
+    for (final badgeId in badgeIds) {
+      final badge = roadmapBadges.firstWhere((item) => item.id == badgeId);
+      _queueToast('Badge unlocked: ${badge.title}');
+    }
+  }
+
+  void _handleRewardResult(
+    RoadmapActionResult result,
+    String message, {
+    bool celebrate = false,
+  }) {
+    if (!mounted || !result.success) return;
+    if (celebrate ||
+        result.newlyUnlockedBadgeIds.isNotEmpty ||
+        result.leveledUp) {
+      _celebrate();
+    }
+    _queueToast(message);
+    _showFloatingXp(result.xpGained);
+    _showBadgeUnlocks(result.newlyUnlockedBadgeIds);
+    if (result.leveledUp) _showLevelUp(result.currentLevel);
+  }
+
+  void _celebrate() {
+    if (_animationsEnabled) _confettiController.play();
   }
 
   Future<void> _showLevelUp(int level) {
@@ -182,96 +376,141 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
 
   Widget _buildRoadmap(BuildContext context, RoadmapState state, bool isDark) {
     final colors = RoadmapColors.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back',
-          onPressed: () => Navigator.of(context).maybePop(),
-          icon: const RoadmapIcon(name: RoadmapIconName.back),
-        ),
-        title: const Text(
-          'Roadmap',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-        actions: [
-          _TopStatChip(
-            icon: RoadmapIconName.flame,
-            label: '${state.streak}',
-            color: colors.orange,
-          ),
-          const SizedBox(width: 6),
-          _TopStatChip(
-            icon: RoadmapIconName.gem,
-            label: '${state.gems}',
-            color: colors.cyan,
-          ),
-          IconButton(
-            tooltip: 'Roadmap theme preview',
-            onPressed: _openThemeDebug,
-            icon: const Icon(Icons.palette_outlined),
-          ),
-          IconButton(
-            tooltip: isDark ? 'Switch to light theme' : 'Switch to dark theme',
-            onPressed: () => _toggleTheme(isDark),
-            icon: RoadmapIcon(
-              name: isDark ? RoadmapIconName.sun : RoadmapIconName.moon,
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              tooltip: 'Back',
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const RoadmapIcon(name: RoadmapIconName.back),
             ),
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: RoadmapUiConstants.contentMaxWidth,
+            title: const Text(
+              'Roadmap',
+              style: TextStyle(fontWeight: FontWeight.w800),
             ),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                RoadmapUiConstants.pageHorizontalPadding,
-                8,
-                RoadmapUiConstants.pageHorizontalPadding,
-                RoadmapUiConstants.cardGap,
+            actions: [
+              _TopStatChip(
+                icon: RoadmapIconName.flame,
+                label: '${state.streak}',
+                color: colors.orange,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _HeroCard(state: state, animate: _animationsEnabled),
-                  const SizedBox(height: RoadmapUiConstants.cardGap),
-                  _StreakCard(
-                    state: state,
-                    pulse: _pulseController,
-                    animate: _animationsEnabled,
-                    onClaim: () async {
-                      final result = await ref
-                          .read(roadmapControllerProvider.notifier)
-                          .claimStreak();
-                      if (!context.mounted || !result.success) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Daily reward claimed!')),
-                      );
-                    },
+              const SizedBox(width: 6),
+              _TopStatChip(
+                icon: RoadmapIconName.gem,
+                label: '${state.gems}',
+                color: colors.cyan,
+              ),
+              IconButton(
+                tooltip: 'Roadmap theme preview',
+                onPressed: _openThemeDebug,
+                icon: const Icon(Icons.palette_outlined),
+              ),
+              IconButton(
+                tooltip: isDark
+                    ? 'Switch to light theme'
+                    : 'Switch to dark theme',
+                onPressed: () => _toggleTheme(isDark),
+                icon: RoadmapIcon(
+                  name: isDark ? RoadmapIconName.sun : RoadmapIconName.moon,
+                ),
+              ),
+              const SizedBox(width: 4),
+            ],
+          ),
+          body: SafeArea(
+            top: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: RoadmapUiConstants.contentMaxWidth,
+                ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    RoadmapUiConstants.pageHorizontalPadding,
+                    8,
+                    RoadmapUiConstants.pageHorizontalPadding,
+                    RoadmapUiConstants.cardGap,
                   ),
-                  const SizedBox(height: RoadmapUiConstants.cardGap),
-                  RoadmapChapterList(
-                    state: state,
-                    animate: _animationsEnabled,
-                    onCurrentChapter: _openChapterIntro,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _HeroCard(state: state, animate: _animationsEnabled),
+                      const SizedBox(height: RoadmapUiConstants.cardGap),
+                      _StreakCard(
+                        state: state,
+                        pulse: _pulseController,
+                        animate: _animationsEnabled,
+                        onClaim: () async {
+                          final result = await ref
+                              .read(roadmapControllerProvider.notifier)
+                              .claimStreak();
+                          _handleRewardResult(
+                            result,
+                            'Daily reward claimed!',
+                            celebrate: result.success,
+                          );
+                        },
+                      ),
+                      const SizedBox(height: RoadmapUiConstants.cardGap),
+                      RoadmapChapterList(
+                        state: state,
+                        animate: _animationsEnabled,
+                        onCurrentChapter: _openChapterIntro,
+                        onToast: _queueToast,
+                      ),
+                      const SizedBox(height: RoadmapUiConstants.cardGap),
+                      RoadmapQuestCard(
+                        todayXp: state.todayXp,
+                        todayChaptersDone: state.todayChaptersDone,
+                        claimedQuestIds: state.claimedQuestIds,
+                        onClaim: (questId) async {
+                          final result = await ref
+                              .read(roadmapControllerProvider.notifier)
+                              .claimQuest(questId: questId);
+                          _handleRewardResult(
+                            result,
+                            'Quest reward claimed!',
+                            celebrate: result.success,
+                          );
+                        },
+                      ),
+                      const SizedBox(height: RoadmapUiConstants.cardGap),
+                      RoadmapBadgesCard(
+                        unlockedBadgeIds: state.unlockedBadgeIds,
+                      ),
+                      const SizedBox(height: RoadmapUiConstants.cardGap),
+                    ],
                   ),
-                  const SizedBox(height: RoadmapUiConstants.cardGap),
-                ],
+                ),
               ),
             ),
           ),
+          bottomNavigationBar: _RoadmapNavigation(
+            onSelect: (index) {
+              if (index == 1) return;
+              _showComingSoon(
+                const ['Home', 'Roadmap', 'Ranks', 'Profile'][index],
+              );
+            },
+          ),
         ),
-      ),
-      bottomNavigationBar: _RoadmapNavigation(
-        onSelect: (index) {
-          if (index == 1) return;
-          _showComingSoon(const ['Home', 'Roadmap', 'Ranks', 'Profile'][index]);
-        },
-      ),
+        if (_animationsEnabled)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ConfettiWidget(
+                confettiController: _confettiController,
+                blastDirectionality: BlastDirectionality.explosive,
+                shouldLoop: false,
+                emissionFrequency:
+                    RoadmapGameConstants.confettiEmissionFrequency,
+                numberOfParticles: RoadmapGameConstants.confettiParticleCount,
+                colors: [colors.g1, colors.gold, colors.orange, colors.cyan],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

@@ -8,6 +8,9 @@ abstract final class RoadmapGameConstants {
   static const int streakGemReward = 5;
   static const int answerRevealMilliseconds = 450;
   static const int starStaggerMilliseconds = 200;
+  static const int confettiDurationSeconds = 2;
+  static const int confettiParticleCount = 18;
+  static const double confettiEmissionFrequency = 0.04;
 }
 
 /// Shared layout and motion values for the roadmap widgets.
@@ -21,8 +24,13 @@ abstract final class RoadmapUiConstants {
   static const double navigationHeight = 68;
   static const double chapterBadgeSize = 56;
   static const double chapterConnectorHeight = 22;
+  static const double badgeCircleSize = 58;
   static const int ringAnimationMilliseconds = 650;
   static const int pulseAnimationMilliseconds = 1100;
   static const int answerShakeMilliseconds = 320;
   static const double answerShakeDistance = 5;
+  static const int toastDurationMilliseconds = 2200;
+  static const int toastEntryMilliseconds = 240;
+  static const int floatingXpDurationMilliseconds = 1200;
+  static const double floatingXpRiseDistance = 48;
 }

@@ -26,6 +26,7 @@ void main() {
                 state: state,
                 animate: false,
                 onCurrentChapter: (chapter) => selected = chapter,
+                onToast: (_) {},
               ),
             ),
           ),

@@ -15,12 +15,14 @@ class RoadmapChapterList extends StatelessWidget {
     required this.state,
     required this.animate,
     required this.onCurrentChapter,
+    required this.onToast,
     super.key,
   });
 
   final RoadmapState state;
   final bool animate;
   final ValueChanged<RoadmapChapter> onCurrentChapter;
+  final ValueChanged<String> onToast;
 
   @override
   Widget build(BuildContext context) {
@@ -111,14 +113,14 @@ class RoadmapChapterList extends StatelessWidget {
                 );
                 switch (chapterState) {
                   case ChapterProgressState.done:
-                    _showToast(context, 'Chapter completed');
+                    onToast('Chapter completed');
                     break;
                   case ChapterProgressState.now:
                     onCurrentChapter(roadmapChapters[index]);
                     break;
                   case ChapterProgressState.locked:
                     HapticFeedback.selectionClick();
-                    _showToast(context, 'Finish the previous chapter first');
+                    onToast('Finish the previous chapter first');
                     break;
                 }
               },
@@ -127,12 +129,6 @@ class RoadmapChapterList extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  void _showToast(BuildContext context, String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
   }
 }
 
