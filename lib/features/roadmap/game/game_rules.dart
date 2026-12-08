@@ -58,12 +58,15 @@ QuizScore quizScoreForWrongAnswers(int wrongAnswers) {
       : wrongAnswers == 1
       ? 2
       : 1;
-  return QuizScore(
-    stars: stars,
-    xpReward:
-        RoadmapGameConstants.quizBaseXp +
-        RoadmapGameConstants.quizXpPerStar * stars,
-  );
+  return QuizScore(stars: stars, xpReward: quizXpForStars(stars));
+}
+
+int quizXpForStars(int stars) {
+  if (stars < 1 || stars > 3) {
+    throw ArgumentError.value(stars, 'stars', 'Must be between 1 and 3.');
+  }
+  return RoadmapGameConstants.quizBaseXp +
+      RoadmapGameConstants.quizXpPerStar * stars;
 }
 
 DateTime localCalendarDate(DateTime date) {
