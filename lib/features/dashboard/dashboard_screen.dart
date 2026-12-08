@@ -150,7 +150,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? Theme.of(context).scaffoldBackgroundColor
+          : const Color(0xFFEEF3EE),
       key: _scaffoldKey,
       drawer: AppDrawer(
         isAmharic: _isAmharic,
@@ -182,10 +184,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.36),
+              color: Colors.black.withValues(alpha: 0.26),
               blurRadius: 18,
-              spreadRadius: 1,
-              offset: const Offset(0, 8),
+              offset: const Offset(0, 7),
             ),
           ],
         ),
@@ -194,9 +195,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
           onPressed: _openAiAssistant,
           backgroundColor: colorScheme.primary,
           foregroundColor: colorScheme.onPrimary,
-          elevation: 12,
-          focusElevation: 14,
-          hoverElevation: 14,
+          elevation: 4,
+          focusElevation: 5,
+          hoverElevation: 5,
           icon: const Icon(Icons.auto_awesome_rounded, size: 22),
           label: Text(strings.aiAssistant),
         ),
@@ -215,14 +216,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     right: 0,
                     child: Container(
                       height: 290,
-                      color: const Color(0xFF0B8D5B).withValues(alpha: 0.72),
+                      color: const Color(0xFF0B8D5B).withValues(alpha: 0.68),
                     ),
                   ),
                   Positioned(
                     top: 0,
                     left: 0,
                     right: 0,
-                    child: Container(height: 72, color: Colors.white),
+                    child: Container(height: 72, color: colorScheme.surface),
                   ),
                   Positioned(
                     top: 0,
@@ -230,7 +231,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     right: 0,
                     child: ClipPath(
                       clipper: _DashboardWhiteArcClipper(),
-                      child: Container(height: 290, color: Colors.white),
+                      child: Container(height: 290, color: colorScheme.surface),
                     ),
                   ),
                   Padding(
@@ -276,7 +277,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 50, 16, 100),
+                padding: const EdgeInsets.fromLTRB(16, 34, 16, 100),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 560),
@@ -367,14 +368,14 @@ String _localizedCategory(String category, bool isAmharic) {
 class _DashboardWhiteArcClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) => Path()
-    ..moveTo(0, size.height - 12)
+    ..moveTo(0, size.height - 8)
     ..cubicTo(
-      size.width * 0.14,
-      size.height - 154,
-      size.width * 0.86,
-      size.height - 154,
+      size.width * 0.09,
+      size.height - 110,
+      size.width * 0.91,
+      size.height - 110,
       size.width,
-      size.height - 12,
+      size.height - 8,
     )
     ..lineTo(size.width, size.height)
     ..lineTo(0, size.height)
@@ -404,13 +405,16 @@ class _ProfileBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final headerForeground = Theme.of(context).brightness == Brightness.dark
+        ? Colors.white
+        : AppColors.primaryText;
 
     return Row(
       children: [
         IconButton(
           tooltip: isAmharic ? 'ምናሌ' : 'Menu',
           onPressed: onMenuTap,
-          style: IconButton.styleFrom(foregroundColor: AppColors.primaryText),
+          style: IconButton.styleFrom(foregroundColor: headerForeground),
           icon: const Icon(Icons.menu_rounded),
         ),
         CircleAvatar(
@@ -434,11 +438,11 @@ class _ProfileBadge extends StatelessWidget {
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w900,
-              color: AppColors.primaryText,
+              color: headerForeground,
             ),
           ),
         ),
-        const ThemeToggle(foregroundColor: AppColors.primaryText),
+        ThemeToggle(foregroundColor: headerForeground),
         LanguageToggle(
           compact: true,
           isAmharic: isAmharic,
@@ -641,14 +645,14 @@ class _StudyPassCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(26),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.68 : 0.56),
-              blurRadius: 38,
-              offset: const Offset(0, 20),
+              color: Colors.black.withValues(alpha: isDark ? 0.32 : 0.18),
+              blurRadius: 24,
+              offset: const Offset(0, 12),
             ),
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.44 : 0.34),
-              blurRadius: 10,
-              offset: const Offset(0, 6),
+              color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.10),
+              blurRadius: 8,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
@@ -981,7 +985,7 @@ class _CategoryGrid extends StatelessWidget {
       _StudyCardData(
         title: isAmharic ? 'የአውታር ሕጂ' : 'Mind Map',
         subtitle: isAmharic ? 'የትምህርቶችን መዋቅርያ' : 'Visualize study topics',
-        icon: Icons.account_tree_rounded,
+        icon: Icons.route_rounded,
         color: const Color(0xFF356B9A),
         onTap: () => slideFadePush<void>(
           context,
@@ -1041,7 +1045,7 @@ class _CategoryGrid extends StatelessWidget {
         title: isAmharic ? 'የCOC ፈተናዎች' : 'COC Exams',
         subtitle: isAmharic ? 'ጤና እና ሕግ' : 'Health and Law',
         icon: Icons.workspace_premium_rounded,
-        color: const Color(0xFFE3AF16),
+        color: const Color(0xFFA87800),
         onTap: () => onModuleTap(LearningModule.coc),
       ),
     ];
@@ -1064,7 +1068,7 @@ class _CategoryGrid extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        const spacing = 12.0;
+        const spacing = 10.0;
         final cardWidth = (constraints.maxWidth - spacing * 2) / 3;
         if (cardWidth <= 0) return const SizedBox.shrink();
 
@@ -1094,7 +1098,7 @@ class _CategoryGrid extends StatelessWidget {
           .map(
             (card) => SizedBox(
               width: cardWidth,
-              height: horizontal ? 92 : 132,
+              height: horizontal ? 92 : 124,
               child: _StudyCard(
                 data: card,
                 horizontal: horizontal,
@@ -1154,8 +1158,8 @@ class _StudyCardState extends State<_StudyCard> {
       borderRadius: radius,
       side: BorderSide(
         color: isDark
-            ? data.color.withValues(alpha: 0.28)
-            : data.color.withValues(alpha: 0.2),
+            ? colorScheme.outlineVariant
+            : colorScheme.outlineVariant.withValues(alpha: 0.75),
       ),
     );
 
@@ -1163,9 +1167,9 @@ class _StudyCardState extends State<_StudyCard> {
       clipBehavior: Clip.none,
       children: [
         Positioned(
-          left: 2,
-          right: 2,
-          top: 10,
+          left: 3,
+          right: 3,
+          top: 5,
           bottom: 0,
           child: DecoratedBox(
             decoration: BoxDecoration(
@@ -1173,10 +1177,9 @@ class _StudyCardState extends State<_StudyCard> {
               borderRadius: BorderRadius.circular(20),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.65 : 0.48),
-                  blurRadius: 26,
-                  spreadRadius: 1,
-                  offset: const Offset(0, 14),
+                  color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.10),
+                  blurRadius: 12,
+                  offset: const Offset(0, 5),
                 ),
               ],
             ),
@@ -1191,8 +1194,8 @@ class _StudyCardState extends State<_StudyCard> {
           bottom: _isPressed ? 1 : 12,
           child: Material(
             color: colorScheme.surface,
-            elevation: _isPressed ? 0 : 14,
-            shadowColor: Colors.black.withValues(alpha: 0.50),
+            elevation: _isPressed ? 0 : 2,
+            shadowColor: Colors.black.withValues(alpha: 0.12),
             shape: shape,
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -1273,13 +1276,13 @@ class _StudyCardState extends State<_StudyCard> {
       height: compact ? 44 : 56,
       decoration: BoxDecoration(
         color: isDark
-            ? Color.lerp(colorScheme.surfaceContainer, data.color, 0.20)!
-            : data.color.withValues(alpha: 0.16),
+            ? Color.lerp(colorScheme.surfaceContainer, data.color, 0.28)!
+            : data.color.withValues(alpha: 0.28),
         borderRadius: BorderRadius.circular(compact ? 15 : 19),
         border: Border.all(
           color: isDark
-              ? data.color.withValues(alpha: 0.32)
-              : data.color.withValues(alpha: 0.18),
+              ? data.color.withValues(alpha: 0.42)
+              : data.color.withValues(alpha: 0.38),
         ),
         boxShadow: [
           BoxShadow(
@@ -1294,7 +1297,7 @@ class _StudyCardState extends State<_StudyCard> {
         color: isDark
             ? Color.lerp(data.color, Colors.white, 0.42)!
             : data.color,
-        size: compact ? 28 : 36,
+        size: compact ? 30 : 36,
       ),
     );
   }
@@ -1310,7 +1313,7 @@ class _StudyCardState extends State<_StudyCard> {
       decoration: BoxDecoration(
         color: isDark
             ? Color.lerp(colorScheme.surfaceContainer, data.color, 0.16)!
-            : data.color.withValues(alpha: 0.09),
+            : data.color.withValues(alpha: 0.16),
         shape: BoxShape.circle,
       ),
       child: Icon(
@@ -1335,7 +1338,8 @@ class _StudyCardState extends State<_StudyCard> {
         style: TextStyle(
           color: colorScheme.onSurface,
           fontWeight: FontWeight.w900,
-          fontSize: compact ? 16 : 17,
+          fontSize: compact ? 14 : 17,
+          height: 1.15,
           letterSpacing: -0.2,
         ),
       ),
