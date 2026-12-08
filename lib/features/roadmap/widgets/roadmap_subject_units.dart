@@ -432,10 +432,6 @@ class _RoadmapSubjectUnitsState extends State<RoadmapSubjectUnits> {
                         fontWeight: FontWeight.w900,
                       ),
                     ),
-                    Text(
-                      '${widget.department} · ${_subjects.length} ${strings.subjectsAvailable}',
-                      style: TextStyle(color: colors.muted, fontSize: 11),
-                    ),
                   ],
                 ),
               ),
@@ -501,43 +497,7 @@ class _RoadmapSubjectUnitsState extends State<RoadmapSubjectUnits> {
               ),
             ),
           ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  subject ?? strings.subjectUnits,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: colors.text,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              if (subject != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.g1.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Text(
-                    '${subjectNodes.length} ${strings.checkpointsAvailable}',
-                    style: TextStyle(
-                      color: colors.g1,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           if (_loadError != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),

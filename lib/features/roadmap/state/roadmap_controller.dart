@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/course_catalog.dart';
 import '../game/chapters.dart';
 import '../game/constants.dart';
 import '../game/game_rules.dart';
@@ -11,6 +12,24 @@ import 'roadmap_state.dart';
 final roadmapClockProvider = Provider<DateTime Function()>(
   (ref) => DateTime.now,
 );
+
+final roadmapDepartmentSelectionProvider =
+    NotifierProvider<RoadmapDepartmentSelection, String>(
+      RoadmapDepartmentSelection.new,
+    );
+
+class RoadmapDepartmentSelection extends Notifier<String> {
+  @override
+  String build() => 'Freshman';
+
+  void select(String department) {
+    if (!courseSubjectsByDepartment.containsKey(department) ||
+        state == department) {
+      return;
+    }
+    state = department;
+  }
+}
 
 final roadmapControllerProvider =
     AsyncNotifierProvider<RoadmapController, RoadmapState>(
@@ -38,14 +57,20 @@ class RoadmapActionResult {
 }
 
 class RoadmapController extends AsyncNotifier<RoadmapState> {
+  String _activeDepartment = 'Freshman';
+
   @override
   Future<RoadmapState> build() async {
+    final department = ref.watch(roadmapDepartmentSelectionProvider);
+    _activeDepartment = department;
     final now = ref.read(roadmapClockProvider)();
     RoadmapState loaded;
     var shouldPersist = false;
     try {
       final preferences = await SharedPreferences.getInstance();
-      final raw = preferences.getString(roadmapStateStorageKey);
+      final raw = preferences.getString(
+        roadmapStateStorageKeyForDepartment(department),
+      );
       if (raw == null) {
         final legacyTheme = preferences.getString('roadmap_theme_override_v1');
         loaded = RoadmapState.initial(now: now).copyWith(
@@ -70,7 +95,7 @@ class RoadmapController extends AsyncNotifier<RoadmapState> {
 
     final normalized = _forLocalDate(loaded, now);
     if (shouldPersist || !identical(normalized, loaded)) {
-      await _persist(normalized);
+      await _persist(normalized, department: department);
     }
     return normalized;
   }
@@ -235,11 +260,11 @@ class RoadmapController extends AsyncNotifier<RoadmapState> {
     await _persist(next);
   }
 
-  Future<void> _persist(RoadmapState value) async {
+  Future<void> _persist(RoadmapState value, {String? department}) async {
     try {
       final preferences = await SharedPreferences.getInstance();
       await preferences.setString(
-        roadmapStateStorageKey,
+        roadmapStateStorageKeyForDepartment(department ?? _activeDepartment),
         jsonEncode(value.toJson()),
       );
     } catch (_) {

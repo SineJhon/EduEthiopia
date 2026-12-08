@@ -4,6 +4,16 @@ import '../game/game_rules.dart';
 const roadmapStateVersion = 1;
 const roadmapStateStorageKey = 'roadmap_game_state_v1';
 
+String roadmapStateStorageKeyForDepartment(String department) {
+  if (department == 'Freshman') return roadmapStateStorageKey;
+  final slug = department
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+      .replaceAll(RegExp(r'^_|_$'), '');
+  return '${roadmapStateStorageKey}_$slug';
+}
+
 enum RoadmapThemePreference { system, light, dark }
 
 /// Immutable snapshot of all persisted roadmap progress.

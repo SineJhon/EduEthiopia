@@ -5,6 +5,7 @@ import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/course_catalog.dart';
 import '../../../core/widgets/language_toggle.dart';
 import '../game/chapters.dart';
 import '../game/constants.dart';
@@ -48,12 +49,20 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
   final Queue<String> _toastQueue = Queue<String>();
   bool _toastIsVisible = false;
   bool _isAmharic = false;
+  String? _selectedDepartment;
   int _selectedNavIndex = 0;
 
   @override
   void initState() {
     super.initState();
     _isAmharic = widget.isAmharic;
+    _selectedDepartment =
+        courseSubjectsByDepartment.containsKey(widget.category)
+        ? widget.category
+        : 'Freshman';
+    ref
+        .read(roadmapDepartmentSelectionProvider.notifier)
+        .select(_activeDepartment);
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(
@@ -61,6 +70,44 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
       ),
     )..repeat(reverse: true);
     _scheduleMidnightRefresh();
+  }
+
+  @override
+  void didUpdateWidget(covariant RoadmapScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.category != widget.category &&
+        courseSubjectsByDepartment.containsKey(widget.category)) {
+      _selectDepartment(widget.category);
+    }
+  }
+
+  void _selectDepartment(String department) {
+    if (!courseSubjectsByDepartment.containsKey(department) ||
+        department == _activeDepartment) {
+      return;
+    }
+    setState(() => _selectedDepartment = department);
+    ref.read(roadmapDepartmentSelectionProvider.notifier).select(department);
+  }
+
+  String get _activeDepartment =>
+      _selectedDepartment ??
+      (courseSubjectsByDepartment.containsKey(widget.category)
+          ? widget.category
+          : 'Freshman');
+
+  String _departmentLabel(String department) {
+    if (!_isAmharic) return department;
+    return switch (department) {
+      'Pre-Engineering' => 'ፕሪ-ኢንጂነሪንግ',
+      'Others' => 'ሌሎች',
+      _ => 'ፍሬሽማን',
+    };
+  }
+
+  String _departmentShortLabel(String department) {
+    if (_isAmharic) return _departmentLabel(department);
+    return department == 'Pre-Engineering' ? 'Pre-Eng.' : department;
   }
 
   ConfettiController get _confetti =>
@@ -527,6 +574,20 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (_selectedDepartment == null) {
+      _selectedDepartment =
+          courseSubjectsByDepartment.containsKey(widget.category)
+          ? widget.category
+          : 'Freshman';
+      final department = _selectedDepartment!;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref
+              .read(roadmapDepartmentSelectionProvider.notifier)
+              .select(department);
+        }
+      });
+    }
     final asyncState = ref.watch(roadmapControllerProvider);
     final stored = asyncState.asData?.value;
     final preference = stored?.themePreference ?? RoadmapThemePreference.system;
@@ -574,11 +635,74 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
               onPressed: () => Navigator.of(context).maybePop(),
               icon: const RoadmapIcon(name: RoadmapIconName.back),
             ),
-            title: Text(
-              _selectedNavIndex == 0
-                  ? RoadmapLocalization(_isAmharic).home
-                  : RoadmapLocalization(_isAmharic).title,
-              style: const TextStyle(fontWeight: FontWeight.w800),
+            title: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    _selectedNavIndex == 0
+                        ? RoadmapLocalization(_isAmharic).home
+                        : RoadmapLocalization(_isAmharic).title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                const SizedBox(width: 7),
+                PopupMenuButton<String>(
+                  tooltip: _isAmharic ? 'ዲፓርትመንት ይቀይሩ' : 'Change department',
+                  initialValue: _activeDepartment,
+                  onSelected: _selectDepartment,
+                  itemBuilder: (context) => [
+                    for (final department in courseSubjectsByDepartment.keys)
+                      PopupMenuItem<String>(
+                        value: department,
+                        child: Row(
+                          children: [
+                            Expanded(child: Text(_departmentLabel(department))),
+                            if (department == _activeDepartment)
+                              const Icon(Icons.check_rounded, size: 18),
+                          ],
+                        ),
+                      ),
+                  ],
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 132),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.school_rounded,
+                          size: 15,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            _departmentShortLabel(_activeDepartment),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        const Icon(Icons.keyboard_arrow_down_rounded, size: 17),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
             actions: [
               LanguageToggle(
@@ -651,7 +775,8 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
                           RoadmapUiConstants.cardGap,
                         ),
                         child: RoadmapSubjectUnits(
-                          department: widget.category,
+                          key: ValueKey(_activeDepartment),
+                          department: _activeDepartment,
                           isAmharic: _isAmharic,
                         ),
                       ),
