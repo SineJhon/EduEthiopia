@@ -6,6 +6,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 
 import '../../core/localization/app_strings.dart';
 import '../../core/services/local_user_session_store.dart';
+import '../../core/services/backend_api.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/animated/animated_widgets.dart';
 import '../../core/widgets/language_toggle.dart';
@@ -34,29 +35,16 @@ class _AuthScreenState extends State<AuthScreen>
   final _emailController = TextEditingController();
   final _fullNameController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
   bool _isSignUp = false;
   bool _obscurePassword = true;
   late bool _isAmharic;
   String? _selectedUniversity;
   bool _submitting = false;
-
-  static const universities = [
-    'Addis Ababa University',
-    'Addis Ababa Science and Technology University',
-    'Adama Science and Technology University',
-    'Arba Minch University',
-    'Bahir Dar University',
-    'Dilla University',
-    'Dire Dawa University',
-    'Haramaya University',
-    'Hawassa University',
-    'Jimma University',
-    'Kotebe Metropolitan University',
-    'Mekelle University',
-    'Wollo University',
-    'Wolkite University',
-    'University of Gondar',
-  ];
+  bool _loadingUniversities = true;
+  bool _universityLoadFailed = false;
+  bool _emailInteracted = false;
+  List<String> _universities = const [];
 
   late final AnimationController _modeController;
   late final Animation<double> _modeFade;
@@ -65,6 +53,7 @@ class _AuthScreenState extends State<AuthScreen>
   void initState() {
     super.initState();
     _isAmharic = widget.isAmharic;
+    _loadUniversities();
     _modeController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 500),
@@ -82,7 +71,32 @@ class _AuthScreenState extends State<AuthScreen>
     _emailController.dispose();
     _fullNameController.dispose();
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadUniversities() async {
+    if (mounted) setState(() => _loadingUniversities = true);
+    try {
+      final values = await BackendApi.instance.getUniversities();
+      if (!mounted) return;
+      setState(() {
+        _universities = values;
+        _loadingUniversities = false;
+        _universityLoadFailed = false;
+        if (_selectedUniversity != null &&
+            !_universities.contains(_selectedUniversity)) {
+          _selectedUniversity = null;
+        }
+      });
+    } on Exception {
+      if (!mounted) return;
+      setState(() {
+        _universities = const [];
+        _loadingUniversities = false;
+        _universityLoadFailed = true;
+      });
+    }
   }
 
   void _toggleMode(bool isSignUp) {
@@ -91,6 +105,7 @@ class _AuthScreenState extends State<AuthScreen>
       setState(() {
         _isSignUp = isSignUp;
         _selectedUniversity = null;
+        _confirmPasswordController.clear();
       });
       _formKey.currentState?.reset();
       _modeController.forward();
@@ -98,53 +113,75 @@ class _AuthScreenState extends State<AuthScreen>
   }
 
   Future<void> _submit(AppStrings strings) async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() => _submitting = true);
-    await Future<void>.delayed(const Duration(milliseconds: 350));
-
-    final email = _emailController.text.trim();
-    final previousSession = await LocalUserSessionStore.instance.read();
-    final sameAccount =
-        previousSession?.email.toLowerCase() == email.toLowerCase();
-    final profile = LocalUserSession(
-      name: _isSignUp
-          ? _fullNameController.text.trim()
-          : (sameAccount ? previousSession!.name : email.split('@').first),
-      university: _isSignUp
-          ? _selectedUniversity
-          : (sameAccount ? previousSession!.university : null),
-      email: email,
-      isSignedIn: true,
-    );
-
-    try {
-      await LocalUserSessionStore.instance.write(profile);
-    } on Exception {
-      if (!mounted) return;
-      setState(() => _submitting = false);
+    if (_submitting) return;
+    if (_isSignUp && (_loadingUniversities || _universities.isEmpty)) {
       AppNotification.show(
         context,
         message: _isAmharic
-            ? 'የመግቢያ መረጃውን በመሣሪያው ላይ ማስቀመጥ አልተቻለም።'
-            : 'Could not save your session on this device.',
+            ? strings.invalidUniversity
+            : 'University choices are unavailable. Retry loading them first.',
         type: AppNotificationType.error,
       );
       return;
     }
-
-    if (!mounted) return;
-    setState(() => _submitting = false);
-    slideFadePushReplacement<void>(
-      context,
-      (_) => DashboardScreen(
-        isAmharic: _isAmharic,
-        onLanguageChanged: widget.onLanguageChanged,
-        onSignedOut: widget.onSignedOut,
-        userName: profile.name,
-        university: profile.university,
-        userEmail: profile.email,
-      ),
-    );
+    _emailController.text = _emailController.text.trim();
+    if (!_formKey.currentState!.validate()) return;
+    if (_isSignUp &&
+        _passwordController.text != _confirmPasswordController.text) {
+      AppNotification.show(
+        context,
+        message: _isAmharic ? 'የይለፍ ቃሎች አይዛመዱም።' : 'Passwords do not match.',
+        type: AppNotificationType.error,
+      );
+      return;
+    }
+    setState(() => _submitting = true);
+    try {
+      if (_isSignUp) {
+        final requiresConfirmation = await BackendApi.instance.signUp(
+          name: _fullNameController.text.trim(),
+          email: _emailController.text.trim(),
+          university: _selectedUniversity ?? '',
+          password: _passwordController.text,
+        );
+        if (requiresConfirmation) {
+          if (!mounted) return;
+          setState(() => _submitting = false);
+          AppNotification.show(
+            context,
+            message: _isAmharic ? '?????? ?????? ??? ???????? ????' : 'Check your email to confirm your account, then sign in here.',
+            type: AppNotificationType.success,
+          );
+          return;
+        }
+      }
+      final profile = await BackendApi.instance.signIn(
+        _emailController.text.trim(),
+        _passwordController.text,
+      );
+      await LocalUserSessionStore.instance.write(profile);
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      slideFadePushReplacement<void>(
+        context,
+        (_) => DashboardScreen(
+          isAmharic: _isAmharic,
+          onLanguageChanged: widget.onLanguageChanged,
+          onSignedOut: widget.onSignedOut,
+          userName: profile.name,
+          university: profile.university,
+          userEmail: profile.email,
+        ),
+      );
+    } on Exception catch (error) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      AppNotification.show(
+        context,
+        message: BackendApi.instance.authErrorMessage(error),
+        type: AppNotificationType.error,
+      );
+    }
   }
 
   @override
@@ -382,9 +419,20 @@ class _AuthScreenState extends State<AuthScreen>
                                       textInputAction: TextInputAction.next,
                                       label: strings.email,
                                       icon: Icons.email_outlined,
+                                      autovalidateMode: _emailInteracted
+                                          ? AutovalidateMode.onUserInteraction
+                                          : AutovalidateMode.disabled,
+                                      onChanged: (_) {
+                                        if (!_emailInteracted) {
+                                          setState(
+                                            () => _emailInteracted = true,
+                                          );
+                                        }
+                                      },
                                       validator: (value) {
-                                        if (value == null ||
-                                            !value.contains('@')) {
+                                        if (!RegExp(
+                                          r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$',
+                                        ).hasMatch(value?.trim() ?? '')) {
                                           return strings.invalidEmail;
                                         }
                                         return null;
@@ -400,6 +448,10 @@ class _AuthScreenState extends State<AuthScreen>
                                       onFieldSubmitted: (_) => _submit(strings),
                                       label: strings.password,
                                       icon: Icons.lock_outline_rounded,
+                                      onChanged: (_) {
+                                        setState(() {});
+                                        _formKey.currentState?.validate();
+                                      },
                                       suffixIcon: IconButton(
                                         tooltip: _obscurePassword
                                             ? 'Show password'
@@ -415,23 +467,78 @@ class _AuthScreenState extends State<AuthScreen>
                                         ),
                                       ),
                                       validator: (value) {
-                                        if (value == null || value.length < 8) {
+                                        if (value == null || value.isEmpty) {
+                                          return _isAmharic
+                                              ? strings.invalidPassword
+                                              : 'Enter your password.';
+                                        }
+                                        if (_isSignUp && value.length < 10) {
                                           return strings.invalidPassword;
                                         }
                                         return null;
                                       },
                                     ),
+                                    if (_isSignUp) ...[
+                                      const SizedBox(height: 8),
+                                      _buildPasswordRequirements(),
+                                    ],
+                                    if (_isSignUp) ...[
+                                      const SizedBox(height: 14),
+                                      _buildTextField(
+                                        controller: _confirmPasswordController,
+                                        obscureText: true,
+                                        label: _isAmharic
+                                            ? 'የይለፍ ቃል ያረጋግጡ'
+                                            : 'Confirm password',
+                                        icon: Icons.lock_outline_rounded,
+                                        validator: (value) =>
+                                            value == null || value.isEmpty
+                                            ? (_isAmharic
+                                                  ? 'እባክዎ የይለፍ ቃሉን ያረጋግጡ'
+                                                  : 'Please confirm your password')
+                                            : value != _passwordController.text
+                                            ? 'Passwords do not match.'
+                                            : null,
+                                      ),
+                                    ],
                                     if (!_isSignUp) ...[
                                       const SizedBox(height: 12),
                                       Align(
                                         alignment: Alignment.centerRight,
                                         child: MagneticTextButton(
                                           label: strings.forgotPassword,
-                                          onPressed: () {
-                                            AppNotification.show(
-                                              context,
-                                              message: strings.recoveryNotice,
-                                            );
+                                          onPressed: () async {
+                                            final email = _emailController.text
+                                                .trim();
+                                            if (!RegExp(
+                                              r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$',
+                                            ).hasMatch(email)) {
+                                              AppNotification.show(
+                                                context,
+                                                message: _isAmharic
+                                                    ? 'እባክዎ መጀመሪያ ኢሜይልዎን ያስገቡ።'
+                                                    : 'Enter your email address first.',
+                                              );
+                                              return;
+                                            }
+                                            try {
+                                              final message = await BackendApi
+                                                  .instance
+                                                  .requestPasswordReset(email);
+                                              if (!context.mounted) return;
+                                              AppNotification.show(
+                                                context,
+                                                message: message,
+                                              );
+                                            } on Exception catch (error) {
+                                              if (!context.mounted) return;
+                                              AppNotification.show(
+                                                context,
+                                                message: BackendApi.instance
+                                                    .authErrorMessage(error),
+                                                type: AppNotificationType.error,
+                                              );
+                                            }
                                           },
                                           color: AppColors.burgundy,
                                         ),
@@ -450,10 +557,19 @@ class _AuthScreenState extends State<AuthScreen>
                                                 ? strings.signupAction
                                                 : strings.loginAction),
                                       height: 54,
-                                      icon: const Icon(
-                                        Icons.arrow_forward_rounded,
-                                        size: 20,
-                                      ),
+                                      icon: _submitting
+                                          ? const SizedBox(
+                                              width: 20,
+                                              height: 20,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: Colors.white,
+                                              ),
+                                            )
+                                          : const Icon(
+                                              Icons.arrow_forward_rounded,
+                                              size: 20,
+                                            ),
                                       duration: 500,
                                       delay: 50,
                                     ),
@@ -495,6 +611,8 @@ class _AuthScreenState extends State<AuthScreen>
     TextInputType? keyboardType,
     TextInputAction? textInputAction,
     void Function(String)? onFieldSubmitted,
+    void Function(String)? onChanged,
+    AutovalidateMode autovalidateMode = AutovalidateMode.onUserInteraction,
     bool obscureText = false,
     Widget? suffixIcon,
   }) {
@@ -503,6 +621,7 @@ class _AuthScreenState extends State<AuthScreen>
       keyboardType: keyboardType,
       textInputAction: textInputAction,
       onFieldSubmitted: onFieldSubmitted,
+      onChanged: onChanged,
       obscureText: obscureText,
       decoration: InputDecoration(
         labelText: label,
@@ -513,41 +632,161 @@ class _AuthScreenState extends State<AuthScreen>
         suffixIcon: suffixIcon,
       ),
       validator: validator,
+      autovalidateMode: autovalidateMode,
     );
   }
 
   Widget _buildUniversityDropdown(AppStrings strings) {
-    return DropdownButtonFormField<String>(
-      key: ValueKey(_selectedUniversity),
+    if (_loadingUniversities) {
+      return InputDecorator(
+        decoration: InputDecoration(
+          labelText: strings.university,
+          prefixIcon: const Icon(Icons.account_balance_outlined),
+        ),
+        child: const LinearProgressIndicator(),
+      );
+    }
+    if (_universities.isEmpty) {
+      return InputDecorator(
+        decoration: InputDecoration(
+          labelText: strings.university,
+          prefixIcon: const Icon(Icons.account_balance_outlined),
+        ),
+        child: TextButton.icon(
+          onPressed: _loadUniversities,
+          icon: const Icon(Icons.refresh),
+          label: Text(
+            _universityLoadFailed
+                ? 'Could not load universities. Tap to retry.'
+                : 'No universities are available right now.',
+          ),
+        ),
+      );
+    }
+    return FormField<String>(
       initialValue: _selectedUniversity,
-      isExpanded: true,
-      menuMaxHeight: 260,
-      icon: const Icon(Icons.keyboard_arrow_down_rounded),
-      decoration: InputDecoration(
-        labelText: strings.university,
-        prefixIcon: Icon(
-          Icons.account_balance_outlined,
-          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.8),
+      validator: (value) => value == null ? strings.invalidUniversity : null,
+      builder: (field) => InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () async {
+          final selected = await showModalBottomSheet<String>(
+            context: context,
+            isScrollControlled: true,
+            builder: (_) => _UniversityPicker(universities: _universities),
+          );
+          if (selected != null) {
+            setState(() => _selectedUniversity = selected);
+            field.didChange(selected);
+          }
+        },
+        child: InputDecorator(
+          decoration: InputDecoration(
+            labelText: strings.university,
+            prefixIcon: const Icon(Icons.account_balance_outlined),
+            errorText: field.errorText,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _selectedUniversity ?? strings.universityHint,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const Icon(Icons.search_rounded),
+            ],
+          ),
         ),
       ),
-      hint: Text(strings.universityHint),
-      items: universities
-          .map(
-            (university) => DropdownMenuItem(
-              value: university,
-              child: Text(
-                university,
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
+    );
+  }
+
+  Widget _buildPasswordRequirements() {
+    final password = _passwordController.text;
+    final checks = <(String, bool)>[
+      ('At least 10 characters', password.length >= 10),
+    ];
+    final strength = password.isEmpty || password.length < 6
+        ? 'Weak'
+        : password.length < 10
+        ? 'Fair'
+        : 'Good';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Password strength: $strength',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        ...checks.map(
+          (check) => Row(
+            children: [
+              Icon(
+                check.$2 ? Icons.check_circle : Icons.circle_outlined,
+                size: 16,
+                color: check.$2
+                    ? Colors.green
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
               ),
-            ),
-          )
-          .toList(),
-      onChanged: (value) => setState(() => _selectedUniversity = value),
-      validator: (value) {
-        if (value == null) return strings.invalidUniversity;
-        return null;
-      },
+              const SizedBox(width: 8),
+              Text(check.$1, style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _UniversityPicker extends StatefulWidget {
+  const _UniversityPicker({required this.universities});
+  final List<String> universities;
+  @override
+  State<_UniversityPicker> createState() => _UniversityPickerState();
+}
+
+class _UniversityPickerState extends State<_UniversityPicker> {
+  String _query = '';
+  @override
+  Widget build(BuildContext context) {
+    final matches = widget.universities
+        .where((name) => name.toLowerCase().contains(_query.toLowerCase()))
+        .toList();
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 20,
+          bottom: MediaQuery.viewInsetsOf(context).bottom + 20,
+        ),
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * .7,
+          child: Column(
+            children: [
+              TextField(
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'Search universities',
+                ),
+                onChanged: (value) => setState(() => _query = value),
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: matches.isEmpty
+                    ? const Center(child: Text('No matching universities.'))
+                    : ListView.builder(
+                        itemCount: matches.length,
+                        itemBuilder: (_, index) => ListTile(
+                          title: Text(matches[index]),
+                          onTap: () => Navigator.pop(context, matches[index]),
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

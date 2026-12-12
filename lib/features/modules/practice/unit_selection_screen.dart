@@ -63,19 +63,12 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
     }
   }
 
-  bool _isLocked(QuizUnit unit) =>
-      isPracticeAccessFree(
-        category: 'Freshman',
-        subject: widget.subject,
-      ) &&
-      _units.isNotEmpty &&
-      unit.unitId != _units.first.unitId;
+  bool _isLocked(QuizUnit unit) => false;
 
   void _showAccessRequest() {
     showAccessRequestSheet(
       context,
       title: 'Unlock everything',
-      amount: '250 Birr',
       isAmharic: _isAmharic,
     );
   }

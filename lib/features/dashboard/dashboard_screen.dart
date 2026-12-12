@@ -10,11 +10,12 @@ import 'package:path_provider/path_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/localization/app_strings.dart';
 import '../../core/services/local_user_session_store.dart';
+import '../../core/services/backend_api.dart';
 import '../../core/widgets/language_toggle.dart';
 import '../../core/widgets/theme_toggle.dart';
 import '../../core/widgets/sidebar/app_drawer.dart';
 import '../../core/widgets/animated/page_transition.dart';
-import '../ai/ai_assistant_screen.dart';
+import '../auth/ai/ai_assistant_screen.dart';
 import '../modules/learning_module_screen.dart';
 import '../roadmap/screens/roadmap_screen.dart';
 import '../gpa_calculator/gpa_calculator_screen.dart';
@@ -302,7 +303,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _signOut() async {
     try {
-      await LocalUserSessionStore.instance.signOut();
+      await BackendApi.instance.signOut();
     } on Exception {
       // Still allow the user to leave the dashboard if local storage fails.
     }

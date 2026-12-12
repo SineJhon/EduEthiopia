@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/localization/app_strings.dart';
 import '../../core/services/local_user_session_store.dart';
+import '../../core/services/backend_api.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/design/app_typography.dart';
 import '../../core/widgets/language_toggle.dart';
@@ -376,11 +377,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           : _emailController.text.trim(),
     };
     try {
-      await LocalUserSessionStore.instance.updateProfile(
-        name: profile['name'],
-        university: profile['university'],
-        email: profile['email'],
+      final updated = await BackendApi.instance.updateProfile(
+        name: profile['name'] ?? '',
+        university: profile['university'] ?? '',
       );
+      await LocalUserSessionStore.instance.write(updated);
     } on Exception {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -725,6 +726,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               controller: _emailController,
               icon: Icons.email_outlined,
               keyboardType: TextInputType.emailAddress,
+              enabled: false,
               validator: (value) {
                 if (value == null || !value.contains('@')) {
                   return strings.invalidEmail;
@@ -740,6 +742,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               controller: _passwordController,
               icon: Icons.lock_outline_rounded,
               obscureText: true,
+              enabled: false,
               validator: (value) {
                 if (value != null && value.isNotEmpty && value.length < 8) {
                   return strings.invalidPassword;
@@ -847,6 +850,7 @@ class _EditFieldRow extends StatelessWidget {
     required this.icon,
     this.keyboardType,
     this.obscureText = false,
+    this.enabled = true,
     this.validator,
     this.animateDelay = 0,
   });
@@ -857,6 +861,7 @@ class _EditFieldRow extends StatelessWidget {
   final IconData icon;
   final TextInputType? keyboardType;
   final bool obscureText;
+  final bool enabled;
   final String? Function(String?)? validator;
   final int animateDelay;
 
@@ -899,6 +904,7 @@ class _EditFieldRow extends StatelessWidget {
         const SizedBox(height: 8),
         TextFormField(
           controller: controller,
+          enabled: enabled,
           obscureText: obscureText,
           keyboardType: keyboardType,
           validator: validator,

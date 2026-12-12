@@ -4,16 +4,18 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 
-import '../access/access_lock_ui.dart';
+import '../../access/access_lock_ui.dart';
 
-import '../../core/course_catalog.dart';
-import '../../core/widgets/animated/page_transition.dart';
-import '../../core/widgets/language_toggle.dart';
-import '../../core/widgets/theme_toggle.dart';
-import '../modules/learning_module_screen.dart';
-import '../modules/practice/quiz_data.dart';
-import '../modules/practice/quiz_screen.dart';
-import '../modules/study_knowledge_base.dart';
+import '../../../core/course_catalog.dart';
+import '../../../core/services/backend_api.dart';
+import '../../../core/widgets/app_notification.dart';
+import '../../../core/widgets/animated/page_transition.dart';
+import '../../../core/widgets/language_toggle.dart';
+import '../../../core/widgets/theme_toggle.dart';
+import '../../modules/learning_module_screen.dart';
+import '../../modules/practice/quiz_data.dart';
+import '../../modules/practice/quiz_screen.dart';
+import '../../modules/study_knowledge_base.dart';
 
 class AiAssistantScreen extends StatefulWidget {
   const AiAssistantScreen({
@@ -125,6 +127,11 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         return 'ሌሎች';
     }
   }
+
+  List<_Choice> _departmentChoices() => [
+    for (final department in courseSubjectsByDepartment.keys)
+      _Choice(_departmentLabel(department), _Action.department, department),
+  ];
 
   List<String> _subjects(String department) =>
       courseSubjectsForDepartment(department)
@@ -248,7 +255,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     return null;
   }
 
-  void _choose(_Choice choice) {
+  Future<void> _choose(_Choice choice) async {
     late _Message response;
     switch (choice.action) {
       case _Action.department:
@@ -346,14 +353,32 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           _openLearningResource(LearningModule.practice, choice);
           return;
         }
-        if (!isPracticeAccessFree(
+        var allowed = isPracticeAccessFree(
           category: _department ?? '',
           subject: subject,
-        )) {
+        );
+        try {
+          allowed = await BackendApi.instance.canAccess(
+            department: _department ?? '',
+            subject: subject,
+            contentType: 'practice',
+          );
+        } on Exception {
+          if (!mounted) return;
+          AppNotification.show(
+            context,
+            message: _t(
+              'Connect to the internet to check your access.',
+              'የመዳረሻ ፈቃድዎን ለማረጋገጥ ኢንተርኔት ያስፈልጋል።',
+            ),
+          );
+          return;
+        }
+        if (!mounted) return;
+        if (!allowed) {
           showAccessRequestSheet(
             context,
             title: subject,
-            amount: '250 Birr',
             isAmharic: _amharic,
             onLanguageChanged: _changeLanguage,
           );
@@ -562,6 +587,54 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     bool detailed = false,
   }) async {
     if (prompt.isEmpty || _searching) return;
+    final subject = _subject;
+    final department = _department;
+    if (subject == null || department == null) {
+      if (!mounted) return;
+      setState(() => _messages.add(_Message(
+            _t(
+              'Choose a department and subject first so I can check your access and find the right course materials.',
+              'የመዳረሻዎን ለማረጋገጥና ትክክለኛውን የትምህርት ይዘት ለማግኘት መጀመሪያ ዲፓርትመንትና ትምህርት ይምረጡ።',
+            ),
+            choices: _departmentChoices(),
+          )));
+      return;
+    }
+    {
+      var hasStudyAccess = false;
+      try {
+        hasStudyAccess = await BackendApi.instance.canAccess(
+              department: department,
+              subject: subject,
+              contentType: 'notes',
+            ) ||
+            await BackendApi.instance.canAccess(
+              department: department,
+              subject: subject,
+              contentType: 'practice',
+            );
+      } on Exception {
+        if (!mounted) return;
+        AppNotification.show(
+          context,
+          message: _t(
+            'Connect to the internet to check your access.',
+            'የመዳረሻ ፈቃድዎን ለማረጋገጥ ኢንተርኔት ያስፈልጋል።',
+          ),
+        );
+        return;
+      }
+      if (!mounted) return;
+      if (!hasStudyAccess) {
+        showAccessRequestSheet(
+          context,
+          title: subject,
+          isAmharic: _amharic,
+          onLanguageChanged: _changeLanguage,
+        );
+        return;
+      }
+    }
     _lastQuestion = prompt;
     setState(() {
       _searching = true;
