@@ -109,15 +109,12 @@ void main() {
   });
 
   group('BackendApi.authErrorMessage', () {
-    test('maps recovery failure codes to safe user copy', () {
+    test('maps recovery failure codes to safe English and Amharic copy', () {
       for (final code in const [
         'recovery_token_expired_or_used',
         'invalid_recovery_token',
         'malformed_recovery_token',
         'wrong_otp_type',
-        'missing_recovery_session',
-        'invalid_recovery_session',
-        'invalid_recovery_amr',
       ]) {
         expect(
           BackendApi.instance.authErrorMessage(
@@ -125,7 +122,44 @@ void main() {
           ),
           contains('invalid or expired'),
         );
+        expect(
+          BackendApi.instance.authErrorMessage(
+            BackendException('internal detail', 400, code: code),
+            isAmharic: true,
+          ),
+          contains('ልክ ያልሆነ'),
+        );
       }
+
+      expect(
+        BackendApi.instance.authErrorMessage(
+          const BackendException('same', 400, code: 'same_password'),
+        ),
+        'You cannot reuse your current password. Please choose a different password.',
+      );
+      expect(
+        BackendApi.instance.authErrorMessage(
+          const BackendException('same', 400, code: 'same_password'),
+          isAmharic: true,
+        ),
+        'የአሁኑን የይለፍ ቃል እንደገና መጠቀም አይችሉም። እባክዎ የተለየ የይለፍ ቃል ይምረጡ።',
+      );
+      expect(
+        BackendApi.instance.authErrorMessage(
+          const BackendException('expired', 400, code: 'recovery_token_expired'),
+        ),
+        contains('expired'),
+      );
+      expect(
+        BackendApi.instance.authErrorMessage(
+          const BackendException(
+            'used',
+            400,
+            code: 'recovery_token_already_used',
+          ),
+        ),
+        contains('already been used'),
+      );
       expect(
         BackendApi.instance.authErrorMessage(
           const BackendException('forbidden', 403, code: 'forbidden'),

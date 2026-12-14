@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/services/backend_api.dart';
+import '../../core/widgets/language_toggle.dart';
 
 typedef PasswordResetRequester = Future<String> Function(String email);
 
@@ -10,12 +11,14 @@ class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({
     this.initialEmail = '',
     this.isAmharic = false,
+    this.onLanguageChanged,
     this.requestReset,
     super.key,
   });
 
   final String initialEmail;
   final bool isAmharic;
+  final ValueChanged<bool>? onLanguageChanged;
   final PasswordResetRequester? requestReset;
 
   @override
@@ -26,16 +29,32 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   static const _cooldownDuration = Duration(seconds: 60);
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _email;
+  late bool _isAmharic = widget.isAmharic;
   Timer? _cooldownTimer;
   bool _submitting = false;
   bool _requestSent = false;
   int _cooldownSeconds = 0;
+  Object? _lastError;
   String? _error;
 
   @override
   void initState() {
     super.initState();
     _email = TextEditingController(text: widget.initialEmail.trim());
+  }
+
+  @override
+  void didUpdateWidget(covariant ForgotPasswordScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isAmharic != widget.isAmharic) {
+      _isAmharic = widget.isAmharic;
+      if (_lastError != null) {
+        _error = BackendApi.instance.authErrorMessage(
+          _lastError!,
+          isAmharic: _isAmharic,
+        );
+      }
+    }
   }
 
   @override
@@ -50,7 +69,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     if (email.isEmpty ||
         email.length > 254 ||
         !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$').hasMatch(email)) {
-      return widget.isAmharic
+      return _isAmharic
           ? 'ትክክለኛ የኢሜይል አድራሻ ያስገቡ።'
           : 'Enter a valid email address.';
     }
@@ -78,6 +97,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     setState(() {
       _submitting = true;
       _error = null;
+      _lastError = null;
     });
     try {
       final request =
@@ -93,17 +113,41 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _error = BackendApi.instance.authErrorMessage(error);
+        _lastError = error;
+        _error = BackendApi.instance.authErrorMessage(
+          error,
+          isAmharic: _isAmharic,
+        );
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final amharic = widget.isAmharic;
+    final amharic = _isAmharic;
     return Scaffold(
       appBar: AppBar(
         title: Text(amharic ? 'የይለፍ ቃል ማስመለስ' : 'Forgot password'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: LanguageToggle(
+              isAmharic: amharic,
+              onChanged: (value) {
+                setState(() {
+                  _isAmharic = value;
+                  if (_lastError != null) {
+                    _error = BackendApi.instance.authErrorMessage(
+                      _lastError!,
+                      isAmharic: value,
+                    );
+                  }
+                });
+                widget.onLanguageChanged?.call(value);
+              },
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Center(
@@ -157,7 +201,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           validator: _validateEmail,
                           decoration: InputDecoration(
                             labelText: amharic ? 'የኢሜይል አድራሻ' : 'Email address',
-                            prefixIcon: Icon(Icons.email_outlined),
+                            prefixIcon: const Icon(Icons.email_outlined),
                           ),
                         ),
                         if (_error != null) ...[

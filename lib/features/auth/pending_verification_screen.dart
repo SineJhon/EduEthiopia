@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/localization/app_strings.dart';
 import '../../core/services/backend_api.dart';
 import '../../core/services/local_user_session_store.dart';
+import '../../core/widgets/language_toggle.dart';
 
 class PendingVerificationStore {
   static const _emailKey = 'pending_student_verification_email';
@@ -61,6 +63,8 @@ class PendingVerificationScreen extends StatefulWidget {
     required this.email,
     required this.onBackToSignIn,
     required this.onSignedIn,
+    this.isAmharic = false,
+    this.onLanguageChanged,
     this.emailRequestConfirmed = true,
     this.initialMessage,
     super.key,
@@ -69,6 +73,8 @@ class PendingVerificationScreen extends StatefulWidget {
   final String email;
   final VoidCallback onBackToSignIn;
   final ValueChanged<LocalUserSession> onSignedIn;
+  final bool isAmharic;
+  final ValueChanged<bool>? onLanguageChanged;
   final bool emailRequestConfirmed;
   final String? initialMessage;
 
@@ -80,12 +86,14 @@ class PendingVerificationScreen extends StatefulWidget {
 class _PendingVerificationScreenState extends State<PendingVerificationScreen> {
   final _password = TextEditingController();
   late String _email;
+  late bool _isAmharic = widget.isAmharic;
   Timer? _timer;
   DateTime? _resendAvailableAt;
   bool _resending = false;
   bool _checking = false;
   bool _changingEmail = false;
   bool _emailRequestConfirmed = true;
+  Object? _lastError;
   String? _message;
   bool _messageIsError = false;
 
@@ -97,6 +105,20 @@ class _PendingVerificationScreenState extends State<PendingVerificationScreen> {
     _message = widget.initialMessage;
     _messageIsError = widget.initialMessage != null;
     _loadCooldown();
+  }
+
+  @override
+  void didUpdateWidget(covariant PendingVerificationScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isAmharic != widget.isAmharic) {
+      _isAmharic = widget.isAmharic;
+      if (_lastError != null) {
+        _message = BackendApi.instance.authErrorMessage(
+          _lastError!,
+          isAmharic: _isAmharic,
+        );
+      }
+    }
   }
 
   Future<void> _loadCooldown() async {
@@ -125,9 +147,11 @@ class _PendingVerificationScreenState extends State<PendingVerificationScreen> {
     if (_resending || _resendAvailableAt?.isAfter(DateTime.now()) == true) {
       return;
     }
+    final strings = AppStrings(_isAmharic);
     setState(() {
       _resending = true;
       _message = null;
+      _lastError = null;
     });
     try {
       await BackendApi.instance.resendSignupVerification(_email);
@@ -137,7 +161,7 @@ class _PendingVerificationScreenState extends State<PendingVerificationScreen> {
       setState(() {
         _resending = false;
         _resendAvailableAt = next;
-        _message = 'A new verification email was requested. Check your inbox and Spam/Junk folder.';
+        _message = strings.verificationResentMessage;
         _messageIsError = false;
       });
       _startTimer();
@@ -151,16 +175,22 @@ class _PendingVerificationScreenState extends State<PendingVerificationScreen> {
       }
       setState(() {
         _resending = false;
-        _message = BackendApi.instance.authErrorMessage(error);
+        _lastError = error;
+        _message = BackendApi.instance.authErrorMessage(
+          error,
+          isAmharic: _isAmharic,
+        );
         _messageIsError = true;
       });
     }
   }
 
   Future<void> _checkAndSignIn() async {
+    final strings = AppStrings(_isAmharic);
     if (_checking || _password.text.isEmpty) {
       setState(() {
-        _message = 'Enter your password to check the account status.';
+        _lastError = null;
+        _message = strings.enterPasswordToCheck;
         _messageIsError = true;
       });
       return;
@@ -168,6 +198,7 @@ class _PendingVerificationScreenState extends State<PendingVerificationScreen> {
     setState(() {
       _checking = true;
       _message = null;
+      _lastError = null;
     });
     try {
       final profile = await BackendApi.instance.signIn(_email, _password.text);
@@ -179,42 +210,45 @@ class _PendingVerificationScreenState extends State<PendingVerificationScreen> {
       if (!mounted) return;
       setState(() {
         _checking = false;
-        _message = BackendApi.instance.authErrorMessage(error);
+        _lastError = error;
+        _message = BackendApi.instance.authErrorMessage(
+          error,
+          isAmharic: _isAmharic,
+        );
         _messageIsError = true;
       });
     }
   }
 
   Future<void> _showChangeEmailHelp() async {
+    final strings = AppStrings(_isAmharic);
     final newEmail = TextEditingController();
     final currentPassword = TextEditingController();
     final formKey = GlobalKey<FormState>();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Change email address'),
+        title: Text(strings.changeEmailAddress),
         content: Form(
           key: formKey,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'Enter the correct address and your registration password. The existing password is checked before the pending account is changed.',
-              ),
+              Text(strings.changeEmailDialogBody),
               const SizedBox(height: 12),
               TextFormField(
                 controller: newEmail,
                 keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'New email address',
+                decoration: InputDecoration(
+                  labelText: strings.newEmailLabel,
                 ),
                 validator: (value) {
                   final email = value?.trim() ?? '';
-                  if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
-                    return 'Enter a valid email address.';
+                  if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$').hasMatch(email)) {
+                    return strings.invalidEmail;
                   }
                   if (email.toLowerCase() == _email.toLowerCase()) {
-                    return 'Enter a different email address.';
+                    return strings.enterDifferentEmail;
                   }
                   return null;
                 },
@@ -222,11 +256,11 @@ class _PendingVerificationScreenState extends State<PendingVerificationScreen> {
               TextFormField(
                 controller: currentPassword,
                 obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Current password',
+                decoration: InputDecoration(
+                  labelText: strings.currentPasswordLabel,
                 ),
                 validator: (value) => value == null || value.isEmpty
-                    ? 'Enter your current password.'
+                    ? strings.enterCurrentPassword
                     : null,
               ),
             ],
@@ -235,14 +269,14 @@ class _PendingVerificationScreenState extends State<PendingVerificationScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(strings.cancel),
           ),
           FilledButton(
             onPressed: () {
               if (!formKey.currentState!.validate()) return;
               Navigator.pop(context, true);
             },
-            child: const Text('Verify and change'),
+            child: Text(strings.verifyAndChange),
           ),
         ],
       ),
@@ -255,6 +289,7 @@ class _PendingVerificationScreenState extends State<PendingVerificationScreen> {
     setState(() {
       _changingEmail = true;
       _message = null;
+      _lastError = null;
     });
     try {
       final result = await BackendApi.instance.changePendingSignupEmail(
@@ -269,13 +304,14 @@ class _PendingVerificationScreenState extends State<PendingVerificationScreen> {
       );
       await PendingVerificationStore.clearResendTime();
       if (!mounted) return;
+      final currentStrings = AppStrings(_isAmharic);
       setState(() {
         _email = changedEmail;
         _emailRequestConfirmed = result.verificationEmailRequested;
         _changingEmail = false;
         _message = result.verificationEmailRequested
-            ? 'The address was updated and a new verification email was requested. Check your inbox and Spam/Junk.'
-            : 'The address was updated, but no email request was confirmed. Use Resend verification email below.';
+            ? currentStrings.emailChangedAndSent
+            : currentStrings.emailChangedNotConfirmed;
         _messageIsError = !result.verificationEmailRequested;
         _resendAvailableAt = null;
       });
@@ -283,7 +319,11 @@ class _PendingVerificationScreenState extends State<PendingVerificationScreen> {
       if (mounted) {
         setState(() {
           _changingEmail = false;
-          _message = BackendApi.instance.authErrorMessage(error);
+          _lastError = error;
+          _message = BackendApi.instance.authErrorMessage(
+            error,
+            isAmharic: _isAmharic,
+          );
           _messageIsError = true;
         });
       }
@@ -306,14 +346,35 @@ class _PendingVerificationScreenState extends State<PendingVerificationScreen> {
         ? 0
         : _resendAvailableAt!.difference(DateTime.now()).inSeconds.clamp(0, 60);
     final theme = Theme.of(context);
+    final strings = AppStrings(_isAmharic);
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          tooltip: 'Back to sign in',
+          tooltip: strings.backToSignInTooltip,
           onPressed: widget.onBackToSignIn,
           icon: const Icon(Icons.arrow_back_rounded),
         ),
-        title: const Text('Email verification'),
+        title: Text(strings.emailVerificationTitle),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: LanguageToggle(
+              isAmharic: _isAmharic,
+              onChanged: (value) {
+                setState(() {
+                  _isAmharic = value;
+                  if (_lastError != null) {
+                    _message = BackendApi.instance.authErrorMessage(
+                      _lastError!,
+                      isAmharic: value,
+                    );
+                  }
+                });
+                widget.onLanguageChanged?.call(value);
+              },
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Center(
@@ -327,7 +388,7 @@ class _PendingVerificationScreenState extends State<PendingVerificationScreen> {
                   const Icon(Icons.mark_email_unread_outlined, size: 72),
                   const SizedBox(height: 20),
                   Text(
-                    'Verify your email address',
+                    strings.verifyEmailHeading,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.bold,
@@ -336,10 +397,10 @@ class _PendingVerificationScreenState extends State<PendingVerificationScreen> {
                   const SizedBox(height: 16),
                   Text(
                     _email.isEmpty
-                        ? 'This confirmation link could not be verified. Return to sign in, or register again with a valid email if no account was created.'
+                        ? strings.verificationEmptyBody
                         : _emailRequestConfirmed
-                        ? 'We requested a verification message for $_email. Open the link in that email to activate your student account. Check Spam or Junk if it is not in your inbox.'
-                        : 'We could not confirm that a verification email was requested for $_email. You can safely retry the resend action below. Check Spam or Junk before requesting another message.',
+                        ? strings.verificationRequestedBody(_email)
+                        : strings.verificationNotConfirmedBody(_email),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 24),
@@ -359,25 +420,25 @@ class _PendingVerificationScreenState extends State<PendingVerificationScreen> {
                         : const Icon(Icons.forward_to_inbox_outlined),
                     label: Text(
                       seconds > 0
-                          ? 'Resend available in ${seconds}s'
-                          : 'Resend verification email',
+                          ? strings.resendAvailableIn(seconds)
+                          : strings.resendVerificationEmail,
                     ),
                   ),
                   TextButton(
                     onPressed: _changingEmail ? null : _showChangeEmailHelp,
                     child: Text(
                       _changingEmail
-                          ? 'Updating email…'
-                          : 'Change email address',
+                          ? strings.updatingEmail
+                          : strings.changeEmailAddress,
                     ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _password,
                     obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Password',
-                      hintText: 'Enter your password to check sign-in',
+                    decoration: InputDecoration(
+                      labelText: strings.password,
+                      hintText: strings.passwordCheckHint,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -391,7 +452,7 @@ class _PendingVerificationScreenState extends State<PendingVerificationScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.verified_outlined),
-                    label: const Text("I've verified — check and sign in"),
+                    label: Text(strings.verifiedCheckAndSignIn),
                   ),
                   if (_message != null) ...[
                     const SizedBox(height: 16),
@@ -408,7 +469,7 @@ class _PendingVerificationScreenState extends State<PendingVerificationScreen> {
                   const SizedBox(height: 12),
                   TextButton(
                     onPressed: widget.onBackToSignIn,
-                    child: const Text('Back to sign in'),
+                    child: Text(strings.returnToSignIn),
                   ),
                 ],
               ),

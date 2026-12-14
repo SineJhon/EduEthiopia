@@ -1,14 +1,57 @@
 import 'package:flutter/material.dart';
 
-class EmailConfirmationSuccessScreen extends StatelessWidget {
-  const EmailConfirmationSuccessScreen({required this.onSignIn, super.key});
+import '../../core/localization/app_strings.dart';
+import '../../core/widgets/language_toggle.dart';
+
+class EmailConfirmationSuccessScreen extends StatefulWidget {
+  const EmailConfirmationSuccessScreen({
+    required this.onSignIn,
+    this.isAmharic = false,
+    this.onLanguageChanged,
+    super.key,
+  });
 
   final VoidCallback onSignIn;
+  final bool isAmharic;
+  final ValueChanged<bool>? onLanguageChanged;
+
+  @override
+  State<EmailConfirmationSuccessScreen> createState() =>
+      _EmailConfirmationSuccessScreenState();
+}
+
+class _EmailConfirmationSuccessScreenState
+    extends State<EmailConfirmationSuccessScreen> {
+  late bool _isAmharic = widget.isAmharic;
+
+  @override
+  void didUpdateWidget(covariant EmailConfirmationSuccessScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isAmharic != widget.isAmharic) {
+      _isAmharic = widget.isAmharic;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = AppStrings(_isAmharic);
     return Scaffold(
+      appBar: AppBar(
+        title: Text(strings.emailVerificationTitle),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: LanguageToggle(
+              isAmharic: _isAmharic,
+              onChanged: (value) {
+                setState(() => _isAmharic = value);
+                widget.onLanguageChanged?.call(value);
+              },
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Center(
           child: Padding(
@@ -25,22 +68,22 @@ class EmailConfirmationSuccessScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 24),
                   Text(
-                    'Email verified successfully!',
+                    strings.emailVerifiedTitle,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
-                    'Your account is now active. Sign in and continue your learning journey.',
+                  Text(
+                    strings.emailVerifiedSubtitle,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 28),
                   FilledButton.icon(
-                    onPressed: onSignIn,
+                    onPressed: widget.onSignIn,
                     icon: const Icon(Icons.login_rounded),
-                    label: const Text('Sign in'),
+                    label: Text(strings.signInButton),
                   ),
                 ],
               ),

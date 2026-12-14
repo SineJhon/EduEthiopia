@@ -184,7 +184,7 @@ void main() {
     expect(find.text('የሚፈልጉትን ዲፓርትመንት ለማግኘት ይዘጋጁ።'), findsOneWidget);
   });
 
-  testWidgets('authentication form validates required signup fields', (
+  testWidgets('authentication form shows live checklist and validates required signup fields', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const MaterialApp(home: AuthScreen()));
@@ -193,6 +193,29 @@ void main() {
     await tester.tap(find.text('Sign up').first);
     await tester.pump();
     await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const Key('password-requirements-checklist')),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.text('Create account'));
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.ancestor(
+              of: find.text('Create account'),
+              matching: find.byType(FilledButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(2), 'Example1!');
+    await tester.enterText(fields.at(3), 'Example1!');
+    await tester.pump();
+
     await tester.ensureVisible(find.text('Create account'));
     await tester.tap(find.text('Create account'));
     await tester.pump();
@@ -201,7 +224,6 @@ void main() {
     expect(find.text('Enter your full name'), findsOneWidget);
     expect(find.text('Choose your university'), findsWidgets);
     expect(find.text('Enter a valid email address'), findsOneWidget);
-    expect(find.text('Use at least 8 characters'), findsOneWidget);
   });
 
   testWidgets('authentication header controls receive taps', (

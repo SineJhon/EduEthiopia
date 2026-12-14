@@ -1,3 +1,27 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
+class LanguagePreferenceStore {
+  static const _amharicKey = 'eduethiopia_preferred_amharic';
+
+  static Future<bool> readIsAmharic() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      return preferences.getBool(_amharicKey) ?? false;
+    } on Exception {
+      return false;
+    }
+  }
+
+  static Future<void> saveIsAmharic(bool isAmharic) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setBool(_amharicKey, isAmharic);
+    } on Exception {
+      // Preference persistence failure must not block language switching.
+    }
+  }
+}
+
 class AppStrings {
   const AppStrings(this.isAmharic);
 
@@ -103,6 +127,142 @@ class AppStrings {
   String get recoveryNotice => isAmharic
       ? 'የይለፍ ቃል መመለሻ በኋላ ይገናኛል።'
       : 'Password recovery will connect to the backend.';
+
+  // ── Shared Auth Validation & Password Reset ───────────────────────────
+  String get passwordRequirementsTitle => isAmharic
+      ? 'የይለፍ ቃል መስፈርቶች'
+      : 'Password requirements';
+  String get passwordRuleLength => isAmharic
+      ? 'ቢያንስ 8 ቁምፊዎች (እስከ 128)'
+      : 'At least 8 characters';
+  String get passwordRuleLetter => isAmharic
+      ? 'ቢያንስ 1 ፊደል (A–Z ወይም a–z)'
+      : 'At least 1 letter (A–Z or a–z)';
+  String get passwordRuleNumber => isAmharic
+      ? 'ቢያንስ 1 ቁጥር (0–9)'
+      : 'At least 1 number (0–9)';
+  String get passwordRuleSpecial => isAmharic
+      ? 'ቢያንስ 1 ልዩ ምልክት (ለምሳሌ !, @, #, \$)'
+      : 'At least 1 special character (e.g. !, @, #, \$)';
+  String get confirmPasswordLabel =>
+      isAmharic ? 'የይለፍ ቃል ያረጋግጡ' : 'Confirm password';
+  String get confirmPasswordPrompt =>
+      isAmharic ? 'እባክዎ የይለፍ ቃልዎን ያረጋግጡ።' : 'Confirm your password.';
+  String get passwordsDoNotMatch =>
+      isAmharic ? 'የይለፍ ቃሎቹ አይዛመዱም።' : 'Passwords do not match.';
+  String get enterPasswordPrompt =>
+      isAmharic ? 'የይለፍ ቃልዎን ያስገቡ።' : 'Enter your password.';
+  String get passwordPolicyError => isAmharic
+      ? 'ቢያንስ 8 ቁምፊዎች፣ 1 ፊደል፣ 1 ቁጥር እና 1 ልዩ ምልክት ይጠቀሙ።'
+      : 'Use 8 to 128 characters with at least 1 letter, 1 number, and 1 special character.';
+  String get showPasswordTooltip =>
+      isAmharic ? 'የይለፍ ቃል አሳይ' : 'Show password';
+  String get hidePasswordTooltip =>
+      isAmharic ? 'የይለፍ ቃል ደብቅ' : 'Hide password';
+  String get submittingWait =>
+      isAmharic ? 'ትንሽ ይጠብቁ...' : 'Just a moment...';
+  String get backTooltip => isAmharic ? 'ተመለስ' : 'Back';
+  String get searchUniversitiesHint =>
+      isAmharic ? 'ዩኒቨርሲቲዎችን ይፈልጉ' : 'Search universities';
+  String get noMatchingUniversities =>
+      isAmharic ? 'የሚዛመዱ ዩኒቨርሲቲዎች አልተገኙም።' : 'No matching universities.';
+  String get universitiesUnavailable => isAmharic
+      ? 'የዩኒቨርሲቲ ምርጫዎች አሁን አይገኙም። መጀመሪያ እንደገና ይሞክሩ።'
+      : 'University choices are unavailable. Retry loading them first.';
+  String get universitiesLoadFailed => isAmharic
+      ? 'ዩኒቨርሲቲዎችን መጫን አልተቻለም። እንደገና ለመሞከር ይንኩ።'
+      : 'Could not load universities. Tap to retry.';
+  String get noUniversitiesAvailable => isAmharic
+      ? 'አሁን ምንም ዩኒቨርሲቲዎች አይገኙም።'
+      : 'No universities are available right now.';
+  String get accountCreatedTitle =>
+      isAmharic ? 'መለያዎ በተሳካ ሁኔታ ተፈጥሯል!' : 'Account created successfully!';
+  String get registrationAttentionTitle =>
+      isAmharic ? 'ምዝገባው ትኩረት ይፈልጋል' : 'Registration needs attention';
+  String accountCreatedBody(String email) => isAmharic
+      ? 'የEdu Ethiopia መለያዎ ተፈጥሯል። ለ$email የማረጋገጫ ኢሜይል እንዲላክ ጠይቀናል። መለያዎን ለማንቃት ኢሜይሉን ከፍተው የማረጋገጫ አገናኙን ይከተሉ። በInbox ካልታየ Spam ወይም Junk ይመልከቱ።'
+      : "Your Edu Ethiopia account has been created. We've requested a verification email for $email. Open the email and follow its confirmation link to activate your account. Check Spam or Junk if it is not in your inbox.";
+  String accountNotRequestedBody(String email) => isAmharic
+      ? 'ለ$email አዲስ የማረጋገጫ ኢሜይል መጠየቁን ማረጋገጥ አልቻልንም። ቀድሞውኑ ከተመዘገቡ ይግቡ ወይም የይለፍ ቃልዎን ያስመልሱ። እንደገና መላክም ይችላሉ።'
+      : "We couldn't confirm that a new verification email was requested for $email. If you already registered, sign in or reset your password. You can also try resending a confirmation email.";
+  String get openVerificationInstructions =>
+      isAmharic ? 'የማረጋገጫ መመሪያዎችን ክፈት' : 'Open verification instructions';
+  String get emailNotVerifiedNotice => isAmharic
+      ? 'የኢሜይል አድራሻዎ ገና አልተረጋገጠም።'
+      : 'Your email address has not been verified yet.';
+
+  // ── Recovery & Verification Screens ───────────────────────────────────
+  String get recoveryVerifying => isAmharic
+      ? 'የይለፍ ቃል ማስመለሻ አገናኝዎ በመረጋገጥ ላይ ነው...'
+      : 'Verifying your recovery link...';
+  String get passwordRecoveryAppBar =>
+      isAmharic ? 'የይለፍ ቃል ማስመለስ' : 'Password recovery';
+  String get returnToSignIn =>
+      isAmharic ? 'ወደ መግቢያ ይመለሱ' : 'Return to sign in';
+  String get emailVerifiedTitle =>
+      isAmharic ? 'ኢሜይልዎ በተሳካ ሁኔታ ተረጋግጧል!' : 'Email verified successfully!';
+  String get emailVerifiedSubtitle => isAmharic
+      ? 'መለያዎ አሁን ነቅቷል። በመግባት የመማር ጉዞዎን ይቀጥሉ።'
+      : 'Your account is now active. Sign in and continue your learning journey.';
+  String get signInButton => isAmharic ? 'ይግቡ' : 'Sign in';
+
+  String get emailVerificationTitle =>
+      isAmharic ? 'የኢሜይል ማረጋገጫ' : 'Email verification';
+  String get backToSignInTooltip =>
+      isAmharic ? 'ወደ መግቢያ ተመለስ' : 'Back to sign in';
+  String get verifyEmailHeading =>
+      isAmharic ? 'የኢሜይል አድራሻዎን ያረጋግጡ' : 'Verify your email address';
+  String get verificationEmptyBody => isAmharic
+      ? 'ይህ የማረጋገጫ አገናኝ ሊረጋገጥ አልቻለም። ወደ መግቢያ ይመለሱ፣ ወይም መለያ ካልተፈጠረ በትክክለኛ ኢሜይል እንደገና ይመዝገቡ።'
+      : 'This confirmation link could not be verified. Return to sign in, or register again with a valid email if no account was created.';
+  String verificationRequestedBody(String email) => isAmharic
+      ? 'ለ$email የማረጋገጫ መልዕክት እንዲላክ ጠይቀናል። የተማሪ መለያዎን ለማንቃት በዚያ ኢሜይል ውስጥ ያለውን አገናኝ ይክፈቱ። በInbox ካልሆነ Spam ወይም Junk ይመልከቱ።'
+      : 'We requested a verification message for $email. Open the link in that email to activate your student account. Check Spam or Junk if it is not in your inbox.';
+  String verificationNotConfirmedBody(String email) => isAmharic
+      ? 'ለ$email የማረጋገጫ ኢሜይል መጠየቁን ማረጋገጥ አልቻልንም። ከታች እንደገና መላክ ይችላሉ። ሌላ ከመጠየቅዎ በፊት Spam ወይም Junk ይመልከቱ።'
+      : 'We could not confirm that a verification email was requested for $email. You can safely retry the resend action below. Check Spam or Junk before requesting another message.';
+  String resendAvailableIn(int seconds) => isAmharic
+      ? 'ከ$seconds ሰከንድ በኋላ እንደገና መላክ ይቻላል'
+      : 'Resend available in ${seconds}s';
+  String get resendVerificationEmail =>
+      isAmharic ? 'የማረጋገጫ ኢሜይል እንደገና ላክ' : 'Resend verification email';
+  String get verificationResentMessage => isAmharic
+      ? 'አዲስ የማረጋገጫ ኢሜይል ተጠይቋል። Inbox እና Spam/Junk አቃፊዎን ይመልከቱ።'
+      : 'A new verification email was requested. Check your inbox and Spam/Junk folder.';
+  String get updatingEmail =>
+      isAmharic ? 'ኢሜይል በመቀየር ላይ…' : 'Updating email…';
+  String get changeEmailAddress =>
+      isAmharic ? 'የኢሜይል አድራሻ ቀይር' : 'Change email address';
+  String get changeEmailDialogBody => isAmharic
+      ? 'ትክክለኛውን የኢሜይል አድራሻ እና የመመዝገቢያ የይለፍ ቃልዎን ያስገቡ። መለያው ከመቀየሩ በፊት የአሁኑ የይለፍ ቃል ይረጋገጣል።'
+      : 'Enter the correct address and your registration password. The existing password is checked before the pending account is changed.';
+  String get newEmailLabel =>
+      isAmharic ? 'አዲስ የኢሜይል አድራሻ' : 'New email address';
+  String get enterDifferentEmail =>
+      isAmharic ? 'የተለየ የኢሜይል አድራሻ ያስገቡ።' : 'Enter a different email address.';
+  String get currentPasswordLabel =>
+      isAmharic ? 'የአሁኑ የይለፍ ቃል' : 'Current password';
+  String get enterCurrentPassword =>
+      isAmharic ? 'የአሁኑን የይለፍ ቃልዎን ያስገቡ።' : 'Enter your current password.';
+  String get verifyAndChange =>
+      isAmharic ? 'አረጋግጥ እና ቀይር' : 'Verify and change';
+  String get passwordCheckHint => isAmharic
+      ? 'መግባትን ለመፈተሽ የይለፍ ቃልዎን ያስገቡ'
+      : 'Enter your password to check sign-in';
+  String get enterPasswordToCheck => isAmharic
+      ? 'የመለያውን ሁኔታ ለመፈተሽ የይለፍ ቃልዎን ያስገቡ።'
+      : 'Enter your password to check the account status.';
+  String get verifiedCheckAndSignIn => isAmharic
+      ? 'አረጋግጫለሁ — ፈትሽ እና ግባ'
+      : "I've verified — check and sign in";
+  String get emailChangedAndSent => isAmharic
+      ? 'አድራሻው ተቀይሯል እና አዲስ የማረጋገጫ ኢሜይል ተጠይቋል። Inbox እና Spam/Junk ይመልከቱ።'
+      : 'The address was updated and a new verification email was requested. Check your inbox and Spam/Junk.';
+  String get emailChangedNotConfirmed => isAmharic
+      ? 'አድራሻው ተቀይሯል፣ ነገር ግን የኢሜይል ጥያቄው አልተረጋገጠም። ከታች እንደገና ላክ የሚለውን ይጠቀሙ።'
+      : 'The address was updated, but no email request was confirmed. Use Resend verification email below.';
+  String get invalidConfirmationLink =>
+      isAmharic ? 'ይህ የማረጋገጫ አገናኝ ልክ አይደለም።' : 'This confirmation link is invalid.';
 
   // ── Roadmap / Mind Map ────────────────────────────────────────────────
   String get roadmapTitle => isAmharic ? 'የምክሮ መረጃ ሕጂ' : 'Study Roadmap';

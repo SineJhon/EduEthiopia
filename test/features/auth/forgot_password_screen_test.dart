@@ -79,4 +79,21 @@ void main() {
     await tester.pump();
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('supports Amharic toggle on forgot password screen', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ForgotPasswordScreen(
+          initialEmail: '',
+          requestReset: (_) async => 'ok',
+        ),
+      ),
+    );
+    expect(find.text('Forgot password'), findsOneWidget);
+    await tester.tap(find.text('አማርኛ'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('የይለፍ ቃል ማስመለስ'), findsOneWidget);
+    expect(find.text('የማስመለሻ ኢሜይል ላክ'), findsOneWidget);
+  });
 }

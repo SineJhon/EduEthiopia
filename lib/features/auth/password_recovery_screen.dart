@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../core/localization/app_strings.dart';
 import '../../core/services/backend_api.dart';
+import '../../core/widgets/language_toggle.dart';
+import 'password_requirements_checklist.dart';
 import 'student_password_policy.dart';
 
 typedef PasswordResetCompleter = Future<void> Function(
@@ -14,6 +17,7 @@ class PasswordRecoveryScreen extends StatefulWidget {
     required this.isAmharic,
     required this.onPasswordUpdated,
     required this.onContinue,
+    this.onLanguageChanged,
     this.completeReset,
     super.key,
   });
@@ -22,6 +26,7 @@ class PasswordRecoveryScreen extends StatefulWidget {
   final bool isAmharic;
   final Future<void> Function() onPasswordUpdated;
   final VoidCallback onContinue;
+  final ValueChanged<bool>? onLanguageChanged;
   final PasswordResetCompleter? completeReset;
 
   @override
@@ -32,11 +37,27 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
   final _formKey = GlobalKey<FormState>();
   final _password = TextEditingController();
   final _confirmation = TextEditingController();
+  late bool _isAmharic = widget.isAmharic;
   bool _saving = false;
   bool _complete = false;
   bool _showPassword = false;
   bool _showConfirmation = false;
+  Object? _lastError;
   String? _error;
+
+  @override
+  void didUpdateWidget(covariant PasswordRecoveryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isAmharic != widget.isAmharic) {
+      _isAmharic = widget.isAmharic;
+      if (_lastError != null) {
+        _error = BackendApi.instance.authErrorMessage(
+          _lastError!,
+          isAmharic: _isAmharic,
+        );
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -45,11 +66,17 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
     super.dispose();
   }
 
+  bool get _canSubmit =>
+      !_saving &&
+      meetsStudentPasswordPolicy(_password.text) &&
+      _password.text == _confirmation.text;
+
   Future<void> _submit() async {
-    if (_saving || !_formKey.currentState!.validate()) return;
+    if (!_canSubmit || !_formKey.currentState!.validate()) return;
     setState(() {
       _saving = true;
       _error = null;
+      _lastError = null;
     });
     try {
       final update =
@@ -74,26 +101,49 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = BackendApi.instance.authErrorMessage(error);
+        _lastError = error;
+        _error = BackendApi.instance.authErrorMessage(
+          error,
+          isAmharic: _isAmharic,
+        );
       });
     }
   }
 
   String? _validatePassword(String? value) {
     if (!meetsStudentPasswordPolicy(value ?? '')) {
-      return widget.isAmharic
-          ? '8 እስከ 128 ቁምፊዎች፣ ቁጥር እና ልዩ ምልክት ይጠቀሙ።'
-          : 'Use 8 to 128 characters, including a number and a special character.';
+      return AppStrings(_isAmharic).passwordPolicyError;
     }
     return null;
   }
 
   @override
   Widget build(BuildContext context) {
-    final amharic = widget.isAmharic;
+    final amharic = _isAmharic;
+    final strings = AppStrings(amharic);
     return Scaffold(
       appBar: AppBar(
         title: Text(amharic ? 'የይለፍ ቃል ዳግም ያዘጋጁ' : 'Reset your password'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: LanguageToggle(
+              isAmharic: amharic,
+              onChanged: (value) {
+                setState(() {
+                  _isAmharic = value;
+                  if (_lastError != null) {
+                    _error = BackendApi.instance.authErrorMessage(
+                      _lastError!,
+                      isAmharic: value,
+                    );
+                  }
+                });
+                widget.onLanguageChanged?.call(value);
+              },
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Center(
@@ -120,15 +170,15 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              amharic ? 'ለመቀጠል በአዲሱ የይለፍ ቃልዎ ይግቡ።' : 'Sign in with your new password to continue.',
+                              amharic
+                                  ? 'ለመቀጠል በአዲሱ የይለፍ ቃልዎ ይግቡ።'
+                                  : 'Sign in with your new password to continue.',
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 24),
                             FilledButton(
                               onPressed: widget.onContinue,
-                              child: Text(
-                                amharic ? 'ወደ መግቢያ ይመለሱ' : 'Return to sign in',
-                              ),
+                              child: Text(strings.returnToSignIn),
                             ),
                           ],
                         )
@@ -144,11 +194,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                                 style: Theme.of(context).textTheme.titleLarge,
                               ),
                               const SizedBox(height: 8),
-                              Text(
-                                amharic
-                                    ? '8 እስከ 128 ቁምፊዎች፣ ቁጥር እና ልዩ ምልክት ይጠቀሙ።'
-                                    : 'Use 8 to 128 characters, one number, and one special character.',
-                              ),
+                              Text(strings.passwordPolicyError),
                               const SizedBox(height: 20),
                               TextFormField(
                                 key: const Key('new-password'),
@@ -159,8 +205,12 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                                 autofillHints: const [
                                   AutofillHints.newPassword,
                                 ],
-                                onChanged: (_) =>
-                                    _formKey.currentState?.validate(),
+                                autovalidateMode:
+                                    AutovalidateMode.onUserInteraction,
+                                onChanged: (_) {
+                                  setState(() {});
+                                  _formKey.currentState?.validate();
+                                },
                                 validator: _validatePassword,
                                 decoration: InputDecoration(
                                   labelText: amharic
@@ -169,8 +219,8 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                                   suffixIcon: IconButton(
                                     key: const Key('toggle-new-password'),
                                     tooltip: _showPassword
-                                        ? (amharic ? 'ይደብቁ' : 'Hide password')
-                                        : (amharic ? 'ያሳዩ' : 'Show password'),
+                                        ? strings.hidePasswordTooltip
+                                        : strings.showPasswordTooltip,
                                     onPressed: () => setState(
                                       () => _showPassword = !_showPassword,
                                     ),
@@ -182,34 +232,37 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 10),
+                              PasswordRequirementsChecklist(
+                                password: _password.text,
+                                isAmharic: amharic,
+                              ),
+                              const SizedBox(height: 14),
                               TextFormField(
                                 key: const Key('confirm-password'),
                                 controller: _confirmation,
                                 obscureText: !_showConfirmation,
                                 enabled: !_saving,
                                 maxLength: 128,
-                                onChanged: (_) =>
-                                    _formKey.currentState?.validate(),
+                                autovalidateMode:
+                                    AutovalidateMode.onUserInteraction,
+                                onChanged: (_) {
+                                  setState(() {});
+                                  _formKey.currentState?.validate();
+                                },
                                 validator: (value) =>
                                     value == null || value.isEmpty
-                                    ? (amharic
-                                          ? 'የይለፍ ቃልዎን ያረጋግጡ።'
-                                          : 'Confirm your password.')
+                                    ? strings.confirmPasswordPrompt
                                     : value != _password.text
-                                    ? (amharic
-                                          ? 'የይለፍ ቃሎቹ አይዛመዱም።'
-                                          : 'Passwords do not match.')
+                                    ? strings.passwordsDoNotMatch
                                     : null,
                                 decoration: InputDecoration(
-                                  labelText: amharic
-                                      ? 'የይለፍ ቃል ያረጋግጡ'
-                                      : 'Confirm password',
+                                  labelText: strings.confirmPasswordLabel,
                                   suffixIcon: IconButton(
                                     key: const Key('toggle-confirm-password'),
                                     tooltip: _showConfirmation
-                                        ? (amharic ? 'ይደብቁ' : 'Hide password')
-                                        : (amharic ? 'ያሳዩ' : 'Show password'),
+                                        ? strings.hidePasswordTooltip
+                                        : strings.showPasswordTooltip,
                                     onPressed: () => setState(
                                       () => _showConfirmation =
                                           !_showConfirmation,
@@ -232,10 +285,10 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                                   ),
                                 ),
                               ],
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 14),
                               FilledButton(
                                 key: const Key('update-password'),
-                                onPressed: _saving ? null : _submit,
+                                onPressed: _canSubmit ? _submit : null,
                                 child: _saving
                                     ? const SizedBox(
                                         height: 20,

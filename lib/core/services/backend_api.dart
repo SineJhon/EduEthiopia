@@ -21,82 +21,140 @@ class BackendApi {
 
   /// Converts transport and backend failures into student-safe copy. Backend
   /// response messages are deliberately never returned to the UI.
-  String authErrorMessage(Object error) {
+  String authErrorMessage(Object error, {bool isAmharic = false}) {
     if (error is SocketException) {
       final socketDetails = '${error.message} ${error.osError?.message ?? ''}'
           .toLowerCase();
       if (error.osError?.errorCode == 101 ||
           socketDetails.contains('network is unreachable') ||
           socketDetails.contains('no route to host')) {
-        return 'Your device cannot reach a network right now. Check your connection and try again.';
+        return isAmharic
+            ? 'መሣሪያዎ አሁን ከአውታረ መረብ ጋር መገናኘት አልቻለም። ግንኙነትዎን ያረጋግጡ እና እንደገና ይሞክሩ።'
+            : 'Your device cannot reach a network right now. Check your connection and try again.';
       }
       if (socketDetails.contains('failed host lookup') ||
           socketDetails.contains('name or service not known')) {
-        return "We couldn't find Edu Ethiopia's server. Please try again shortly.";
+        return isAmharic
+            ? 'የEdu Ethiopia አገልጋይን ማግኘት አልተቻለም። እባክዎ ከጥቂት ጊዜ በኋላ እንደገና ይሞክሩ።'
+            : "We couldn't find Edu Ethiopia's server. Please try again shortly.";
       }
-      return "We couldn't reach Edu Ethiopia right now. Please try again later.";
+      return isAmharic
+          ? 'አሁን ወደ Edu Ethiopia መገናኘት አልቻልንም። እባክዎ ቆይተው እንደገና ይሞክሩ።'
+          : "We couldn't reach Edu Ethiopia right now. Please try again later.";
     }
     if (error is TimeoutException) {
-      return 'The connection is taking too long. Please try again.';
+      return isAmharic
+          ? 'ግንኙነቱ በጣም ረጅም ጊዜ እየወሰደ ነው። እባክዎ እንደገና ይሞክሩ።'
+          : 'The connection is taking too long. Please try again.';
     }
     if (error is BackendException) {
       final detail = error.message.toLowerCase();
       final code = error.code;
+      if (code == 'same_password') {
+        return isAmharic
+            ? 'የአሁኑን የይለፍ ቃል እንደገና መጠቀም አይችሉም። እባክዎ የተለየ የይለፍ ቃል ይምረጡ።'
+            : 'You cannot reuse your current password. Please choose a different password.';
+      }
+      if (code == 'weak_password') {
+        return isAmharic
+            ? 'አዲሱ የይለፍ ቃልዎ መስፈርቶቹን አያሟላም። ቢያንስ 8 ቁምፊዎች፣ 1 ፊደል፣ 1 ቁጥር እና 1 ልዩ ምልክት ይጠቀሙ።'
+            : 'Your new password does not meet the requirements. Use 8 to 128 characters with a letter, a number, and a special character.';
+      }
+      if (code == 'recovery_token_expired') {
+        return isAmharic
+            ? 'ይህ የይለፍ ቃል ማስመለሻ አገናኝ ጊዜው አልፎበታል። አዲስ የማስመለሻ ኢሜይል ይጠይቁ።'
+            : 'This recovery link has expired. Request a new password reset email.';
+      }
+      if (code == 'recovery_token_already_used') {
+        return isAmharic
+            ? 'ይህ የይለፍ ቃል ማስመለሻ አገናኝ ቀድሞውኑ ጥቅም ላይ ውሏል። አሁንም የይለፍ ቃልዎን መቀየር ከፈለጉ አዲስ አገናኝ ይጠይቁ።'
+            : 'This recovery link has already been used. Request a new password reset email if you still need to change your password.';
+      }
+      if (code == 'missing_recovery_session' ||
+          code == 'invalid_recovery_session' ||
+          code == 'invalid_recovery_amr') {
+        return isAmharic
+            ? 'የማስመለሻ ክፍለ ጊዜዎ ጎድሏል ወይም ጊዜው አልፎበታል። አዲስ የማስመለሻ ኢሜይል ጠይቀው በዚህ መሣሪያ ላይ ይክፈቱ።'
+            : 'Your recovery session is missing or invalid. Request a new password reset email and open its link on this device.';
+      }
       if (code == 'recovery_token_expired_or_used' ||
           code == 'invalid_recovery_token' ||
           code == 'malformed_recovery_token' ||
           code == 'wrong_otp_type' ||
-          code == 'missing_recovery_session' ||
-          code == 'invalid_recovery_session' ||
-          code == 'invalid_recovery_amr' ||
           code == 'invalid_recovery' ||
           detail.contains('recovery link') ||
           detail.contains('recovery session')) {
-        return 'This recovery link is invalid or expired. Request a new password reset email and open its link on this device.';
+        return isAmharic
+            ? 'ይህ የማስመለሻ አገናኝ ልክ ያልሆነ ወይም ጊዜው ያለፈበት ነው። አዲስ የይለፍ ቃል ማስመለሻ ኢሜይል ጠይቀው አገናኙን በዚህ መሣሪያ ላይ ይክፈቱ።'
+            : 'This recovery link is invalid or expired. Request a new password reset email and open its link on this device.';
       }
-      if (code == 'supabase_config_mismatch') {
-        return "We couldn't verify this link right now. Please try again later.";
+      if (code == 'supabase_config_mismatch' || code == 'unavailable') {
+        return isAmharic
+            ? 'አገልጋዩ ለጊዜው አይገኝም። እባክዎ ቆይተው እንደገና ይሞክሩ።'
+            : 'The server is temporarily unavailable. Please try again later.';
       }
       if (error.statusCode == 429 ||
           code == 'rate_limited' ||
           detail.contains('rate limit') ||
           detail.contains('too many')) {
-        return 'Too many attempts. Please wait a little before trying again.';
+        return isAmharic
+            ? 'በጣም ብዙ ሙከራዎች ተደርገዋል። እባክዎ ከመሞከርዎ በፊት ትንሽ ይጠብቁ።'
+            : 'Too many attempts. Please wait a little before trying again.';
       }
       if (detail.contains('confirm') ||
           detail.contains('verify') ||
           detail.contains('not confirmed')) {
-        return 'Please verify your email before signing in. Check your inbox.';
+        return isAmharic
+            ? 'ከመግባትዎ በፊት እባክዎ ኢሜይልዎን ያረጋግጡ። Inboxዎን ይመልከቱ።'
+            : 'Please verify your email before signing in. Check your inbox.';
       }
       if (detail.contains('already registered') ||
           detail.contains('already exists')) {
-        return 'An account may already use this email. Try signing in or resetting your password.';
+        return isAmharic
+            ? 'ይህን ኢሜይል የሚጠቀም መለያ ሊኖር ይችላል። መግባት ወይም የይለፍ ቃል ማስመለስን ይሞክሩ።'
+            : 'An account may already use this email. Try signing in or resetting your password.';
       }
       if (detail.contains(
         'email address changes are temporarily unavailable',
       )) {
-        return 'Secure email correction is unavailable right now. Resend to your current address or contact Edu Ethiopia support through the website.';
+        return isAmharic
+            ? 'ደህንነቱ የተጠበቀ የኢሜይል ማስተካከያ አሁን አይገኝም። ወደ አሁኑ አድራሻዎ እንደገና ይላኩ ወይም በድረ-ገጹ በኩል ድጋፍ ያግኙ።'
+            : 'Secure email correction is unavailable right now. Resend to your current address or contact Edu Ethiopia support through the website.';
       }
       if (detail.contains('invalid email')) {
-        return 'Enter a valid email address and try again.';
+        return isAmharic
+            ? 'ትክክለኛ የኢሜይል አድራሻ ያስገቡና እንደገና ይሞክሩ።'
+            : 'Enter a valid email address and try again.';
       }
       if (error.statusCode == 401) {
-        return 'The email or password is incorrect. Please check your details and try again.';
+        return isAmharic
+            ? 'ኢሜይሉ ወይም የይለፍ ቃሉ ትክክል አይደለም። ዝርዝሮችዎን አረጋግጠው እንደገና ይሞክሩ።'
+            : 'The email or password is incorrect. Please check your details and try again.';
       }
       if (error.statusCode == 403 && code == 'forbidden') {
-        return 'Password recovery in this app is only available for student accounts.';
+        return isAmharic
+            ? 'በዚህ መተግበሪያ ውስጥ የይለፍ ቃል ማስመለስ የሚገኘው ለተማሪ መለያዎች ብቻ ነው።'
+            : 'Password recovery in this app is only available for student accounts.';
       }
       if (error.statusCode == 400 || error.statusCode == 403) {
-        return 'Please check your details and try again.';
+        return isAmharic
+            ? 'እባክዎ ዝርዝሮችዎን አረጋግጠው እንደገና ይሞክሩ።'
+            : 'Please check your details and try again.';
       }
       if (error.statusCode >= 500) {
-        return "We couldn't connect to Edu Ethiopia right now. Please try again later.";
+        return isAmharic
+            ? 'አሁን ወደ Edu Ethiopia መገናኘት አልቻልንም። እባክዎ ቆይተው እንደገና ይሞክሩ።'
+            : "We couldn't connect to Edu Ethiopia right now. Please try again later.";
       }
     }
     if (error is HttpException || error is OSError) {
-      return "We couldn't connect to Edu Ethiopia right now. Please try again later.";
+      return isAmharic
+          ? 'አሁን ወደ Edu Ethiopia መገናኘት አልቻልንም። እባክዎ ቆይተው እንደገና ይሞክሩ።'
+          : "We couldn't connect to Edu Ethiopia right now. Please try again later.";
     }
-    return 'Something went wrong. Please try again.';
+    return isAmharic
+        ? 'ያልተጠበቀ ስህተት ተከስቷል። እባክዎ እንደገና ይሞክሩ።'
+        : 'Something went wrong. Please try again.';
   }
 
   String? _errorCode(Object? decoded) {

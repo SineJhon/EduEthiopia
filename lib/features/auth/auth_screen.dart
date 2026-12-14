@@ -9,6 +9,7 @@ import '../../core/services/local_user_session_store.dart';
 import '../../core/services/backend_api.dart';
 import 'pending_verification_screen.dart';
 import 'forgot_password_screen.dart';
+import 'password_requirements_checklist.dart';
 import 'student_password_policy.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/animated/animated_widgets.dart';
@@ -43,6 +44,7 @@ class _AuthScreenState extends State<AuthScreen>
   final _confirmPasswordController = TextEditingController();
   bool _isSignUp = false;
   bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
   late bool _isAmharic;
   String? _selectedUniversity;
   bool _submitting = false;
@@ -70,6 +72,18 @@ class _AuthScreenState extends State<AuthScreen>
     );
     _modeController.forward();
   }
+
+  @override
+  void didUpdateWidget(covariant AuthScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isAmharic != widget.isAmharic) {
+      _isAmharic = widget.isAmharic;
+    }
+  }
+
+  bool get _canSubmitSignUp =>
+      meetsStudentPasswordPolicy(_passwordController.text) &&
+      _passwordController.text == _confirmPasswordController.text;
 
   @override
   void dispose() {
@@ -120,12 +134,11 @@ class _AuthScreenState extends State<AuthScreen>
 
   Future<void> _submit(AppStrings strings) async {
     if (_submitting) return;
+    if (_isSignUp && !_canSubmitSignUp) return;
     if (_isSignUp && (_loadingUniversities || _universities.isEmpty)) {
       AppNotification.show(
         context,
-        message: _isAmharic
-            ? strings.invalidUniversity
-            : 'University choices are unavailable. Retry loading them first.',
+        message: strings.universitiesUnavailable,
         type: AppNotificationType.error,
       );
       return;
@@ -136,7 +149,7 @@ class _AuthScreenState extends State<AuthScreen>
         _passwordController.text != _confirmPasswordController.text) {
       AppNotification.show(
         context,
-        message: _isAmharic ? 'የይለፍ ቃሎች አይዛመዱም።' : 'Passwords do not match.',
+        message: strings.passwordsDoNotMatch,
         type: AppNotificationType.error,
       );
       return;
@@ -162,6 +175,7 @@ class _AuthScreenState extends State<AuthScreen>
           setState(() {
             _submitting = false;
             _obscurePassword = true;
+            _obscureConfirmPassword = true;
           });
           await showDialog<void>(
             context: context,
@@ -176,18 +190,18 @@ class _AuthScreenState extends State<AuthScreen>
               ),
               title: Text(
                 result.verificationEmailRequested
-                    ? 'Account created successfully!'
-                    : 'Registration needs attention',
+                    ? strings.accountCreatedTitle
+                    : strings.registrationAttentionTitle,
               ),
               content: Text(
                 result.verificationEmailRequested
-                    ? "Your Edu Ethiopia account has been created. We've requested a verification email for $email. Open the email and follow its confirmation link to activate your account. Check Spam or Junk if it is not in your inbox."
-                    : "We couldn't confirm that a new verification email was requested for $email. If you already registered, sign in or reset your password. You can also try resending a confirmation email.",
+                    ? strings.accountCreatedBody(email)
+                    : strings.accountNotRequestedBody(email),
               ),
               actions: [
                 FilledButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Open verification instructions'),
+                  child: Text(strings.openVerificationInstructions),
                 ),
               ],
             ),
@@ -197,6 +211,11 @@ class _AuthScreenState extends State<AuthScreen>
             MaterialPageRoute(
               builder: (_) => PendingVerificationScreen(
                 email: email,
+                isAmharic: _isAmharic,
+                onLanguageChanged: (value) {
+                  setState(() => _isAmharic = value);
+                  widget.onLanguageChanged?.call(value);
+                },
                 emailRequestConfirmed: result.verificationEmailRequested,
                 onBackToSignIn: () => Navigator.of(context).pop(),
                 onSignedIn: (profile) {
@@ -241,8 +260,13 @@ class _AuthScreenState extends State<AuthScreen>
           MaterialPageRoute(
             builder: (_) => PendingVerificationScreen(
               email: email,
+              isAmharic: _isAmharic,
+              onLanguageChanged: (value) {
+                setState(() => _isAmharic = value);
+                widget.onLanguageChanged?.call(value);
+              },
               emailRequestConfirmed: false,
-              initialMessage: 'Your email address has not been verified yet.',
+              initialMessage: strings.emailNotVerifiedNotice,
               onBackToSignIn: () => Navigator.of(context).pop(),
               onSignedIn: (profile) {
                 Navigator.of(context).pop();
@@ -255,7 +279,10 @@ class _AuthScreenState extends State<AuthScreen>
       }
       AppNotification.show(
         context,
-        message: BackendApi.instance.authErrorMessage(error),
+        message: BackendApi.instance.authErrorMessage(
+          error,
+          isAmharic: _isAmharic,
+        ),
         type: AppNotificationType.error,
       );
     }
@@ -325,7 +352,7 @@ class _AuthScreenState extends State<AuthScreen>
               top: 10,
               left: 8,
               child: IconButton(
-                tooltip: 'Back',
+                tooltip: strings.backTooltip,
                 onPressed: () => Navigator.of(context).maybePop(),
                 icon: const Icon(Icons.arrow_back_rounded),
               ),
@@ -545,8 +572,8 @@ class _AuthScreenState extends State<AuthScreen>
                                       },
                                       suffixIcon: IconButton(
                                         tooltip: _obscurePassword
-                                            ? 'Show password'
-                                            : 'Hide password',
+                                            ? strings.showPasswordTooltip
+                                            : strings.hidePasswordTooltip,
                                         onPressed: () => setState(
                                           () => _obscurePassword =
                                               !_obscurePassword,
@@ -559,48 +586,55 @@ class _AuthScreenState extends State<AuthScreen>
                                       ),
                                       validator: (value) {
                                         if (value == null || value.isEmpty) {
-                                          return _isAmharic
-                                              ? strings.invalidPassword
-                                              : 'Enter your password.';
-                                        }
-                                        if (_isSignUp && value.length > 128) {
-                                          return 'Use no more than 128 characters.';
+                                          return strings.enterPasswordPrompt;
                                         }
                                         if (_isSignUp &&
                                             !meetsStudentPasswordPolicy(
                                               value,
                                             )) {
-                                          if (value.length < 8) {
-                                            return 'Use at least 8 characters.';
-                                          }
-                                          if (!RegExp(r'\d').hasMatch(value)) {
-                                            return 'Add at least one number.';
-                                          }
-                                          return 'Add at least one special character.';
+                                          return strings.passwordPolicyError;
                                         }
                                         return null;
                                       },
                                     ),
                                     if (_isSignUp) ...[
-                                      const SizedBox(height: 8),
-                                      _buildPasswordRequirements(),
-                                    ],
-                                    if (_isSignUp) ...[
+                                      const SizedBox(height: 10),
+                                      PasswordRequirementsChecklist(
+                                        password: _passwordController.text,
+                                        isAmharic: _isAmharic,
+                                      ),
                                       const SizedBox(height: 14),
                                       _buildTextField(
                                         controller: _confirmPasswordController,
-                                        obscureText: true,
-                                        label: _isAmharic
-                                            ? 'የይለፍ ቃል ያረጋግጡ'
-                                            : 'Confirm password',
+                                        obscureText: _obscureConfirmPassword,
+                                        textInputAction: TextInputAction.done,
+                                        onFieldSubmitted: (_) =>
+                                            _submit(strings),
+                                        onChanged: (_) {
+                                          setState(() {});
+                                          _formKey.currentState?.validate();
+                                        },
+                                        label: strings.confirmPasswordLabel,
                                         icon: Icons.lock_outline_rounded,
+                                        suffixIcon: IconButton(
+                                          tooltip: _obscureConfirmPassword
+                                              ? strings.showPasswordTooltip
+                                              : strings.hidePasswordTooltip,
+                                          onPressed: () => setState(
+                                            () => _obscureConfirmPassword =
+                                                !_obscureConfirmPassword,
+                                          ),
+                                          icon: Icon(
+                                            _obscureConfirmPassword
+                                                ? Icons.visibility_outlined
+                                                : Icons.visibility_off_outlined,
+                                          ),
+                                        ),
                                         validator: (value) =>
                                             value == null || value.isEmpty
-                                            ? (_isAmharic
-                                                  ? 'እባክዎ የይለፍ ቃሉን ያረጋግጡ'
-                                                  : 'Please confirm your password')
+                                            ? strings.confirmPasswordPrompt
                                             : value != _passwordController.text
-                                            ? 'Passwords do not match.'
+                                            ? strings.passwordsDoNotMatch
                                             : null,
                                       ),
                                     ],
@@ -619,6 +653,15 @@ class _AuthScreenState extends State<AuthScreen>
                                                             _emailController
                                                                 .text,
                                                         isAmharic: _isAmharic,
+                                                        onLanguageChanged: (value) {
+                                                          setState(
+                                                            () => _isAmharic =
+                                                                value,
+                                                          );
+                                                          widget
+                                                              .onLanguageChanged
+                                                              ?.call(value);
+                                                        },
                                                       ),
                                                 ),
                                               ),
@@ -628,13 +671,14 @@ class _AuthScreenState extends State<AuthScreen>
                                     ],
                                     const SizedBox(height: 20),
                                     MagneticButton(
-                                      onPressed: _submitting
+                                      onPressed: _submitting ||
+                                              (_isSignUp && !_canSubmitSignUp)
                                           ? null
                                           : () => _submit(strings),
                                       backgroundColor: AppColors.green,
                                       foregroundColor: Colors.white,
                                       label: _submitting
-                                          ? 'Just a moment...'
+                                          ? strings.submittingWait
                                           : (_isSignUp
                                                 ? strings.signupAction
                                                 : strings.loginAction),
@@ -739,8 +783,8 @@ class _AuthScreenState extends State<AuthScreen>
           icon: const Icon(Icons.refresh),
           label: Text(
             _universityLoadFailed
-                ? 'Could not load universities. Tap to retry.'
-                : 'No universities are available right now.',
+                ? strings.universitiesLoadFailed
+                : strings.noUniversitiesAvailable,
           ),
         ),
       );
@@ -754,7 +798,10 @@ class _AuthScreenState extends State<AuthScreen>
           final selected = await showModalBottomSheet<String>(
             context: context,
             isScrollControlled: true,
-            builder: (_) => _UniversityPicker(universities: _universities),
+            builder: (_) => _UniversityPicker(
+              universities: _universities,
+              isAmharic: _isAmharic,
+            ),
           );
           if (selected != null) {
             setState(() => _selectedUniversity = selected);
@@ -783,52 +830,15 @@ class _AuthScreenState extends State<AuthScreen>
     );
   }
 
-  Widget _buildPasswordRequirements() {
-    final password = _passwordController.text;
-    final checks = <(String, bool)>[
-      ('8 to 128 characters', password.length >= 8 && password.length <= 128),
-      ('Contains a number', RegExp(r'\d').hasMatch(password)),
-      ('Contains a special character', _hasSpecialCharacter(password)),
-    ];
-    final passed = checks.where((check) => check.$2).length;
-    final strength = passed < 2
-        ? 'Weak'
-        : passed == 2
-        ? 'Fair'
-        : 'Strong';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Password strength: $strength',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        ...checks.map(
-          (check) => Row(
-            children: [
-              Icon(
-                check.$2 ? Icons.check_circle : Icons.cancel,
-                size: 16,
-                color: check.$2
-                    ? Colors.green
-                    : Theme.of(context).colorScheme.error,
-              ),
-              const SizedBox(width: 8),
-              Text(check.$1, style: Theme.of(context).textTheme.bodySmall),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  bool _hasSpecialCharacter(String value) =>
-      hasStudentPasswordSpecialCharacter(value);
 }
 
 class _UniversityPicker extends StatefulWidget {
-  const _UniversityPicker({required this.universities});
+  const _UniversityPicker({
+    required this.universities,
+    required this.isAmharic,
+  });
   final List<String> universities;
+  final bool isAmharic;
   @override
   State<_UniversityPicker> createState() => _UniversityPickerState();
 }
@@ -837,6 +847,7 @@ class _UniversityPickerState extends State<_UniversityPicker> {
   String _query = '';
   @override
   Widget build(BuildContext context) {
+    final strings = AppStrings(widget.isAmharic);
     final matches = widget.universities
         .where((name) => name.toLowerCase().contains(_query.toLowerCase()))
         .toList();
@@ -853,16 +864,16 @@ class _UniversityPickerState extends State<_UniversityPicker> {
           child: Column(
             children: [
               TextField(
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
-                  hintText: 'Search universities',
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: strings.searchUniversitiesHint,
                 ),
                 onChanged: (value) => setState(() => _query = value),
               ),
               const SizedBox(height: 12),
               Expanded(
                 child: matches.isEmpty
-                    ? const Center(child: Text('No matching universities.'))
+                    ? Center(child: Text(strings.noMatchingUniversities))
                     : ListView.builder(
                         itemCount: matches.length,
                         itemBuilder: (_, index) => ListTile(
