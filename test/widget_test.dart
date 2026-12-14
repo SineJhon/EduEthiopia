@@ -14,7 +14,7 @@ import 'package:eduethiopia/core/final_exam_catalog.dart';
 import 'package:eduethiopia/core/mid_exam_catalog.dart';
 import 'package:eduethiopia/core/theme/app_theme.dart';
 import 'package:eduethiopia/core/study_notes_catalog.dart';
-import 'package:eduethiopia/features/ai/ai_assistant_screen.dart';
+import 'package:eduethiopia/features/auth/ai/ai_assistant_screen.dart';
 import 'package:eduethiopia/features/auth/auth_screen.dart';
 import 'package:eduethiopia/features/dashboard/dashboard_screen.dart';
 import 'package:eduethiopia/features/modules/communicative_english_notes_screen.dart';

@@ -2,18 +2,19 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
-import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
 
 import 'local_user_session_store.dart';
 
 /// Backend base URL can be configured per build with --dart-define.
-/// For an Android emulator, the development server maps to 10.0.2.2.
+/// Local development can override the production origin with --dart-define.
 class BackendApi {
   BackendApi._();
   static final instance = BackendApi._();
   static const _baseUrl = String.fromEnvironment(
     'EDUETHIOPIA_API_URL',
-    defaultValue: 'http://10.0.2.2:3000',
+    defaultValue: 'https://eduethiopia.sinejhon.studio',
   );
 
   Uri _uri(String path) => Uri.parse('$_baseUrl$path');
@@ -22,14 +23,42 @@ class BackendApi {
   /// response messages are deliberately never returned to the UI.
   String authErrorMessage(Object error) {
     if (error is SocketException) {
-      return 'You appear to be offline. Check your internet connection and try again.';
+      final socketDetails = '${error.message} ${error.osError?.message ?? ''}'
+          .toLowerCase();
+      if (error.osError?.errorCode == 101 ||
+          socketDetails.contains('network is unreachable') ||
+          socketDetails.contains('no route to host')) {
+        return 'Your device cannot reach a network right now. Check your connection and try again.';
+      }
+      if (socketDetails.contains('failed host lookup') ||
+          socketDetails.contains('name or service not known')) {
+        return "We couldn't find Edu Ethiopia's server. Please try again shortly.";
+      }
+      return "We couldn't reach Edu Ethiopia right now. Please try again later.";
     }
     if (error is TimeoutException) {
       return 'The connection is taking too long. Please try again.';
     }
     if (error is BackendException) {
       final detail = error.message.toLowerCase();
+      final code = error.code;
+      if (code == 'recovery_token_expired_or_used' ||
+          code == 'invalid_recovery_token' ||
+          code == 'malformed_recovery_token' ||
+          code == 'wrong_otp_type' ||
+          code == 'missing_recovery_session' ||
+          code == 'invalid_recovery_session' ||
+          code == 'invalid_recovery_amr' ||
+          code == 'invalid_recovery' ||
+          detail.contains('recovery link') ||
+          detail.contains('recovery session')) {
+        return 'This recovery link is invalid or expired. Request a new password reset email and open its link on this device.';
+      }
+      if (code == 'supabase_config_mismatch') {
+        return "We couldn't verify this link right now. Please try again later.";
+      }
       if (error.statusCode == 429 ||
+          code == 'rate_limited' ||
           detail.contains('rate limit') ||
           detail.contains('too many')) {
         return 'Too many attempts. Please wait a little before trying again.';
@@ -43,11 +72,19 @@ class BackendApi {
           detail.contains('already exists')) {
         return 'An account may already use this email. Try signing in or resetting your password.';
       }
+      if (detail.contains(
+        'email address changes are temporarily unavailable',
+      )) {
+        return 'Secure email correction is unavailable right now. Resend to your current address or contact Edu Ethiopia support through the website.';
+      }
       if (detail.contains('invalid email')) {
         return 'Enter a valid email address and try again.';
       }
       if (error.statusCode == 401) {
         return 'The email or password is incorrect. Please check your details and try again.';
+      }
+      if (error.statusCode == 403 && code == 'forbidden') {
+        return 'Password recovery in this app is only available for student accounts.';
       }
       if (error.statusCode == 400 || error.statusCode == 403) {
         return 'Please check your details and try again.';
@@ -62,6 +99,14 @@ class BackendApi {
     return 'Something went wrong. Please try again.';
   }
 
+  String? _errorCode(Object? decoded) {
+    if (decoded is Map && decoded['error'] is Map) {
+      final code = (decoded['error'] as Map)['code'];
+      if (code is String && code.isNotEmpty) return code;
+    }
+    return null;
+  }
+
   String _errorMessage(Object? decoded) {
     if (decoded is Map && decoded['error'] is Map) {
       final message = (decoded['error'] as Map)['message'];
@@ -71,6 +116,22 @@ class BackendApi {
   }
 
   Future<Map<String, dynamic>> _jsonRequest(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+    String? token,
+  }) async {
+    final decoded = await _jsonRequestRaw(
+      method,
+      path,
+      body: body,
+      token: token,
+    );
+    if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    throw const FormatException('The server returned an unexpected response.');
+  }
+
+  Future<Object?> _jsonRequestRaw(
     String method,
     String path, {
     Map<String, Object?>? body,
@@ -96,25 +157,86 @@ class BackendApi {
           .timeout(const Duration(seconds: 20));
       final decoded = text.isEmpty ? <String, dynamic>{} : jsonDecode(text);
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw BackendException(_errorMessage(decoded), response.statusCode);
+        final code = _errorCode(decoded);
+        if (kDebugMode) {
+          debugPrint(
+            'Backend $method $path returned HTTP ${response.statusCode}${code == null ? '' : ' ($code)'}.',
+          );
+        }
+        throw BackendException(
+          _errorMessage(decoded),
+          response.statusCode,
+          code: code,
+        );
       }
-      return Map<String, dynamic>.from(decoded as Map);
+      return decoded;
+    } on SocketException catch (error) {
+      if (kDebugMode) {
+        debugPrint(
+          'Backend $method $path socket failure; OS code ${error.osError?.errorCode ?? 'unknown'}.',
+        );
+      }
+      rethrow;
+    } on TimeoutException {
+      if (kDebugMode) debugPrint('Backend $method $path timed out.');
+      rethrow;
+    } on FormatException {
+      if (kDebugMode) {
+        debugPrint('Backend $method $path returned invalid JSON.');
+      }
+      rethrow;
     } finally {
       client.close(force: true);
     }
   }
 
   Future<List<String>> getUniversities() async {
-    final data = await _jsonRequest('GET', '/api/universities');
-    final values = data['universities'];
-    if (values is! List) {
-      throw const BackendException('University list is unavailable.', 503);
+    Object? values = await _jsonRequestRaw('GET', '/api/universities');
+    for (var depth = 0; depth < 3 && values is Map; depth++) {
+      final envelope = values;
+      Object? nested;
+      for (final key in const ['universities', 'data', 'results', 'items']) {
+        if (envelope.containsKey(key)) {
+          nested = envelope[key];
+          break;
+        }
+      }
+      if (nested == null) break;
+      values = nested;
     }
-    return values
-        .whereType<String>()
-        .map((name) => name.trim())
-        .where((name) => name.isNotEmpty)
-        .toList();
+    if (values is! List) {
+      if (kDebugMode) {
+        debugPrint(
+          'University endpoint returned ${values.runtimeType}, expected a list.',
+        );
+      }
+      throw const FormatException(
+        'The university response has an unexpected format.',
+      );
+    }
+    final names = <String>[];
+    for (final item in values) {
+      String? name;
+      if (item is String) {
+        name = item;
+      } else if (item is Map) {
+        for (final key in const [
+          'name',
+          'university_name',
+          'university',
+          'display_name',
+        ]) {
+          final candidate = item[key];
+          if (candidate is String && candidate.trim().isNotEmpty) {
+            name = candidate;
+            break;
+          }
+        }
+      }
+      final trimmed = name?.trim();
+      if (trimmed != null && trimmed.isNotEmpty) names.add(trimmed);
+    }
+    return names;
   }
 
   Future<LocalUserSession> signIn(String email, String password) async {
@@ -146,20 +268,36 @@ class BackendApi {
         'If an account matches, recovery instructions will be sent to its email.';
   }
 
+  Future<String> verifyPasswordReset(String tokenHash) async {
+    final data = await _jsonRequest(
+      'POST',
+      '/api/auth/password-reset/verify',
+      body: {'token_hash': tokenHash, 'type': 'recovery'},
+    );
+    final recoveryAccessToken = data['recovery_access_token'];
+    if (recoveryAccessToken is! String || recoveryAccessToken.isEmpty) {
+      throw const FormatException('The recovery session is invalid.');
+    }
+    return recoveryAccessToken;
+  }
+
   Future<String> completePasswordReset(
-    String tokenHash,
+    String recoveryAccessToken,
     String password,
   ) async {
     final data = await _jsonRequest(
       'POST',
       '/api/auth/password-reset/complete',
-      body: {'token_hash': tokenHash, 'password': password},
+      body: {
+        'recovery_access_token': recoveryAccessToken,
+        'password': password,
+      },
     );
     return data['message'] as String? ??
         'Password updated. Sign in with the new password.';
   }
 
-  Future<bool> signUp({
+  Future<SignupResult> signUp({
     required String name,
     required String email,
     required String password,
@@ -175,7 +313,38 @@ class BackendApi {
         'university': university.trim(),
       },
     );
-    return data['requires_confirmation'] == true;
+    return SignupResult(
+      requiresConfirmation: data['requires_confirmation'] == true,
+      verificationEmailRequested: data['verification_email_requested'] == true,
+    );
+  }
+
+  Future<void> resendSignupVerification(String email) async {
+    await _jsonRequest(
+      'POST',
+      '/api/auth/email-confirm/resend',
+      body: {'email': email.trim()},
+    );
+  }
+
+  Future<SignupResult> changePendingSignupEmail({
+    required String currentEmail,
+    required String newEmail,
+    required String password,
+  }) async {
+    final data = await _jsonRequest(
+      'POST',
+      '/api/auth/email-confirm/change',
+      body: {
+        'current_email': currentEmail.trim(),
+        'new_email': newEmail.trim(),
+        'password': password,
+      },
+    );
+    return SignupResult(
+      requiresConfirmation: true,
+      verificationEmailRequested: data['verification_email_requested'] == true,
+    );
   }
 
   LocalUserSession _session(Map<String, dynamic> data) {
@@ -324,7 +493,11 @@ class BackendApi {
       final text = await response.transform(utf8.decoder).join();
       final decoded = text.isEmpty ? <String, dynamic>{} : jsonDecode(text);
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw BackendException(_errorMessage(decoded), response.statusCode);
+        throw BackendException(
+          _errorMessage(decoded),
+          response.statusCode,
+          code: _errorCode(decoded),
+        );
       }
       return Map<String, dynamic>.from(decoded as Map);
     } finally {
@@ -388,10 +561,21 @@ class BackendApi {
   }
 }
 
+class SignupResult {
+  const SignupResult({
+    required this.requiresConfirmation,
+    required this.verificationEmailRequested,
+  });
+
+  final bool requiresConfirmation;
+  final bool verificationEmailRequested;
+}
+
 class BackendException implements Exception {
-  const BackendException(this.message, this.statusCode);
+  const BackendException(this.message, this.statusCode, {this.code});
   final String message;
   final int statusCode;
+  final String? code;
   @override
   String toString() => message;
 }

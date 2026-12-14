@@ -7,6 +7,9 @@ import 'package:flutter_animate/flutter_animate.dart';
 import '../../core/localization/app_strings.dart';
 import '../../core/services/local_user_session_store.dart';
 import '../../core/services/backend_api.dart';
+import 'pending_verification_screen.dart';
+import 'forgot_password_screen.dart';
+import 'student_password_policy.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/animated/animated_widgets.dart';
 import '../../core/widgets/language_toggle.dart';
@@ -18,12 +21,14 @@ class AuthScreen extends StatefulWidget {
     this.isAmharic = false,
     this.onLanguageChanged,
     this.onSignedOut,
+    this.initialEmail,
     super.key,
   });
 
   final bool isAmharic;
   final ValueChanged<bool>? onLanguageChanged;
   final ValueChanged<BuildContext>? onSignedOut;
+  final String? initialEmail;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -53,6 +58,7 @@ class _AuthScreenState extends State<AuthScreen>
   void initState() {
     super.initState();
     _isAmharic = widget.isAmharic;
+    _emailController.text = widget.initialEmail ?? '';
     _loadUniversities();
     _modeController = AnimationController(
       vsync: this,
@@ -138,19 +144,67 @@ class _AuthScreenState extends State<AuthScreen>
     setState(() => _submitting = true);
     try {
       if (_isSignUp) {
-        final requiresConfirmation = await BackendApi.instance.signUp(
+        final result = await BackendApi.instance.signUp(
           name: _fullNameController.text.trim(),
           email: _emailController.text.trim(),
           university: _selectedUniversity ?? '',
           password: _passwordController.text,
         );
-        if (requiresConfirmation) {
+        if (result.requiresConfirmation) {
+          final email = _emailController.text.trim();
+          await PendingVerificationStore.saveEmail(
+            email,
+            emailRequested: result.verificationEmailRequested,
+          );
+          _passwordController.clear();
+          _confirmPasswordController.clear();
           if (!mounted) return;
-          setState(() => _submitting = false);
-          AppNotification.show(
-            context,
-            message: _isAmharic ? '?????? ?????? ??? ???????? ????' : 'Check your email to confirm your account, then sign in here.',
-            type: AppNotificationType.success,
+          setState(() {
+            _submitting = false;
+            _obscurePassword = true;
+          });
+          await showDialog<void>(
+            context: context,
+            barrierDismissible: false,
+            builder: (context) => AlertDialog(
+              icon: Icon(
+                result.verificationEmailRequested
+                    ? Icons.mark_email_read_rounded
+                    : Icons.info_outline_rounded,
+                color: Theme.of(context).colorScheme.primary,
+                size: 42,
+              ),
+              title: Text(
+                result.verificationEmailRequested
+                    ? 'Account created successfully!'
+                    : 'Registration needs attention',
+              ),
+              content: Text(
+                result.verificationEmailRequested
+                    ? "Your Edu Ethiopia account has been created. We've requested a verification email for $email. Open the email and follow its confirmation link to activate your account. Check Spam or Junk if it is not in your inbox."
+                    : "We couldn't confirm that a new verification email was requested for $email. If you already registered, sign in or reset your password. You can also try resending a confirmation email.",
+              ),
+              actions: [
+                FilledButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Open verification instructions'),
+                ),
+              ],
+            ),
+          );
+          if (!mounted) return;
+          await Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) => PendingVerificationScreen(
+                email: email,
+                emailRequestConfirmed: result.verificationEmailRequested,
+                onBackToSignIn: () => Navigator.of(context).pop(),
+                onSignedIn: (profile) {
+                  Navigator.of(context).pop();
+                  _showDashboard(profile);
+                },
+              ),
+            ),
           );
           return;
         }
@@ -176,12 +230,49 @@ class _AuthScreenState extends State<AuthScreen>
     } on Exception catch (error) {
       if (!mounted) return;
       setState(() => _submitting = false);
+      if (!_isSignUp &&
+          error is BackendException &&
+          error.statusCode == 403 &&
+          error.message.toLowerCase().contains('confirm')) {
+        final email = _emailController.text.trim();
+        await PendingVerificationStore.saveEmail(email, emailRequested: false);
+        if (!mounted) return;
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => PendingVerificationScreen(
+              email: email,
+              emailRequestConfirmed: false,
+              initialMessage: 'Your email address has not been verified yet.',
+              onBackToSignIn: () => Navigator.of(context).pop(),
+              onSignedIn: (profile) {
+                Navigator.of(context).pop();
+                _showDashboard(profile);
+              },
+            ),
+          ),
+        );
+        return;
+      }
       AppNotification.show(
         context,
         message: BackendApi.instance.authErrorMessage(error),
         type: AppNotificationType.error,
       );
     }
+  }
+
+  void _showDashboard(LocalUserSession profile) {
+    slideFadePushReplacement<void>(
+      context,
+      (_) => DashboardScreen(
+        isAmharic: _isAmharic,
+        onLanguageChanged: widget.onLanguageChanged,
+        onSignedOut: widget.onSignedOut,
+        userName: profile.name,
+        university: profile.university,
+        userEmail: profile.email,
+      ),
+    );
   }
 
   @override
@@ -472,8 +563,20 @@ class _AuthScreenState extends State<AuthScreen>
                                               ? strings.invalidPassword
                                               : 'Enter your password.';
                                         }
-                                        if (_isSignUp && value.length < 10) {
-                                          return strings.invalidPassword;
+                                        if (_isSignUp && value.length > 128) {
+                                          return 'Use no more than 128 characters.';
+                                        }
+                                        if (_isSignUp &&
+                                            !meetsStudentPasswordPolicy(
+                                              value,
+                                            )) {
+                                          if (value.length < 8) {
+                                            return 'Use at least 8 characters.';
+                                          }
+                                          if (!RegExp(r'\d').hasMatch(value)) {
+                                            return 'Add at least one number.';
+                                          }
+                                          return 'Add at least one special character.';
                                         }
                                         return null;
                                       },
@@ -507,39 +610,18 @@ class _AuthScreenState extends State<AuthScreen>
                                         alignment: Alignment.centerRight,
                                         child: MagneticTextButton(
                                           label: strings.forgotPassword,
-                                          onPressed: () async {
-                                            final email = _emailController.text
-                                                .trim();
-                                            if (!RegExp(
-                                              r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$',
-                                            ).hasMatch(email)) {
-                                              AppNotification.show(
-                                                context,
-                                                message: _isAmharic
-                                                    ? 'እባክዎ መጀመሪያ ኢሜይልዎን ያስገቡ።'
-                                                    : 'Enter your email address first.',
-                                              );
-                                              return;
-                                            }
-                                            try {
-                                              final message = await BackendApi
-                                                  .instance
-                                                  .requestPasswordReset(email);
-                                              if (!context.mounted) return;
-                                              AppNotification.show(
-                                                context,
-                                                message: message,
-                                              );
-                                            } on Exception catch (error) {
-                                              if (!context.mounted) return;
-                                              AppNotification.show(
-                                                context,
-                                                message: BackendApi.instance
-                                                    .authErrorMessage(error),
-                                                type: AppNotificationType.error,
-                                              );
-                                            }
-                                          },
+                                          onPressed: () => Navigator.of(context)
+                                              .push<void>(
+                                                MaterialPageRoute(
+                                                  builder: (_) =>
+                                                      ForgotPasswordScreen(
+                                                        initialEmail:
+                                                            _emailController
+                                                                .text,
+                                                        isAmharic: _isAmharic,
+                                                      ),
+                                                ),
+                                              ),
                                           color: AppColors.burgundy,
                                         ),
                                       ),
@@ -704,13 +786,16 @@ class _AuthScreenState extends State<AuthScreen>
   Widget _buildPasswordRequirements() {
     final password = _passwordController.text;
     final checks = <(String, bool)>[
-      ('At least 10 characters', password.length >= 10),
+      ('8 to 128 characters', password.length >= 8 && password.length <= 128),
+      ('Contains a number', RegExp(r'\d').hasMatch(password)),
+      ('Contains a special character', _hasSpecialCharacter(password)),
     ];
-    final strength = password.isEmpty || password.length < 6
+    final passed = checks.where((check) => check.$2).length;
+    final strength = passed < 2
         ? 'Weak'
-        : password.length < 10
+        : passed == 2
         ? 'Fair'
-        : 'Good';
+        : 'Strong';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -722,11 +807,11 @@ class _AuthScreenState extends State<AuthScreen>
           (check) => Row(
             children: [
               Icon(
-                check.$2 ? Icons.check_circle : Icons.circle_outlined,
+                check.$2 ? Icons.check_circle : Icons.cancel,
                 size: 16,
                 color: check.$2
                     ? Colors.green
-                    : Theme.of(context).colorScheme.onSurfaceVariant,
+                    : Theme.of(context).colorScheme.error,
               ),
               const SizedBox(width: 8),
               Text(check.$1, style: Theme.of(context).textTheme.bodySmall),
@@ -736,6 +821,9 @@ class _AuthScreenState extends State<AuthScreen>
       ],
     );
   }
+
+  bool _hasSpecialCharacter(String value) =>
+      hasStudentPasswordSpecialCharacter(value);
 }
 
 class _UniversityPicker extends StatefulWidget {
