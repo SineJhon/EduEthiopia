@@ -384,6 +384,15 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
     return additionalNotes.length > 1 && item == additionalNotes.first;
   }
 
+  bool _isMidExamItemFree(String item) {
+    if (_selectedResourceSubject == null) return true;
+    final examTitles = MidExamCatalog.filesFor(
+      _categoryName,
+      _selectedResourceSubject!,
+    ).map(MidExamCatalog.titleFor).toList(growable: false);
+    return examTitles.isNotEmpty && item == examTitles.first;
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings(_isAmharic);
@@ -731,7 +740,11 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                           // The backend's only free example is practice content.
                           // Exam items are not classified as previews; notes
                           // allow Integrated Study Notes + the first example.
-                          final isLockedExam = !_hasPaidAccess && isExamModule;
+                          final isLockedExam =
+                              !_hasPaidAccess &&
+                              ((widget.module == LearningModule.midExams &&
+                                      !_isMidExamItemFree(item)) ||
+                                  widget.module == LearningModule.finalExams);
                           final isLockedNote =
                               !_hasPaidAccess &&
                               isNotesModule &&
@@ -749,7 +762,10 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                                   final bypassAccessCheck =
                                       widget.module == LearningModule.modules ||
                                       isPracticeModule ||
-                                      (isNotesModule && _isNoteItemFree(item));
+                                      (isNotesModule && _isNoteItemFree(item)) ||
+                                      (widget.module ==
+                                              LearningModule.midExams &&
+                                          _isMidExamItemFree(item));
                                   if (!bypassAccessCheck) {
                                     final accessSubject = isNotesModule
                                         ? (_selectedNoteSubject ?? item)
