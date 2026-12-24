@@ -88,15 +88,29 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
       subject,
     ).where((unit) => unit.id == widget.resumeUnitId).toList(growable: false);
     final noteUnit = noteUnits.isEmpty ? null : noteUnits.first;
-    var allowed = false;
-    try {
-      allowed = await BackendApi.instance.canAccess(
-        department: _categoryName,
-        subject: subject,
-        contentType: 'notes',
-      );
-    } on Exception {
-      // Fail closed if the server cannot confirm access.
+    final note = noteUnit != null && noteUnit.resourceTitles.isNotEmpty
+        ? noteUnit.resourceTitles.first
+        : null;
+    final additionalNotes = StudyNotesCatalog.filesFor(_categoryName, subject)
+        .where((file) => file != StudyNotesCatalog.integratedNotesTitle)
+        .toList(growable: false);
+    final firstExampleNote = additionalNotes.length > 1
+        ? additionalNotes.first
+        : null;
+    final isFreeRoadmapNote =
+        note == StudyNotesCatalog.integratedNotesTitle ||
+        (note != null && note == firstExampleNote);
+    var allowed = isFreeRoadmapNote;
+    if (!allowed) {
+      try {
+        allowed = await BackendApi.instance.canAccess(
+          department: _categoryName,
+          subject: subject,
+          contentType: 'notes',
+        );
+      } on Exception {
+        // Fail closed if the server cannot confirm access.
+      }
     }
     if (!mounted) return;
     if (!allowed) {
@@ -355,6 +369,15 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
     final subject = _selectedNoteSubject;
     if (subject == null) return const [];
     return StudyNotesCatalog.filesFor(_categoryName, subject);
+  }
+
+  bool _isNoteItemFree(String item) {
+    if (_selectedNoteSubject == null) return true;
+    if (item == StudyNotesCatalog.integratedNotesTitle) return true;
+    final additionalNotes = _noteFiles()
+        .where((file) => file != StudyNotesCatalog.integratedNotesTitle)
+        .toList(growable: false);
+    return additionalNotes.length > 1 && item == additionalNotes.first;
   }
 
   @override
@@ -702,9 +725,13 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                               widget.module == LearningModule.finalExams;
                           final selectedExamSubject = _selectedResourceSubject;
                           // The backend's only free example is practice content.
-                          // Notes and exam items are not classified as previews.
+                          // Exam items are not classified as previews; notes
+                          // allow Integrated Study Notes + the first example.
                           final isLockedExam = !_hasPaidAccess && isExamModule;
-                          final isLockedNote = !_hasPaidAccess && isNotesModule;
+                          final isLockedNote =
+                              !_hasPaidAccess &&
+                              isNotesModule &&
+                              !_isNoteItemFree(item);
                           final isLockedAccess =
                               (isPracticeModule &&
                                   !_hasPaidAccess &&
@@ -723,7 +750,10 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                                 accentColor: category.accentFor(context),
                                 showIcon: true,
                                 onTap: () async {
-                                  if (widget.module != LearningModule.modules) {
+                                  final bypassAccessCheck =
+                                      widget.module == LearningModule.modules ||
+                                      (isNotesModule && _isNoteItemFree(item));
+                                  if (!bypassAccessCheck) {
                                     final accessSubject = isNotesModule
                                         ? (_selectedNoteSubject ?? item)
                                         : isExamModule

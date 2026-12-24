@@ -28,9 +28,9 @@ abstract final class StudyNotesCatalog {
     ],
     'Communicative English II': ['English II Summary Note'],
     'Applied Mathematics I': [
+      'Limit and Continuity',
       'Applied I - Begashaw Moltot',
       'Derivatives and Its Application',
-      'Limit and Continuity',
       'Matrices',
       'Vector and Vector Space',
     ],
