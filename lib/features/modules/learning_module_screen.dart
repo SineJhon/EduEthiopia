@@ -21,7 +21,6 @@ import '../../core/widgets/language_toggle.dart';
 import '../../core/widgets/theme_toggle.dart';
 import 'communicative_english_notes_screen.dart';
 import 'pdf_reader_screen.dart';
-import 'remote_content_library_screen.dart';
 import 'practice/quiz_data.dart';
 import 'practice/unit_selection_screen.dart';
 import 'study_knowledge_base.dart';
@@ -147,7 +146,9 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
   @override
   void initState() {
     super.initState();
-    unawaited(_refreshPaidAccess());
+    if (widget.module != LearningModule.modules) {
+      unawaited(_refreshPaidAccess());
+    }
     if (widget.module == LearningModule.notes) {
       _selectedNoteSubject = widget.resumeSubject;
       if (widget.resumeSubject != null && widget.resumeUnitId != null) {
@@ -449,7 +450,6 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
             ],
           ),
           actions: [
-            IconButton(tooltip: 'Online materials', icon: const Icon(Icons.cloud_download_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RemoteContentLibraryScreen()))),
             const ThemeToggle(),
             LanguageToggle(
               compact: true,
@@ -723,48 +723,50 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                                 accentColor: category.accentFor(context),
                                 showIcon: true,
                                 onTap: () async {
-                                  final accessSubject = isNotesModule
-                                      ? (_selectedNoteSubject ?? item)
-                                      : isExamModule
-                                      ? (selectedExamSubject ?? item)
-                                      : item;
-                                  final contentType = isPracticeModule
-                                      ? 'practice'
-                                      : isNotesModule
-                                      ? 'notes'
-                                      : isExamModule
-                                      ? 'exams'
-                                      : widget.module.name;
-                                  var allowed = false;
-                                  try {
-                                    allowed = await BackendApi.instance
-                                        .canAccess(
-                                          department: _categoryName,
-                                          subject: accessSubject,
-                                          contentType: contentType,
-                                        );
-                                  } on Exception {
+                                  if (widget.module != LearningModule.modules) {
+                                    final accessSubject = isNotesModule
+                                        ? (_selectedNoteSubject ?? item)
+                                        : isExamModule
+                                        ? (selectedExamSubject ?? item)
+                                        : item;
+                                    final contentType = isPracticeModule
+                                        ? 'practice'
+                                        : isNotesModule
+                                        ? 'notes'
+                                        : isExamModule
+                                        ? 'exams'
+                                        : widget.module.name;
+                                    var allowed = false;
+                                    try {
+                                      allowed = await BackendApi.instance
+                                          .canAccess(
+                                            department: _categoryName,
+                                            subject: accessSubject,
+                                            contentType: contentType,
+                                          );
+                                    } on Exception {
+                                      if (!context.mounted) return;
+                                      AppNotification.show(
+                                        context,
+                                        message: _isAmharic
+                                            ? 'የመለያ ፈቃድን ለማረጋገጥ ኢንተርኔት ያስፈልጋል።'
+                                            : 'Connect to the internet to check your access.',
+                                      );
+                                      return;
+                                    }
                                     if (!context.mounted) return;
-                                    AppNotification.show(
-                                      context,
-                                      message: _isAmharic
-                                          ? 'የመለያ ፈቃድን ለማረጋገጥ ኢንተርኔት ያስፈልጋል።'
-                                          : 'Connect to the internet to check your access.',
-                                    );
-                                    return;
-                                  }
-                                  if (!context.mounted) return;
-                                  if (!allowed) {
-                                    showAccessRequestSheet(
-                                      context,
-                                      title: 'Unlock everything',
-                                      isAmharic: _isAmharic,
-                                      onLanguageChanged: (value) {
-                                        setState(() => _isAmharic = value);
-                                        widget.onLanguageChanged?.call(value);
-                                      },
-                                    );
-                                    return;
+                                    if (!allowed) {
+                                      showAccessRequestSheet(
+                                        context,
+                                        title: 'Unlock everything',
+                                        isAmharic: _isAmharic,
+                                        onLanguageChanged: (value) {
+                                          setState(() => _isAmharic = value);
+                                          widget.onLanguageChanged?.call(value);
+                                        },
+                                      );
+                                      return;
+                                    }
                                   }
                                   if (widget.module == LearningModule.notes &&
                                       _selectedNoteSubject == null) {
