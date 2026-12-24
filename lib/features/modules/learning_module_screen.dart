@@ -211,7 +211,10 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
     if (!mounted) return;
     await _refreshPaidAccess();
     if (!mounted) return;
-    var allowed = _hasPaidAccess;
+    final units = quizUnitsForSubject(widget.resumeSubject!);
+    final isFirstUnit =
+        units.isNotEmpty && widget.resumeUnitId == units.first.unitId;
+    var allowed = _hasPaidAccess || isFirstUnit;
     if (!allowed) {
       try {
         allowed = await BackendApi.instance.canAccess(
@@ -241,6 +244,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
       (_) => UnitSelectionScreen(
         subject: widget.resumeSubject!,
         isAmharic: _isAmharic,
+        hasPaidAccess: _hasPaidAccess,
         initialUnitId: widget.resumeUnitId,
         onUnitSelected: (unitId) => widget.onLocationChanged?.call({
           'category': _categoryName,
@@ -732,15 +736,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                               !_hasPaidAccess &&
                               isNotesModule &&
                               !_isNoteItemFree(item);
-                          final isLockedAccess =
-                              (isPracticeModule &&
-                                  !_hasPaidAccess &&
-                                  !isPracticeAccessFree(
-                                    category: _categoryName,
-                                    subject: item,
-                                  )) ||
-                              isLockedExam ||
-                              isLockedNote;
+                          final isLockedAccess = isLockedExam || isLockedNote;
 
                           return Stack(
                             children: [
@@ -752,6 +748,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                                 onTap: () async {
                                   final bypassAccessCheck =
                                       widget.module == LearningModule.modules ||
+                                      isPracticeModule ||
                                       (isNotesModule && _isNoteItemFree(item));
                                   if (!bypassAccessCheck) {
                                     final accessSubject = isNotesModule
@@ -1073,6 +1070,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                                       (_) => UnitSelectionScreen(
                                         subject: item,
                                         isAmharic: _isAmharic,
+                                        hasPaidAccess: _hasPaidAccess,
                                         onUnitSelected: (unitId) =>
                                             widget.onLocationChanged?.call({
                                               'category': _categoryName,

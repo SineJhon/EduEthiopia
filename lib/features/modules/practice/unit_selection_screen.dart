@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../access/access_lock_ui.dart';
 import '../../../core/design/app_dimensions.dart';
 import '../../../core/security/screen_capture_protection.dart';
+import '../../../core/services/backend_api.dart';
 import '../../../core/widgets/theme_toggle.dart';
 import '../../../core/widgets/animated/page_transition.dart';
 import 'quiz_data.dart';
@@ -17,6 +18,7 @@ class UnitSelectionScreen extends StatefulWidget {
     this.isAmharic = false,
     this.initialUnitId,
     this.onUnitSelected,
+    this.hasPaidAccess = false,
     super.key,
   });
 
@@ -25,6 +27,7 @@ class UnitSelectionScreen extends StatefulWidget {
   final bool isAmharic;
   final String? initialUnitId;
   final ValueChanged<String>? onUnitSelected;
+  final bool hasPaidAccess;
 
   @override
   State<UnitSelectionScreen> createState() => _UnitSelectionScreenState();
@@ -32,6 +35,7 @@ class UnitSelectionScreen extends StatefulWidget {
 
 class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
   late final bool _isAmharic = widget.isAmharic;
+  late bool _hasPaidAccess = widget.hasPaidAccess;
   List<QuizUnit> _units = [];
   bool _loading = true;
 
@@ -43,9 +47,24 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
 
   Future<void> _load() async {
     final units = quizUnitsForSubject(widget.subject);
+    var hasPaidAccess = _hasPaidAccess;
+    if (!hasPaidAccess) {
+      try {
+        final entitlements = await BackendApi.instance.entitlements();
+        hasPaidAccess = entitlements.any(
+          (entitlement) =>
+              entitlement['department'] == '*' &&
+              entitlement['subject'] == '*' &&
+              entitlement['content_type'] == '*',
+        );
+      } on Exception {
+        hasPaidAccess = false;
+      }
+    }
     if (!mounted) return;
     setState(() {
       _units = units;
+      _hasPaidAccess = hasPaidAccess;
       _loading = false;
     });
     final initialUnit = units.where(
@@ -63,7 +82,11 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
     }
   }
 
-  bool _isLocked(QuizUnit unit) => false;
+  bool _isLocked(QuizUnit unit) {
+    if (_hasPaidAccess) return false;
+    if (_units.isEmpty) return false;
+    return unit.unitId != _units.first.unitId;
+  }
 
   void _showAccessRequest() {
     showAccessRequestSheet(
