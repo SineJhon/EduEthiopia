@@ -277,6 +277,8 @@ class _AuthScreenState extends State<AuthScreen>
         );
         return;
       }
+      final isUnauthorized =
+          !_isSignUp && error is BackendException && error.statusCode == 401;
       AppNotification.show(
         context,
         message: BackendApi.instance.authErrorMessage(
@@ -284,6 +286,11 @@ class _AuthScreenState extends State<AuthScreen>
           isAmharic: _isAmharic,
         ),
         type: AppNotificationType.error,
+        duration: isUnauthorized
+            ? const Duration(seconds: 6)
+            : const Duration(seconds: 4),
+        actionLabel: isUnauthorized ? strings.signupTab : null,
+        onAction: isUnauthorized ? () => _toggleMode(true) : null,
       );
     }
   }

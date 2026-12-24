@@ -129,8 +129,8 @@ class BackendApi {
       }
       if (error.statusCode == 401) {
         return isAmharic
-            ? 'ኢሜይሉ ወይም የይለፍ ቃሉ ትክክል አይደለም። ዝርዝሮችዎን አረጋግጠው እንደገና ይሞክሩ።'
-            : 'The email or password is incorrect. Please check your details and try again.';
+            ? 'ኢሜይሉ ወይም የይለፍ ቃሉ ትክክል አይደለም። መለያ ከሌለዎት እባክዎ ይመዝገቡ።'
+            : 'The email or password is incorrect. If you do not have an account yet, please sign up.';
       }
       if (error.statusCode == 403 && code == 'forbidden') {
         return isAmharic

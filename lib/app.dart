@@ -15,6 +15,7 @@ import 'features/auth/pending_verification_screen.dart';
 import 'features/auth/email_confirmation_success_screen.dart';
 import 'features/auth/recovery_link.dart';
 import 'features/dashboard/dashboard_screen.dart';
+import 'features/splash/splash_screen.dart';
 import 'features/welcome/welcome_screen.dart';
 
 class EduEthiopiaApp extends StatefulWidget {
@@ -87,6 +88,7 @@ class _RecoveryLinkErrorScreen extends StatelessWidget {
 class _EduEthiopiaAppState extends State<EduEthiopiaApp> {
   bool _isAmharic = false;
   bool _loadingSession = true;
+  bool _splashDone = false;
   LocalUserSession? _session;
   late final AppLinks _appLinks;
   StreamSubscription<Uri>? _appLinkSubscription;
@@ -440,9 +442,14 @@ class _EduEthiopiaAppState extends State<EduEthiopiaApp> {
                       _pendingVerificationEmail = null;
                     }),
                   )
-                : _loadingSession
-                ? const Scaffold(
-                    body: Center(child: CircularProgressIndicator()),
+                : (_loadingSession || !_splashDone)
+                ? SplashScreen(
+                    isAmharic: _isAmharic,
+                    onFinished: () {
+                      if (mounted && !_splashDone) {
+                        setState(() => _splashDone = true);
+                      }
+                    },
                   )
                 : _session != null
                 ? DashboardScreen(

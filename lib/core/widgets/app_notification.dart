@@ -13,6 +13,8 @@ class AppNotification {
     required String message,
     AppNotificationType type = AppNotificationType.info,
     Duration duration = const Duration(seconds: 4),
+    String? actionLabel,
+    VoidCallback? onAction,
   }) {
     _entry?.remove();
     final overlay = Overlay.of(context, rootOverlay: true);
@@ -22,6 +24,8 @@ class AppNotification {
         message: message,
         type: type,
         duration: duration,
+        actionLabel: actionLabel,
+        onAction: onAction,
         onClose: () {
           if (identical(_entry, entry)) _entry = null;
           entry.remove();
@@ -39,11 +43,15 @@ class _NotificationPopup extends StatefulWidget {
     required this.type,
     required this.duration,
     required this.onClose,
+    this.actionLabel,
+    this.onAction,
   });
   final String message;
   final AppNotificationType type;
   final Duration duration;
   final VoidCallback onClose;
+  final String? actionLabel;
+  final VoidCallback? onAction;
   @override
   State<_NotificationPopup> createState() => _NotificationPopupState();
 }
@@ -126,15 +134,46 @@ class _NotificationPopupState extends State<_NotificationPopup> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: Text(
-                        widget.message,
-                        style: TextStyle(
-                          color: c.onSurface,
-                          fontSize: 14,
-                          height: 1.35,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.message,
+                            style: TextStyle(
+                              color: c.onSurface,
+                              fontSize: 14,
+                              height: 1.35,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (widget.actionLabel != null &&
+                              widget.onAction != null) ...[
+                            const SizedBox(height: 6),
+                            TextButton(
+                              onPressed: () {
+                                widget.onClose();
+                                widget.onAction!();
+                              },
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                foregroundColor: c.primary,
+                              ),
+                              child: Text(
+                                widget.actionLabel!,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ),
