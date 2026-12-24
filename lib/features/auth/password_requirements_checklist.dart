@@ -13,7 +13,8 @@ class PasswordRequirementsChecklist extends StatelessWidget {
   final String password;
   final bool isAmharic;
 
-  static const _forestGreen = Color(0xFF153D32);
+  static const _lightGreen = Color(0xFF2E9E6B);
+  static const _darkModeGreen = Color(0xFF66D19E);
   static const _deepGreen = Color(0xFF0D2923);
   static const _champagneGold = Color(0xFFC5A46D);
   static const _warmIvory = Color(0xFFF5F2E9);
@@ -23,6 +24,7 @@ class PasswordRequirementsChecklist extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = AppStrings(isAmharic);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+
     final rules = <(String, bool)>[
       (strings.passwordRuleLength, hasStudentPasswordMinLength(password)),
       (strings.passwordRuleLetter, hasStudentPasswordLetter(password)),
@@ -32,49 +34,94 @@ class PasswordRequirementsChecklist extends StatelessWidget {
         hasStudentPasswordSpecialCharacter(password),
       ),
     ];
-    final allPassed = rules.every((rule) => rule.$2);
 
+    final metCount = rules.where((r) => r.$2).length;
+    final allPassed = metCount == rules.length;
+
+    final satisfiedColor = isDark ? _darkModeGreen : _lightGreen;
+    final mutedColor = isDark ? const Color(0xFFA8B4AC) : _slateGreen;
     final containerColor = isDark
         ? _deepGreen.withValues(alpha: 0.45)
         : (allPassed ? const Color(0xFFEEF5F0) : _warmIvory);
     final borderColor = isDark
         ? (allPassed
-              ? const Color(0xFF66B98E).withValues(alpha: 0.55)
+              ? _darkModeGreen.withValues(alpha: 0.55)
               : _champagneGold.withValues(alpha: 0.32))
         : (allPassed
-              ? _forestGreen.withValues(alpha: 0.35)
+              ? _lightGreen.withValues(alpha: 0.4)
               : _champagneGold.withValues(alpha: 0.45));
-    final satisfiedColor = isDark ? const Color(0xFF82C99D) : _forestGreen;
-    final mutedColor = isDark ? const Color(0xFFA8B4AC) : _slateGreen;
     final titleColor = isDark ? Colors.white : _deepGreen;
 
     return AnimatedContainer(
       key: const Key('password-requirements-checklist'),
-      duration: const Duration(milliseconds: 220),
+      duration: const Duration(milliseconds: 240),
       curve: Curves.easeOutCubic,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.fromLTRB(12, 11, 12, 10),
       decoration: BoxDecoration(
         color: containerColor,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            strings.passwordRequirementsTitle,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: allPassed ? satisfiedColor : titleColor,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.15,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  strings.passwordRequirementsTitle,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: allPassed ? satisfiedColor : titleColor,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.15,
+                  ),
+                ),
+              ),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: (allPassed ? satisfiedColor : mutedColor).withValues(
+                    alpha: 0.14,
+                  ),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$metCount/${rules.length}',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: allPassed ? satisfiedColor : titleColor,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
+          Row(
+            children: List.generate(rules.length, (i) {
+              final active = i < metCount;
+              return Expanded(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  height: 4,
+                  margin: EdgeInsets.only(right: i < rules.length - 1 ? 5 : 0),
+                  decoration: BoxDecoration(
+                    color: active
+                        ? satisfiedColor
+                        : mutedColor.withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              );
+            }),
+          ),
+          const SizedBox(height: 8),
           ...rules.map((rule) {
             final met = rule.$2;
             return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2.5),
+              padding: const EdgeInsets.symmetric(vertical: 3),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [

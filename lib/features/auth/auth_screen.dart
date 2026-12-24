@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/widgets/app_notification.dart';
 
-import 'package:flutter_animate/flutter_animate.dart';
-
 import '../../core/localization/app_strings.dart';
 import '../../core/services/local_user_session_store.dart';
 import '../../core/services/backend_api.dart';
@@ -313,214 +311,243 @@ class _AuthScreenState extends State<AuthScreen>
   Widget build(BuildContext context) {
     final strings = AppStrings(_isAmharic);
 
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
-      body: SafeArea(
-        child: Stack(
-          children: [
-            Positioned(
-              top: -30,
-              right: -30,
-              child:
-                  Container(
-                    width: 160,
-                    height: 160,
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: isDark
+                ? [
+                    colorScheme.surface,
+                    Color.alphaBlend(
+                      AppColors.green.withValues(alpha: 0.08),
+                      colorScheme.surface,
+                    ),
+                  ]
+                : [
+                    Color.alphaBlend(
+                      AppColors.green.withValues(alpha: 0.05),
+                      colorScheme.surface,
+                    ),
+                    colorScheme.surface,
+                  ],
+          ),
+        ),
+        child: SafeArea(
+          child: Stack(
+            children: [
+              Positioned(
+                top: -60,
+                right: -50,
+                child: IgnorePointer(
+                  child: Container(
+                    width: 210,
+                    height: 210,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: AppColors.gold.withValues(alpha: 0.10),
+                      gradient: RadialGradient(
+                        colors: [
+                          AppColors.gold.withValues(alpha: 0.16),
+                          AppColors.gold.withValues(alpha: 0.0),
+                        ],
+                      ),
                     ),
-                  ).animate().scale(
-                    delay: 300.ms,
-                    duration: 1500.ms,
-                    curve: Curves.easeInOut,
-                    begin: const Offset(0.85, 0.85),
-                    end: Offset.zero,
                   ),
-            ),
-            Positioned(
-              bottom: -20,
-              left: -20,
-              child:
-                  Container(
-                    width: 120,
-                    height: 120,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.green.withValues(alpha: 0.08),
-                    ),
-                  ).animate().scale(
-                    delay: 500.ms,
-                    duration: 1500.ms,
-                    curve: Curves.easeInOut,
-                    begin: const Offset(0.85, 0.85),
-                    end: Offset.zero,
-                  ),
-            ),
-            Positioned(
-              top: 10,
-              left: 8,
-              child: IconButton(
-                tooltip: strings.backTooltip,
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(Icons.arrow_back_rounded),
+                ),
               ),
-            ),
-            Positioned(
-              top: 10,
-              right: 16,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+              Positioned(
+                bottom: -60,
+                left: -50,
+                child: IgnorePointer(
+                  child: Container(
+                    width: 200,
+                    height: 200,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          AppColors.green.withValues(alpha: 0.14),
+                          AppColors.green.withValues(alpha: 0.0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Column(
                 children: [
-                  const ThemeToggle(),
-                  const SizedBox(width: 10),
-                  LanguageToggle(
-                    isAmharic: _isAmharic,
-                    onChanged: (value) {
-                      setState(() => _isAmharic = value);
-                      widget.onLanguageChanged?.call(value);
-                    },
-                  ),
-                ],
-              ),
-            ),
-            Positioned.fill(
-              top: 58,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 440),
-                  child: SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 10, 24, 28),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Reveal(
-                            duration: 700,
-                            delay: 100,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                ClipOval(
-                                  child: Image.asset(
-                                    'assets/images/edu_ethiopia_logo.jpg',
-                                    height: 44,
-                                    width: 44,
-                                    fit: BoxFit.cover,
-                                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 8, 16, 4),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          tooltip: strings.backTooltip,
+                          onPressed: () => Navigator.of(context).maybePop(),
+                          style: IconButton.styleFrom(
+                            backgroundColor:
+                                colorScheme.surfaceContainerHighest.withValues(
+                                  alpha: 0.55,
                                 ),
-                                const SizedBox(width: 10),
-                                Text(
-                                  'Edu Ethiopia',
-                                  style: TextStyle(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurface,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
-                              ],
-                            ),
                           ),
-                          const SizedBox(height: 20),
-                          Reveal(
-                            duration: 700,
-                            delay: 250,
+                          icon: const Icon(Icons.arrow_back_rounded),
+                        ),
+                        const Spacer(),
+                        const ThemeToggle(),
+                        const SizedBox(width: 10),
+                        LanguageToggle(
+                          isAmharic: _isAmharic,
+                          onChanged: (value) {
+                            setState(() => _isAmharic = value);
+                            widget.onLanguageChanged?.call(value);
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 440),
+                        child: SingleChildScrollView(
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          physics: const BouncingScrollPhysics(),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(22, 8, 22, 28),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(
-                                  _isSignUp
-                                      ? strings.signupTitle
-                                      : strings.loginTitle,
-                                  textAlign: TextAlign.center,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineSmall
-                                      ?.copyWith(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurface,
-                                        fontWeight: FontWeight.w900,
+                                Reveal(
+                                  duration: 600,
+                                  delay: 80,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const BrandLogo(
+                                        size: 62,
+                                        borderWidth: 2,
+                                        animateOnLoad: false,
                                       ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  _isSignUp
-                                      ? strings.signupSubtitle
-                                      : strings.loginSubtitle,
-                                  textAlign: TextAlign.center,
-                                  style: Theme.of(context).textTheme.bodyMedium
-                                      ?.copyWith(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurfaceVariant,
-                                        height: 1.4,
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        'Edu Ethiopia',
+                                        style: TextStyle(
+                                          color: colorScheme.onSurface,
+                                          fontSize: 16,
+                                          letterSpacing: 0.2,
+                                          fontWeight: FontWeight.w800,
+                                        ),
                                       ),
+                                    ],
+                                  ),
                                 ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          // Login / Signup toggle with crossfade
-                          Reveal(
-                            duration: 600,
-                            delay: 400,
-                            child: FadeTransition(
-                              opacity: _modeFade,
-                              child: SegmentedButton<bool>(
-                                segments: [
-                                  ButtonSegment<bool>(
-                                    value: false,
-                                    label: Text(strings.loginTab),
-                                    icon: const Icon(
-                                      Icons.login_rounded,
-                                      size: 18,
+                                const SizedBox(height: 16),
+                                Reveal(
+                                  duration: 600,
+                                  delay: 180,
+                                  child: AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 260),
+                                    child: Column(
+                                      key: ValueKey(_isSignUp),
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          _isSignUp
+                                              ? strings.signupTitle
+                                              : strings.loginTitle,
+                                          textAlign: TextAlign.center,
+                                          style: theme.textTheme.headlineSmall
+                                              ?.copyWith(
+                                                color: colorScheme.onSurface,
+                                                fontWeight: FontWeight.w900,
+                                                letterSpacing: -0.3,
+                                              ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          _isSignUp
+                                              ? strings.signupSubtitle
+                                              : strings.loginSubtitle,
+                                          textAlign: TextAlign.center,
+                                          style: theme.textTheme.bodyMedium
+                                              ?.copyWith(
+                                                color: colorScheme
+                                                    .onSurfaceVariant,
+                                                height: 1.4,
+                                              ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  ButtonSegment<bool>(
-                                    value: true,
-                                    label: Text(strings.signupTab),
-                                    icon: const Icon(
-                                      Icons.person_add_rounded,
-                                      size: 18,
+                                ),
+                                const SizedBox(height: 22),
+                                // Login / Signup pill switcher
+                                Reveal(
+                                  duration: 550,
+                                  delay: 260,
+                                  child: FadeTransition(
+                                    opacity: _modeFade,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(4),
+                                      decoration: BoxDecoration(
+                                        color: colorScheme
+                                            .surfaceContainerHighest
+                                            .withValues(alpha: 0.7),
+                                        borderRadius: BorderRadius.circular(16),
+                                        border: Border.all(
+                                          color: colorScheme.outlineVariant
+                                              .withValues(alpha: 0.6),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: _AuthModeTab(
+                                              label: strings.loginTab,
+                                              icon: Icons.login_rounded,
+                                              selected: !_isSignUp,
+                                              onTap: () => _toggleMode(false),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Expanded(
+                                            child: _AuthModeTab(
+                                              label: strings.signupTab,
+                                              icon: Icons.person_add_rounded,
+                                              selected: _isSignUp,
+                                              onTap: () => _toggleMode(true),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
-                                ],
-                                selected: {_isSignUp},
-                                onSelectionChanged: (selection) =>
-                                    _toggleMode(selection.first),
-                                style: SegmentedButton.styleFrom(
-                                  backgroundColor: Theme.of(context)
-                                      .colorScheme
-                                      .surface,
-                                  foregroundColor: Theme.of(context)
-                                      .colorScheme
-                                      .onSurface,
-                                  selectedBackgroundColor: AppColors.green,
-                                  selectedForegroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
                                 ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 22),
-                          // Form card
-                          Reveal(
-                            duration: 700,
-                            delay: 500,
-                            child: AnimatedCard(
-                              color: Theme.of(context).colorScheme.surface,
-                              borderRadius: 22,
-                              padding: const EdgeInsets.all(20),
-                              child: Form(
-                                key: _formKey,
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
+                                const SizedBox(height: 20),
+                                // Form card
+                                Reveal(
+                                  duration: 600,
+                                  delay: 340,
+                                  child: AnimatedCard(
+                                    color: colorScheme.surface,
+                                    borderRadius: 24,
+                                    elevation: isDark ? 2 : 6,
+                                    padding: const EdgeInsets.all(22),
+                                    border: Border.all(
+                                      color: colorScheme.outlineVariant
+                                          .withValues(alpha: 0.7),
+                                    ),
+                                    child: Form(
+                                      key: _formKey,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
                                     if (_isSignUp) ...[
                                       _buildTextField(
                                         controller: _fullNameController,
@@ -707,31 +734,80 @@ class _AuthScreenState extends State<AuthScreen>
                                       delay: 50,
                                     ),
                                   ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                const SizedBox(height: 16),
+                                Reveal(
+                                  duration: 500,
+                                  delay: 420,
+                                  child: MagneticTextButton(
+                                    label: _isSignUp
+                                        ? strings.loginTab
+                                        : strings.signupTab,
+                                    onPressed: () => _toggleMode(!_isSignUp),
+                                    color: AppColors.green,
+                                  ),
                                 ),
-                              ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 18),
-                          Reveal(
-                            duration: 600,
-                            delay: 900,
-                            child: MagneticTextButton(
-                              label: _isSignUp
-                                  ? strings.loginTab
-                                  : strings.signupTab,
-                              onPressed: () => _toggleMode(!_isSignUp),
-                              color: AppColors.green,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
-                ),
+                ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  InputDecoration _fieldDecoration({
+    required String label,
+    required IconData icon,
+    Widget? suffixIcon,
+    String? errorText,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(14);
+    return InputDecoration(
+      labelText: label,
+      errorText: errorText,
+      filled: true,
+      fillColor: colorScheme.surfaceContainerLow,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      prefixIcon: Icon(
+        icon,
+        color: colorScheme.primary.withValues(alpha: 0.85),
+      ),
+      suffixIcon: suffixIcon,
+      border: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+        ),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+        ),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: AppColors.green, width: 1.8),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide(color: colorScheme.error),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide(color: colorScheme.error, width: 1.8),
       ),
     );
   }
@@ -756,12 +832,9 @@ class _AuthScreenState extends State<AuthScreen>
       onFieldSubmitted: onFieldSubmitted,
       onChanged: onChanged,
       obscureText: obscureText,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(
-          icon,
-          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.8),
-        ),
+      decoration: _fieldDecoration(
+        label: label,
+        icon: icon,
         suffixIcon: suffixIcon,
       ),
       validator: validator,
@@ -770,20 +843,21 @@ class _AuthScreenState extends State<AuthScreen>
   }
 
   Widget _buildUniversityDropdown(AppStrings strings) {
+    final colorScheme = Theme.of(context).colorScheme;
     if (_loadingUniversities) {
       return InputDecorator(
-        decoration: InputDecoration(
-          labelText: strings.university,
-          prefixIcon: const Icon(Icons.account_balance_outlined),
+        decoration: _fieldDecoration(
+          label: strings.university,
+          icon: Icons.account_balance_outlined,
         ),
         child: const LinearProgressIndicator(),
       );
     }
     if (_universities.isEmpty) {
       return InputDecorator(
-        decoration: InputDecoration(
-          labelText: strings.university,
-          prefixIcon: const Icon(Icons.account_balance_outlined),
+        decoration: _fieldDecoration(
+          label: strings.university,
+          icon: Icons.account_balance_outlined,
         ),
         child: TextButton.icon(
           onPressed: _loadUniversities,
@@ -805,8 +879,12 @@ class _AuthScreenState extends State<AuthScreen>
           final selected = await showModalBottomSheet<String>(
             context: context,
             isScrollControlled: true,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
             builder: (_) => _UniversityPicker(
               universities: _universities,
+              selectedUniversity: _selectedUniversity,
               isAmharic: _isAmharic,
             ),
           );
@@ -816,9 +894,9 @@ class _AuthScreenState extends State<AuthScreen>
           }
         },
         child: InputDecorator(
-          decoration: InputDecoration(
-            labelText: strings.university,
-            prefixIcon: const Icon(Icons.account_balance_outlined),
+          decoration: _fieldDecoration(
+            label: strings.university,
+            icon: Icons.account_balance_outlined,
             errorText: field.errorText,
           ),
           child: Row(
@@ -827,9 +905,17 @@ class _AuthScreenState extends State<AuthScreen>
                 child: Text(
                   _selectedUniversity ?? strings.universityHint,
                   overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: _selectedUniversity == null
+                        ? colorScheme.onSurfaceVariant
+                        : colorScheme.onSurface,
+                  ),
                 ),
               ),
-              const Icon(Icons.search_rounded),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                color: colorScheme.onSurfaceVariant,
+              ),
             ],
           ),
         ),
@@ -839,12 +925,82 @@ class _AuthScreenState extends State<AuthScreen>
 
 }
 
+class _AuthModeTab extends StatelessWidget {
+  const _AuthModeTab({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 12),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.green : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: AppColors.green.withValues(alpha: 0.25),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 18,
+                color: selected ? Colors.white : colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: selected
+                        ? Colors.white
+                        : colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _UniversityPicker extends StatefulWidget {
   const _UniversityPicker({
     required this.universities,
+    required this.selectedUniversity,
     required this.isAmharic,
   });
   final List<String> universities;
+  final String? selectedUniversity;
   final bool isAmharic;
   @override
   State<_UniversityPicker> createState() => _UniversityPickerState();
@@ -855,6 +1011,7 @@ class _UniversityPickerState extends State<_UniversityPicker> {
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings(widget.isAmharic);
+    final colorScheme = Theme.of(context).colorScheme;
     final matches = widget.universities
         .where((name) => name.toLowerCase().contains(_query.toLowerCase()))
         .toList();
@@ -863,17 +1020,32 @@ class _UniversityPickerState extends State<_UniversityPicker> {
         padding: EdgeInsets.only(
           left: 20,
           right: 20,
-          top: 20,
+          top: 12,
           bottom: MediaQuery.viewInsetsOf(context).bottom + 20,
         ),
         child: SizedBox(
           height: MediaQuery.sizeOf(context).height * .7,
           child: Column(
             children: [
+              Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: colorScheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
               TextField(
                 decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.search),
+                  prefixIcon: const Icon(Icons.search_rounded),
                   hintText: strings.searchUniversitiesHint,
+                  filled: true,
+                  fillColor: colorScheme.surfaceContainerLow,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: colorScheme.outlineVariant),
+                  ),
                 ),
                 onChanged: (value) => setState(() => _query = value),
               ),
@@ -881,12 +1053,45 @@ class _UniversityPickerState extends State<_UniversityPicker> {
               Expanded(
                 child: matches.isEmpty
                     ? Center(child: Text(strings.noMatchingUniversities))
-                    : ListView.builder(
+                    : ListView.separated(
                         itemCount: matches.length,
-                        itemBuilder: (_, index) => ListTile(
-                          title: Text(matches[index]),
-                          onTap: () => Navigator.pop(context, matches[index]),
+                        separatorBuilder: (_, _) => Divider(
+                          height: 1,
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.4,
+                          ),
                         ),
+                        itemBuilder: (_, index) {
+                          final university = matches[index];
+                          final isSelected =
+                              university == widget.selectedUniversity;
+                          return ListTile(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            leading: Icon(
+                              Icons.school_outlined,
+                              color: isSelected
+                                  ? AppColors.green
+                                  : colorScheme.onSurfaceVariant,
+                            ),
+                            title: Text(
+                              university,
+                              style: TextStyle(
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                            trailing: isSelected
+                                ? const Icon(
+                                    Icons.check_circle_rounded,
+                                    color: AppColors.green,
+                                  )
+                                : null,
+                            onTap: () => Navigator.pop(context, university),
+                          );
+                        },
                       ),
               ),
             ],
