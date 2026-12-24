@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'local_user_session_store.dart';
 
@@ -407,6 +408,13 @@ class BackendApi {
 
   LocalUserSession _session(Map<String, dynamic> data) {
     final user = Map<String, dynamic>.from(data['user'] as Map);
+    if (user['role'] != 'student') {
+      throw const BackendException(
+        'Student access is required in the EduEthiopia app.',
+        403,
+        code: 'forbidden',
+      );
+    }
     return LocalUserSession(
       name: user['name'] as String?,
       university: user['university'] as String?,
@@ -424,6 +432,14 @@ class BackendApi {
     final renewed = await LocalUserSessionStore.instance.read();
     final data = await _jsonRequest('GET', '/api/profile', token: token);
     final user = Map<String, dynamic>.from(data['user'] as Map);
+    if (user['role'] != 'student') {
+      await LocalUserSessionStore.instance.signOut();
+      throw const BackendException(
+        'Student access is required in the EduEthiopia app.',
+        403,
+        code: 'forbidden',
+      );
+    }
     return LocalUserSession(
       name: user['name'] as String?,
       university: user['university'] as String?,
@@ -454,6 +470,30 @@ class BackendApi {
   }
 
   Future<Map<String, dynamic>> plans() => _jsonRequest('GET', '/api/plans');
+
+  Future<List<Map<String, dynamic>>> publishedContent() async {
+    final token = await _token();
+    final data = await _jsonRequest('GET', '/api/content?page=1', token: token);
+    return (data['items'] as List).whereType<Map>().map((item) => Map<String, dynamic>.from(item)).where((item) => item['mime_type'] == 'application/pdf' && item['file_id'] is String).toList();
+  }
+
+  Future<File> downloadPublishedContent(Map<String, dynamic> item) async {
+    final token = await _token();
+    final fileId = item['file_id'] as String;
+    final signed = await _jsonRequest('GET', '/api/content/files/$fileId', token: token);
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+    try {
+      final request = await client.getUrl(Uri.parse(signed['url'] as String));
+      final response = await request.close().timeout(const Duration(seconds: 30));
+      if (response.statusCode != 200) throw const HttpException('Download failed');
+      final bytes = await response.fold<List<int>>(<int>[], (all, chunk) => all..addAll(chunk)).timeout(const Duration(seconds: 60));
+      final directory = await getApplicationSupportDirectory();
+      final safeId = fileId.replaceAll(RegExp(r'[^a-zA-Z0-9-]'), '');
+      final file = File('${directory.path}${Platform.pathSeparator}remote_content_$safeId.pdf');
+      await file.writeAsBytes(bytes, flush: true);
+      return file;
+    } finally { client.close(force: true); }
+  }
 
   Future<LocalUserSession> updateProfile({
     required String name,
@@ -563,6 +603,50 @@ class BackendApi {
     }
   }
 
+  Future<Map<String, dynamic>> resubmitPayment({
+    required String requestId,
+    required String reference,
+    required String fileName,
+    required Uint8List bytes,
+  }) async {
+    final token = await _token();
+    final boundary = 'EduEthiopia${Random.secure().nextInt(1 << 32)}';
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 25);
+    try {
+      final request = await client.postUrl(
+        _uri('/api/payment-requests/$requestId/resubmit'),
+      );
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+      request.headers.set(
+        HttpHeaders.contentTypeHeader,
+        'multipart/form-data; boundary=$boundary',
+      );
+      request.write(
+        '--$boundary\r\nContent-Disposition: form-data; name="reference"\r\n\r\n${reference.trim()}\r\n',
+      );
+      final safeName = fileName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      request.write(
+        '--$boundary\r\nContent-Disposition: form-data; name="receipt"; filename="$safeName"\r\nContent-Type: ${_mime(safeName)}\r\n\r\n',
+      );
+      request.add(bytes);
+      request.write('\r\n--$boundary--\r\n');
+      final response = await request.close();
+      final text = await response.transform(utf8.decoder).join();
+      final decoded = text.isEmpty ? <String, dynamic>{} : jsonDecode(text);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw BackendException(
+          _errorMessage(decoded),
+          response.statusCode,
+          code: _errorCode(decoded),
+        );
+      }
+      return Map<String, dynamic>.from(decoded as Map);
+    } finally {
+      client.close(force: true);
+    }
+  }
+
   Future<String> _token() async {
     final session = await LocalUserSessionStore.instance.read();
     final accessToken = session?.accessToken;
@@ -613,6 +697,7 @@ class BackendApi {
 
   String _mime(String name) {
     final lower = name.toLowerCase();
+    if (lower.endsWith('.pdf')) return 'application/pdf';
     if (lower.endsWith('.png')) return 'image/png';
     if (lower.endsWith('.webp')) return 'image/webp';
     return 'image/jpeg';

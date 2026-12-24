@@ -193,6 +193,7 @@ class _AccessRequestSheetState extends State<_AccessRequestSheet> {
   ).join();
   String _cbeInstructions = '';
   String _telebirrInstructions = '';
+  List<Map<String, String>> _availablePaymentMethods = const [];
   String _amountText = '';
   String? _requestId;
   List<Map<String, dynamic>> _requestHistory = const [];
@@ -210,18 +211,53 @@ class _AccessRequestSheetState extends State<_AccessRequestSheet> {
   Future<void> _loadPaymentConfiguration() async {
     try {
       final response = await BackendApi.instance.plans();
-      final payment = Map<String, dynamic>.from(response['payment_instructions'] as Map);
-      final available = (response['plans'] as List).cast<Map<String, dynamic>>();
-      final plan = available.where((item) => item['slug'] == 'all-content').firstOrNull;
+      final payment = Map<String, dynamic>.from(
+        response['payment_instructions'] as Map,
+      );
+      final rawMethods = response['payment_methods'] as List? ?? const [];
+      final methods = rawMethods.whereType<Map>().map((raw) {
+        final item = Map<String, dynamic>.from(raw);
+        final method = item['method'] as String? ?? '';
+        final holder = item['account_holder'] as String? ?? '';
+        final identifier = item['account_identifier'] as String? ?? '';
+        final instructions = item['instructions'] as String? ?? '';
+        final additional = item['additional_info'] as String? ?? '';
+        return <String, String>{
+          'method': method,
+          'details': '$holder · $identifier. $instructions${additional.isEmpty ? '' : ' $additional'}'.trim(),
+        };
+      }).where((item) => item['method']!.isNotEmpty).toList();
+      final available = (response['plans'] as List)
+          .cast<Map<String, dynamic>>();
+      final plan = available
+          .where(
+            (item) =>
+                item['slug'] == 'all-platform' || item['slug'] == 'all-content',
+          )
+          .firstOrNull;
       if (!mounted) return;
       setState(() {
         _planId = plan?['id'] as int?;
-        _amountText = plan == null ? widget.amount : '${plan['amount']} ${plan['currency']}';
+        _amountText = plan == null
+            ? widget.amount
+            : '${plan['amount']} ${plan['currency']}';
         _cbeInstructions = payment['cbe_instructions'] as String? ?? '';
-        _telebirrInstructions = payment['telebirr_instructions'] as String? ?? '';
+        _telebirrInstructions =
+            payment['telebirr_instructions'] as String? ?? '';
+        _availablePaymentMethods = methods;
+        if (!methods.any((item) => item['method'] == _method)) {
+          _method = methods.isEmpty ? '' : methods.first['method']!;
+        }
       });
     } catch (_) {
-      if (mounted) _showMessage(_t('Could not load payment instructions. Check your connection.', 'የክፍያ መመሪያውን ማምጣት አልተቻለም።'));
+      if (mounted) {
+        _showMessage(
+          _t(
+            'Could not load payment instructions. Check your connection.',
+            'የክፍያ መመሪያውን ማምጣት አልተቻለም።',
+          ),
+        );
+      }
     }
     try {
       final requests = await BackendApi.instance.paymentRequests();
@@ -251,7 +287,10 @@ class _AccessRequestSheetState extends State<_AccessRequestSheet> {
     }
 
     try {
-      final file = await FilePicker.pickFile(type: FileType.image);
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
+      );
       if (!mounted || file == null) return;
       final bytes = await file.readAsBytes();
       if (!mounted) return;
@@ -267,27 +306,36 @@ class _AccessRequestSheetState extends State<_AccessRequestSheet> {
   Future<void> _submit() async {
     if (_busy) return;
     if (_method.isEmpty) {
-      _showMessage(_t('Choose CBE or Telebirr first.', 'እባክዎ CBE ወይም Telebirr ይምረጡ።'));
+      _showMessage(
+        _t('Choose CBE or Telebirr first.', 'እባክዎ CBE ወይም Telebirr ይምረጡ።'),
+      );
       return;
     }
     if (_screenshotName == null || _screenshotBytes == null) {
-      _showMessage(_t('Choose a receipt image to submit.', 'እባክዎ የክፍያ ደረሰኝ ምስል ይምረጡ።'));
+      _showMessage(
+        _t('Choose a receipt image to submit.', 'እባክዎ የክፍያ ደረሰኝ ምስል ይምረጡ።'),
+      );
       return;
     }
     if (widget.onSubmit == null && _planId == null) {
-      _showMessage(_t('Payment configuration is not available. Try again later.', 'የክፍያ መረጃው አልተገኘም።'));
+      _showMessage(
+        _t(
+          'Payment configuration is not available. Try again later.',
+          'የክፍያ መረጃው አልተገኘም።',
+        ),
+      );
       return;
     }
     setState(() => _busy = true);
     try {
       final paymentRequest = AccessPaymentRequest(
-          contentTitle: widget.title,
-          paymentMethod: _method,
-          reference: _referenceController.text.trim(),
-          idempotencyKey: _idempotencyKey,
-          screenshotName: _screenshotName,
-          screenshotBytes: _screenshotBytes,
-        );
+        contentTitle: widget.title,
+        paymentMethod: _method,
+        reference: _referenceController.text.trim(),
+        idempotencyKey: _idempotencyKey,
+        screenshotName: _screenshotName,
+        screenshotBytes: _screenshotBytes,
+      );
       if (widget.onSubmit != null) {
         await widget.onSubmit!.call(paymentRequest);
       } else {
@@ -389,6 +437,7 @@ class _AccessRequestSheetState extends State<_AccessRequestSheet> {
                 _IncludedBenefits(isAmharic: _isAmharic),
                 const SizedBox(height: 24),
                 _PaymentSubmissionPanel(
+                  availableMethods: _availablePaymentMethods,
                   cbeAccount: _cbeInstructions,
                   telebirrAccount: _telebirrInstructions,
                   paymentMethod: _method,
@@ -417,7 +466,15 @@ class _AccessRequestSheetState extends State<_AccessRequestSheet> {
                 ),
                 if (_requestHistory.isNotEmpty) ...[
                   const SizedBox(height: 18),
-                  _RequestHistoryCard(requests: _requestHistory, isAmharic: _isAmharic),
+                  _RequestHistoryCard(
+                    requests: _requestHistory,
+                    isAmharic: _isAmharic,
+                    onUpdated: () async {
+                      final requests = await BackendApi.instance
+                          .paymentRequests();
+                      if (mounted) setState(() => _requestHistory = requests);
+                    },
+                  ),
                 ],
               ],
             ),
@@ -449,9 +506,7 @@ class _AccessRequestSheetState extends State<_AccessRequestSheet> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.verified_user_rounded),
-                      label: Text(
-                        _t('Submit', 'ያስገቡ'),
-                      ),
+                      label: Text(_t('Submit', 'ያስገቡ')),
                       style: FilledButton.styleFrom(
                         minimumSize: const Size.fromHeight(56),
                         elevation: 2,
@@ -472,9 +527,14 @@ class _AccessRequestSheetState extends State<_AccessRequestSheet> {
 }
 
 class _RequestHistoryCard extends StatelessWidget {
-  const _RequestHistoryCard({required this.requests, required this.isAmharic});
+  const _RequestHistoryCard({
+    required this.requests,
+    required this.isAmharic,
+    required this.onUpdated,
+  });
   final List<Map<String, dynamic>> requests;
   final bool isAmharic;
+  final Future<void> Function() onUpdated;
 
   @override
   Widget build(BuildContext context) {
@@ -485,18 +545,58 @@ class _RequestHistoryCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(isAmharic ? 'የክፍያ ጥያቄዎች' : 'Your payment requests', style: const TextStyle(fontWeight: FontWeight.w800)),
+            Text(
+              isAmharic ? 'የክፍያ ጥያቄዎች' : 'Your payment requests',
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
             const SizedBox(height: 8),
             ...requests.take(5).map((request) {
-              final state = (request['status'] as String? ?? 'pending').replaceAll('_', ' ');
-              final created = DateTime.tryParse(request['created_at'] as String? ?? '')?.toLocal();
-              final date = created == null ? '' : '${created.year}-${created.month.toString().padLeft(2, '0')}-${created.day.toString().padLeft(2, '0')}';
-              return ListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: Text(request['plan'] as String? ?? 'Study access', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                subtitle: Text('$date${request['reason'] == null ? '' : ' · ${request['reason']}'}', maxLines: 2, overflow: TextOverflow.ellipsis),
-                trailing: Text(state.toUpperCase(), style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: state == 'approved' ? colors.primary : state == 'rejected' ? colors.error : colors.tertiary)),
+              final state = (request['status'] as String? ?? 'pending')
+                  .replaceAll('_', ' ');
+              final created = DateTime.tryParse(
+                request['created_at'] as String? ?? '',
+              )?.toLocal();
+              final date = created == null
+                  ? ''
+                  : '${created.year}-${created.month.toString().padLeft(2, '0')}-${created.day.toString().padLeft(2, '0')}';
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(
+                      request['plan'] as String? ?? 'Study access',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '$date${request['reason'] == null ? '' : ' · ${request['reason']}'}',
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: Text(
+                      state.toUpperCase(),
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        color: state == 'approved'
+                            ? colors.primary
+                            : state == 'rejected'
+                            ? colors.error
+                            : colors.tertiary,
+                      ),
+                    ),
+                  ),
+                  if (request['status'] == 'needs_info')
+                    _NeedsInfoResubmission(
+                      request: request,
+                      isAmharic: isAmharic,
+                      onUpdated: onUpdated,
+                    ),
+                ],
               );
             }),
           ],
@@ -506,8 +606,153 @@ class _RequestHistoryCard extends StatelessWidget {
   }
 }
 
+class _NeedsInfoResubmission extends StatefulWidget {
+  const _NeedsInfoResubmission({
+    required this.request,
+    required this.isAmharic,
+    required this.onUpdated,
+  });
+  final Map<String, dynamic> request;
+  final bool isAmharic;
+  final Future<void> Function() onUpdated;
+
+  @override
+  State<_NeedsInfoResubmission> createState() => _NeedsInfoResubmissionState();
+}
+
+class _NeedsInfoResubmissionState extends State<_NeedsInfoResubmission> {
+  late final TextEditingController _reference = TextEditingController(
+    text: widget.request['reference'] as String? ?? '',
+  );
+  String? _fileName;
+  Uint8List? _bytes;
+  bool _busy = false;
+  bool _submitted = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _reference.dispose();
+    super.dispose();
+  }
+
+  Future<void> _chooseReceipt() async {
+    try {
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _fileName = file.name;
+        _bytes = bytes;
+        _error = null;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Could not read the selected receipt.');
+      }
+    }
+  }
+
+  Future<void> _submit() async {
+    final requestId = widget.request['id'] as String?;
+    if (requestId == null ||
+        _reference.text.trim().isEmpty ||
+        _fileName == null ||
+        _bytes == null) {
+      setState(
+        () => _error = widget.isAmharic
+            ? 'የተሻሻለ የክፍያ ማጣቀሻ እና ደረሰኝ ይምረጡ።'
+            : 'Enter the updated reference and choose a replacement receipt.',
+      );
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await BackendApi.instance.resubmitPayment(
+        requestId: requestId,
+        reference: _reference.text,
+        fileName: _fileName!,
+        bytes: _bytes!,
+      );
+      if (mounted) setState(() => _submitted = true);
+      try {
+        await widget.onUpdated();
+      } catch (_) {}
+    } on Exception {
+      if (mounted) {
+        setState(
+          () => _error = widget.isAmharic
+              ? 'የተሻሻለ ደረሰኙን መላክ አልተቻለም።'
+              : 'The replacement receipt could not be submitted. Try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: _submitted
+        ? Text(
+            widget.isAmharic
+                ? 'የተሻሻለ ደረሰኝ ለግምገማ ተልኳል።'
+                : 'Replacement receipt submitted for review.',
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.primary,
+              fontWeight: FontWeight.w700,
+            ),
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: _reference,
+                decoration: InputDecoration(
+                  labelText: widget.isAmharic
+                      ? 'የክፍያ ማጣቀሻ'
+                      : 'Payment reference',
+                ),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _chooseReceipt,
+                icon: const Icon(Icons.attach_file),
+                label: Text(
+                  _fileName ??
+                      (widget.isAmharic
+                          ? 'አዲስ ደረሰኝ ይምረጡ'
+                          : 'Choose replacement receipt'),
+                ),
+              ),
+              if (_error != null)
+                Semantics(liveRegion: true, child: Text(_error!)),
+              FilledButton(
+                onPressed: _busy ? null : _submit,
+                child: Text(
+                  _busy
+                      ? 'Submitting…'
+                      : (widget.isAmharic
+                            ? 'እንደገና ይላኩ'
+                            : 'Resubmit for review'),
+                ),
+              ),
+            ],
+          ),
+  );
+}
+
 class _PaymentSubmissionPanel extends StatelessWidget {
   const _PaymentSubmissionPanel({
+    required this.availableMethods,
     required this.cbeAccount,
     required this.telebirrAccount,
     required this.paymentMethod,
@@ -522,6 +767,7 @@ class _PaymentSubmissionPanel extends StatelessWidget {
     required this.onPickScreenshot,
   });
 
+  final List<Map<String, String>> availableMethods;
   final String cbeAccount;
   final String telebirrAccount;
   final String paymentMethod;
@@ -551,25 +797,21 @@ class _PaymentSubmissionPanel extends StatelessWidget {
                 title: isAmharic ? 'የክፍያ መንገድ ይምረጡ' : 'Choose a payment method',
               ),
               const SizedBox(height: 14),
-              _PaymentMethodTile(
-                name: 'CBE',
-                details: cbeAccount,
-                recipient: '',
-                selected: paymentMethod == 'CBE',
-                isAmharic: isAmharic,
-                onTap: () => onMethodSelected('CBE'),
-                onCopy: onCopyCbe,
-              ),
-              const SizedBox(height: 10),
-              _PaymentMethodTile(
-                name: 'Telebirr',
-                details: telebirrAccount,
-                recipient: '',
-                selected: paymentMethod == 'Telebirr',
-                isAmharic: isAmharic,
-                onTap: () => onMethodSelected('Telebirr'),
-                onCopy: onCopyTelebirr,
-              ),
+              if (availableMethods.isEmpty)
+                Text(isAmharic ? 'የክፍያ ዘዴዎች አሁን አይገኙም' : 'No payment methods are currently available.')
+              else
+                for (var index = 0; index < availableMethods.length; index++) ...[
+                  if (index > 0) const SizedBox(height: 10),
+                  _PaymentMethodTile(
+                    name: availableMethods[index]['method']!,
+                    details: availableMethods[index]['details'] ?? '',
+                    recipient: '',
+                    selected: paymentMethod == availableMethods[index]['method'],
+                    isAmharic: isAmharic,
+                    onTap: () => onMethodSelected(availableMethods[index]['method']!),
+                    onCopy: availableMethods[index]['method'] == 'CBE' ? onCopyCbe : onCopyTelebirr,
+                  ),
+                ],
             ],
           ),
         ),
@@ -591,7 +833,9 @@ class _PaymentSubmissionPanel extends StatelessWidget {
                 controller: referenceController,
                 enabled: !submitted,
                 decoration: InputDecoration(
-                  labelText: isAmharic ? 'የግብይት ማጣቀሻ ቁጥር (ካለ)' : 'Transaction/reference number (optional)',
+                  labelText: isAmharic
+                      ? 'የግብይት ማጣቀሻ ቁጥር (ካለ)'
+                      : 'Transaction/reference number (optional)',
                   border: const OutlineInputBorder(),
                   isDense: true,
                 ),
@@ -701,11 +945,11 @@ class _PaymentMethodTile extends StatelessWidget {
             border: Border.all(
               color: isDark
                   ? (selected
-                      ? const Color(0xFF9ABCCC)
-                      : const Color(0xFF536270))
+                        ? const Color(0xFF9ABCCC)
+                        : const Color(0xFF536270))
                   : selected
-                      ? selectedAccent.withValues(alpha: 0.72)
-                      : colors.outlineVariant,
+                  ? selectedAccent.withValues(alpha: 0.72)
+                  : colors.outlineVariant,
               width: selected ? 1.5 : 1,
             ),
             boxShadow: [
@@ -753,14 +997,15 @@ class _PaymentMethodTile extends StatelessWidget {
                     ),
                     if (selected) ...[
                       const SizedBox(height: 8),
-                      if (recipient.isNotEmpty) Text(
-                        recipient,
-                        style: TextStyle(
-                          color: colors.onSurface,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
+                      if (recipient.isNotEmpty)
+                        Text(
+                          recipient,
+                          style: TextStyle(
+                            color: colors.onSurface,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
                       Row(
                         children: [
                           Expanded(
@@ -821,9 +1066,15 @@ class _PriceCard extends StatelessWidget {
     final cardColors = isDark
         ? const [Color(0xFF3B4856), Color(0xFF323E4B)]
         : const [Color(0xFFD9EDF3), Color(0xFFCBE5ED)];
-    final textColor = isDark ? const Color(0xFFF4F8FC) : const Color(0xFF203449);
-    final accentColor = isDark ? const Color(0xFF9AB8C6) : const Color(0xFF26748A);
-    final chipColor = isDark ? const Color(0xFF465563) : const Color(0xFFB9DCE6);
+    final textColor = isDark
+        ? const Color(0xFFF4F8FC)
+        : const Color(0xFF203449);
+    final accentColor = isDark
+        ? const Color(0xFF9AB8C6)
+        : const Color(0xFF26748A);
+    final chipColor = isDark
+        ? const Color(0xFF465563)
+        : const Color(0xFFB9DCE6);
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -909,7 +1160,9 @@ class _PriceCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: chipColor,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: accentColor.withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: accentColor.withValues(alpha: 0.3),
+                    ),
                   ),
                   child: Text(
                     currency,
@@ -1005,7 +1258,10 @@ class _IncludedBenefits extends StatelessWidget {
       decoration: BoxDecoration(
         color: isDark
             ? const Color(0xFF35414D)
-            : Color.alphaBlend(packageAccent.withValues(alpha: 0.10), colors.surface),
+            : Color.alphaBlend(
+                packageAccent.withValues(alpha: 0.10),
+                colors.surface,
+              ),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: isDark

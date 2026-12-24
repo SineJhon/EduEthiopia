@@ -21,6 +21,7 @@ import '../../core/widgets/language_toggle.dart';
 import '../../core/widgets/theme_toggle.dart';
 import 'communicative_english_notes_screen.dart';
 import 'pdf_reader_screen.dart';
+import 'remote_content_library_screen.dart';
 import 'practice/quiz_data.dart';
 import 'practice/unit_selection_screen.dart';
 import 'study_knowledge_base.dart';
@@ -167,7 +168,9 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
     }
     if (widget.module == LearningModule.practice &&
         widget.resumeSubject != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _openPracticeResume());
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _openPracticeResume(),
+      );
     }
   }
 
@@ -175,10 +178,14 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
     try {
       final entitlements = await BackendApi.instance.entitlements();
       if (!mounted) return;
-      setState(() => _hasPaidAccess = entitlements.any((entitlement) =>
-          entitlement['department'] == '*' &&
-          entitlement['subject'] == '*' &&
-          entitlement['content_type'] == '*'));
+      setState(
+        () => _hasPaidAccess = entitlements.any(
+          (entitlement) =>
+              entitlement['department'] == '*' &&
+              entitlement['subject'] == '*' &&
+              entitlement['content_type'] == '*',
+        ),
+      );
     } on Exception {
       if (!mounted) return;
       setState(() => _hasPaidAccess = false);
@@ -192,23 +199,41 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
     var allowed = _hasPaidAccess;
     if (!allowed) {
       try {
-        allowed = await BackendApi.instance.canAccess(department: _categoryName, subject: widget.resumeSubject!, contentType: 'practice');
+        allowed = await BackendApi.instance.canAccess(
+          department: _categoryName,
+          subject: widget.resumeSubject!,
+          contentType: 'practice',
+        );
       } on Exception {
         // Fail closed if the server cannot confirm a paid entitlement.
       }
     }
     if (!mounted) return;
     if (!allowed) {
-      showAccessRequestSheet(context, title: widget.resumeSubject!, isAmharic: _isAmharic, onLanguageChanged: (value) {
-        setState(() => _isAmharic = value);
-        widget.onLanguageChanged?.call(value);
-      });
+      showAccessRequestSheet(
+        context,
+        title: widget.resumeSubject!,
+        isAmharic: _isAmharic,
+        onLanguageChanged: (value) {
+          setState(() => _isAmharic = value);
+          widget.onLanguageChanged?.call(value);
+        },
+      );
       return;
     }
-    slideFadePush<void>(context, (_) => UnitSelectionScreen(
-      subject: widget.resumeSubject!, isAmharic: _isAmharic, initialUnitId: widget.resumeUnitId,
-      onUnitSelected: (unitId) => widget.onLocationChanged?.call({'category': _categoryName, 'subject': widget.resumeSubject, 'unitId': unitId}),
-    ));
+    slideFadePush<void>(
+      context,
+      (_) => UnitSelectionScreen(
+        subject: widget.resumeSubject!,
+        isAmharic: _isAmharic,
+        initialUnitId: widget.resumeUnitId,
+        onUnitSelected: (unitId) => widget.onLocationChanged?.call({
+          'category': _categoryName,
+          'subject': widget.resumeSubject,
+          'unitId': unitId,
+        }),
+      ),
+    );
   }
 
   Future<void> _loadFinalExamFiles(String department, String subject) async {
@@ -301,10 +326,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
     if (subject == 'Physical Fitness' || subject == 'Moral and Civics') {
       slideFadePush<void>(
         context,
-        (_) => _CocEmptyAreaScreen(
-          title: displayTitle,
-          isAmharic: _isAmharic,
-        ),
+        (_) => _CocEmptyAreaScreen(title: displayTitle, isAmharic: _isAmharic),
       );
       return;
     }
@@ -427,6 +449,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
             ],
           ),
           actions: [
+            IconButton(tooltip: 'Online materials', icon: const Icon(Icons.cloud_download_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RemoteContentLibraryScreen()))),
             const ThemeToggle(),
             LanguageToggle(
               compact: true,
@@ -677,33 +700,14 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                           final isExamModule =
                               widget.module == LearningModule.midExams ||
                               widget.module == LearningModule.finalExams;
-                          final selectedExamSubject =
-                              _selectedResourceSubject;
-                          final isLockedExam = !_hasPaidAccess && isExamModule &&
-                              (selectedExamSubject == null
-                                  ? !isPracticeAccessFree(
-                                      category: _categoryName,
-                                      subject: item,
-                                    )
-                                  : !isPracticeAccessFree(
-                                          category: _categoryName,
-                                          subject: selectedExamSubject,
-                                        ) ||
-                                        moduleItems.isEmpty ||
-                                        item != moduleItems.first);
-                          final isLockedNote = !_hasPaidAccess && isNotesModule &&
-                              (_selectedNoteSubject == null
-                                  ? !isPracticeAccessFree(
-                                      category: _categoryName,
-                                      subject: item,
-                                    )
-                                  : !isPracticeAccessFree(
-                                          category: _categoryName,
-                                          subject: _selectedNoteSubject!,
-                                        ) ||
-                                        item != 'Active and Passive Voice');
+                          final selectedExamSubject = _selectedResourceSubject;
+                          // The backend's only free example is practice content.
+                          // Notes and exam items are not classified as previews.
+                          final isLockedExam = !_hasPaidAccess && isExamModule;
+                          final isLockedNote = !_hasPaidAccess && isNotesModule;
                           final isLockedAccess =
-                              (isPracticeModule && !_hasPaidAccess &&
+                              (isPracticeModule &&
+                                  !_hasPaidAccess &&
                                   !isPracticeAccessFree(
                                     category: _categoryName,
                                     subject: item,
@@ -722,33 +726,44 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                                   final accessSubject = isNotesModule
                                       ? (_selectedNoteSubject ?? item)
                                       : isExamModule
-                                          ? (selectedExamSubject ?? item)
-                                          : item;
+                                      ? (selectedExamSubject ?? item)
+                                      : item;
                                   final contentType = isPracticeModule
                                       ? 'practice'
                                       : isNotesModule
-                                          ? 'notes'
-                                          : isExamModule
-                                              ? 'exams'
-                                              : widget.module.name;
+                                      ? 'notes'
+                                      : isExamModule
+                                      ? 'exams'
+                                      : widget.module.name;
                                   var allowed = false;
                                   try {
-                                    allowed = await BackendApi.instance.canAccess(
-                                      department: _categoryName,
-                                      subject: accessSubject,
-                                      contentType: contentType,
-                                    );
+                                    allowed = await BackendApi.instance
+                                        .canAccess(
+                                          department: _categoryName,
+                                          subject: accessSubject,
+                                          contentType: contentType,
+                                        );
                                   } on Exception {
                                     if (!context.mounted) return;
-                                    AppNotification.show(context, message: _isAmharic ? 'የመለያ ፈቃድን ለማረጋገጥ ኢንተርኔት ያስፈልጋል።' : 'Connect to the internet to check your access.');
+                                    AppNotification.show(
+                                      context,
+                                      message: _isAmharic
+                                          ? 'የመለያ ፈቃድን ለማረጋገጥ ኢንተርኔት ያስፈልጋል።'
+                                          : 'Connect to the internet to check your access.',
+                                    );
                                     return;
                                   }
                                   if (!context.mounted) return;
                                   if (!allowed) {
-                                    showAccessRequestSheet(context, title: 'Unlock everything', isAmharic: _isAmharic, onLanguageChanged: (value) {
-                                      setState(() => _isAmharic = value);
-                                      widget.onLanguageChanged?.call(value);
-                                    });
+                                    showAccessRequestSheet(
+                                      context,
+                                      title: 'Unlock everything',
+                                      isAmharic: _isAmharic,
+                                      onLanguageChanged: (value) {
+                                        setState(() => _isAmharic = value);
+                                        widget.onLanguageChanged?.call(value);
+                                      },
+                                    );
                                     return;
                                   }
                                   if (widget.module == LearningModule.notes &&

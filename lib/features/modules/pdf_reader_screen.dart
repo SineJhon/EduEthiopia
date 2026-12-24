@@ -13,7 +13,8 @@ import '../../core/widgets/theme_toggle.dart';
 class PdfReaderScreen extends StatefulWidget {
   const PdfReaderScreen({
     required this.title,
-    required this.assetPath,
+    this.assetPath = '',
+    this.localFilePath,
     this.showDownload = true,
     this.allowTextSelection = false,
     super.key,
@@ -21,6 +22,7 @@ class PdfReaderScreen extends StatefulWidget {
 
   final String title;
   final String assetPath;
+  final String? localFilePath;
   final bool showDownload;
   final bool allowTextSelection;
 
@@ -48,6 +50,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
 
   Future<void> _preparePdf() async {
     try {
+      if (widget.localFilePath != null && await File(widget.localFilePath!).exists()) {
+        if (!mounted) return;
+        setState(() { _filePath = widget.localFilePath; _preparing = false; });
+        return;
+      }
       final data = await rootBundle.load(widget.assetPath);
       final bytes = data.buffer.asUint8List(
         data.offsetInBytes,
@@ -76,11 +83,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     setState(() => _downloading = true);
 
     try {
-      final data = await rootBundle.load(widget.assetPath);
-      final bytes = data.buffer.asUint8List(
-        data.offsetInBytes,
-        data.lengthInBytes,
-      );
+      final bytes = widget.localFilePath != null
+          ? await File(widget.localFilePath!).readAsBytes()
+          : (await rootBundle.load(widget.assetPath)).buffer.asUint8List();
       final fileName =
           '${widget.title.replaceAll(RegExp(r'[<>:"/\\\\|?*]'), ' ').trim()}.pdf';
 

@@ -42,60 +42,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late bool _isAmharic;
   bool _saving = false;
   bool _editMode = false;
+  bool _loadingUniversities = true;
+  String? _universitiesError;
+  List<String> _universities = const [];
   String? _selectedUniversity;
 
   // Store original values to show comparison
   String? _originalName;
   String? _originalUniversity;
   String? _originalEmail;
-
-  static const _universities = [
-    'Addis Ababa Science and Technology University',
-    'Addis Ababa University',
-    'Adama Science and Technology University',
-    'Adigrat University',
-    'Aksum University',
-    'Ambo University',
-    'Arba Minch University',
-    'Arsi University',
-    'Assosa University',
-    'Bahir Dar University',
-    'Bonga University',
-    'Borena University',
-    'Bule Hora University',
-    'Debark University',
-    'Debre Berhan University',
-    'Debre Markos University',
-    'Debre Tabor University',
-    'Dembi Dolo University',
-    'Dilla University',
-    'Dire Dawa University',
-    'Gambella University',
-    'Haramaya University',
-    'Hawassa University',
-    'Injibara University',
-    'Jigjiga University',
-    'Jinka University',
-    'Jimma University',
-    'Kebri Dehar University',
-    'Madda Walabu University',
-    'Mekdela Amba University',
-    'Mekelle University',
-    'Mettu University',
-    'Mizan-Tepi University',
-    'Oda Bultum University',
-    'Raya University',
-    'Samara University',
-    'Selale University',
-    'University of Gondar',
-    'Wachamo University',
-    'Woldia University',
-    'Wolaita Sodo University',
-    'Wolkite University',
-    'Wollega University',
-    'Wollo University',
-    'Werabe University',
-  ];
 
   @override
   void initState() {
@@ -109,11 +64,30 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _universityController = TextEditingController(
       text: widget.university ?? '',
     );
-    _selectedUniversity = _universities.contains(widget.university)
-        ? widget.university
-        : null;
+    _selectedUniversity = widget.university;
     _emailController = TextEditingController(text: widget.userEmail ?? '');
     _passwordController = TextEditingController();
+    _loadUniversities();
+  }
+
+  Future<void> _loadUniversities() async {
+    try {
+      final values = await BackendApi.instance.getUniversities();
+      if (!mounted) return;
+      setState(() {
+        _universities = values;
+        _loadingUniversities = false;
+        _universitiesError = values.isEmpty
+            ? 'No universities are available.'
+            : null;
+      });
+    } on Exception {
+      if (!mounted) return;
+      setState(() {
+        _loadingUniversities = false;
+        _universitiesError = 'University list could not be loaded.';
+      });
+    }
   }
 
   @override
@@ -150,17 +124,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (_editMode) {
       _nameController.text = widget.userName ?? '';
       _universityController.text = widget.university ?? '';
-      _selectedUniversity = _universities.contains(widget.university)
-          ? widget.university
-          : null;
+      _selectedUniversity = widget.university;
       _emailController.text = widget.userEmail ?? '';
       _passwordController.clear();
     } else {
       _nameController.text = widget.userName ?? '';
       _universityController.text = widget.university ?? '';
-      _selectedUniversity = _universities.contains(widget.university)
-          ? widget.university
-          : null;
+      _selectedUniversity = widget.university;
       _emailController.text = widget.userEmail ?? '';
       _passwordController.clear();
     }
@@ -286,12 +256,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ),
                     ),
                     Expanded(
-                      child: filteredUniversities.isEmpty
+                      child: _loadingUniversities
+                          ? const Center(child: CircularProgressIndicator())
+                          : filteredUniversities.isEmpty
                           ? Center(
                               child: Text(
-                                _isAmharic
-                                    ? 'ምንም ዩኒቨርሲቲ አልተገኘም'
-                                    : 'No universities found',
+                                _universitiesError ??
+                                    (_isAmharic
+                                        ? 'ምንም ዩኒቨርሲቲ አልተገኘም'
+                                        : 'No universities found'),
                                 style: TextStyle(
                                   color: colorScheme.onSurfaceVariant,
                                 ),
