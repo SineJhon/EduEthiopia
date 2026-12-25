@@ -787,14 +787,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                                             contentType: contentType,
                                           );
                                     } on Exception {
-                                      if (!context.mounted) return;
-                                      AppNotification.show(
-                                        context,
-                                        message: _isAmharic
-                                            ? 'የመለያ ፈቃድን ለማረጋገጥ ኢንተርኔት ያስፈልጋል።'
-                                            : 'Connect to the internet to check your access.',
-                                      );
-                                      return;
+                                      allowed = _hasPaidAccess;
                                     }
                                     if (!context.mounted) return;
                                     if (!allowed) {

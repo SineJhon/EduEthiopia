@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/widgets/language_toggle.dart';
 import '../../core/widgets/theme_toggle.dart';
@@ -22,7 +24,7 @@ class AccessLockCard extends StatelessWidget {
   const AccessLockCard({
     required this.title,
     this.description = 'Send your payment receipt to request access.',
-    this.amount = 'Loading price…',
+    this.amount = '250 ETB',
     this.cbeAccount = '',
     this.telebirrAccount = '',
     this.isAmharic = false,
@@ -126,7 +128,7 @@ class AccessPaymentRequest {
 Future<void> showAccessRequestSheet(
   BuildContext context, {
   required String title,
-  String amount = 'Loading price…',
+  String amount = '250 ETB',
   String cbeAccount = '',
   String telebirrAccount = '',
   bool isAmharic = false,
@@ -180,6 +182,9 @@ class _AccessRequestSheet extends StatefulWidget {
 }
 
 class _AccessRequestSheetState extends State<_AccessRequestSheet> {
+  static const _paymentConfigCacheKey = 'eduethiopia_payment_config_v1';
+  static Map<String, dynamic>? _memoryCachedPlans;
+
   late bool _isAmharic = widget.isAmharic;
   String _method = '';
   String? _screenshotName;
@@ -204,65 +209,122 @@ class _AccessRequestSheetState extends State<_AccessRequestSheet> {
     super.initState();
     _cbeInstructions = widget.cbeAccount;
     _telebirrInstructions = widget.telebirrAccount;
-    _amountText = widget.amount;
+    _amountText =
+        (widget.amount.isEmpty || widget.amount == 'Loading price…')
+        ? '250 ETB'
+        : widget.amount;
+    if (_memoryCachedPlans != null) {
+      _applyPlansResponse(_memoryCachedPlans!);
+    } else {
+      _applyOfflineFallbackMethods();
+    }
     _loadPaymentConfiguration();
   }
 
-  Future<void> _loadPaymentConfiguration() async {
-    try {
-      final response = await BackendApi.instance.plans();
-      final payment = Map<String, dynamic>.from(
-        response['payment_instructions'] as Map,
-      );
-      final rawMethods = response['payment_methods'] as List? ?? const [];
-      final methods = rawMethods.whereType<Map>().map((raw) {
-        final item = Map<String, dynamic>.from(raw);
-        final method = item['method'] as String? ?? '';
-        final holder = item['account_holder'] as String? ?? '';
-        final identifier = item['account_identifier'] as String? ?? '';
-        final instructions = item['instructions'] as String? ?? '';
-        final additional = item['additional_info'] as String? ?? '';
-        return <String, String>{
-          'method': method,
-          'details': '$holder · $identifier. $instructions${additional.isEmpty ? '' : ' $additional'}'.trim(),
-        };
-      }).where((item) => item['method']!.isNotEmpty).toList();
-      final available = (response['plans'] as List)
-          .cast<Map<String, dynamic>>();
-      final plan = available
-          .where(
-            (item) =>
-                item['slug'] == 'all-platform' || item['slug'] == 'all-content',
-          )
-          .firstOrNull;
-      if (!mounted) return;
-      setState(() {
-        _planId = plan?['id'] as int?;
-        _amountText = plan == null
-            ? widget.amount
-            : '${plan['amount']} ${plan['currency']}';
-        _cbeInstructions = payment['cbe_instructions'] as String? ?? '';
-        _telebirrInstructions =
-            payment['telebirr_instructions'] as String? ?? '';
-        _availablePaymentMethods = methods;
-        if (!methods.any((item) => item['method'] == _method)) {
-          _method = methods.isEmpty ? '' : methods.first['method']!;
+  void _applyOfflineFallbackMethods() {
+    _availablePaymentMethods = [
+      if (_cbeInstructions.isNotEmpty)
+        {'method': 'CBE', 'details': _cbeInstructions, 'recipient': ''}
+      else
+        const {'method': 'CBE', 'details': '', 'recipient': ''},
+      if (_telebirrInstructions.isNotEmpty)
+        {
+          'method': 'Telebirr',
+          'details': _telebirrInstructions,
+          'recipient': '',
         }
-      });
-    } catch (_) {
-      if (mounted) {
-        _showMessage(
-          _t(
-            'Could not load payment instructions. Check your connection.',
-            'የክፍያ መመሪያውን ማምጣት አልተቻለም።',
-          ),
-        );
+      else
+        const {'method': 'Telebirr', 'details': '', 'recipient': ''},
+    ];
+    if (_method.isEmpty) _method = 'CBE';
+  }
+
+  void _applyPlansResponse(Map<String, dynamic> response) {
+    final payment = Map<String, dynamic>.from(
+      response['payment_instructions'] as Map? ?? const {},
+    );
+    final cbe = (payment['cbe_instructions'] as String? ?? '').trim();
+    final telebirr = (payment['telebirr_instructions'] as String? ?? '').trim();
+    if (cbe.isNotEmpty) _cbeInstructions = cbe;
+    if (telebirr.isNotEmpty) _telebirrInstructions = telebirr;
+
+    final rawMethods = response['payment_methods'] as List? ?? const [];
+    final methods = rawMethods
+        .whereType<Map>()
+        .map((raw) {
+          final item = Map<String, dynamic>.from(raw);
+          final method = (item['method'] as String? ?? '').trim();
+          final holder = (item['account_holder'] as String? ?? '').trim();
+          final identifier =
+              (item['account_identifier'] as String? ?? '').trim();
+          final fallbackRaw = method == 'CBE'
+              ? _cbeInstructions
+              : method == 'Telebirr'
+              ? _telebirrInstructions
+              : '';
+          final extractedDigits = RegExp(
+            r'\b\d{6,}\b',
+          ).firstMatch(fallbackRaw)?.group(0);
+          final accountNumber = identifier.isNotEmpty
+              ? identifier
+              : (extractedDigits ?? fallbackRaw);
+          return <String, String>{
+            'method': method,
+            'details': accountNumber,
+            'recipient': holder,
+          };
+        })
+        .where((item) => item['method']!.isNotEmpty)
+        .toList();
+    final available = (response['plans'] as List? ?? const [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+    final plan = available
+        .where(
+          (item) =>
+              item['slug'] == 'all-platform' || item['slug'] == 'all-content',
+        )
+        .firstOrNull;
+    _planId = plan?['id'] as int?;
+    _amountText = '250 ETB';
+    if (methods.isNotEmpty) {
+      _availablePaymentMethods = methods;
+      if (!methods.any((item) => item['method'] == _method)) {
+        _method = methods.first['method']!;
       }
     }
+  }
+
+  Future<void> _loadPaymentConfiguration() async {
+    if (_memoryCachedPlans == null) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final cachedJson = prefs.getString(_paymentConfigCacheKey);
+        if (cachedJson != null && cachedJson.isNotEmpty) {
+          final decoded = jsonDecode(cachedJson);
+          if (decoded is Map<String, dynamic>) {
+            _memoryCachedPlans = decoded;
+            if (mounted) {
+              setState(() => _applyPlansResponse(decoded));
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
     try {
-      final requests = await BackendApi.instance.paymentRequests();
-      if (mounted) setState(() => _requestHistory = requests);
-    } catch (_) {}
+      final response = await BackendApi.instance.plans();
+      _memoryCachedPlans = response;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_paymentConfigCacheKey, jsonEncode(response));
+      } catch (_) {}
+      if (!mounted) return;
+      setState(() => _applyPlansResponse(response));
+    } catch (_) {
+      // Offline: keep cached or fallback values without blocking the UI.
+    }
   }
 
   String _t(String english, String amharic) => _isAmharic ? amharic : english;
@@ -317,17 +379,31 @@ class _AccessRequestSheetState extends State<_AccessRequestSheet> {
       );
       return;
     }
-    if (widget.onSubmit == null && _planId == null) {
-      _showMessage(
-        _t(
-          'Payment configuration is not available. Try again later.',
-          'የክፍያ መረጃው አልተገኘም።',
-        ),
-      );
-      return;
-    }
     setState(() => _busy = true);
     try {
+      if (widget.onSubmit == null && _planId == null) {
+        final response = await BackendApi.instance.plans();
+        _memoryCachedPlans = response;
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(_paymentConfigCacheKey, jsonEncode(response));
+        } catch (_) {}
+        if (mounted) {
+          setState(() => _applyPlansResponse(response));
+        }
+        if (_planId == null) {
+          if (mounted) {
+            setState(() => _busy = false);
+            _showMessage(
+              _t(
+                'Connect to the internet to upload your payment receipt.',
+                'የክፍያ ደረሰኝ ለመላክ እባክዎ ከኢንተርኔት ጋር ይገናኙ።',
+              ),
+            );
+          }
+          return;
+        }
+      }
       final paymentRequest = AccessPaymentRequest(
         contentTitle: widget.title,
         paymentMethod: _method,
@@ -360,7 +436,12 @@ class _AccessRequestSheetState extends State<_AccessRequestSheet> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _busy = false);
-      _showMessage('Could not submit the request. Please try again.');
+      _showMessage(
+        _t(
+          'Could not upload receipt. Check your internet connection and try again.',
+          'ደረሰኙን መላክ አልተቻለም። የኢንተርኔት ግንኙነትዎን አረጋግጠው እንደገና ይሞክሩ።',
+        ),
+      );
     }
   }
 
@@ -451,17 +532,21 @@ class _AccessRequestSheetState extends State<_AccessRequestSheet> {
                   submitted: _submitted,
                   onMethodSelected: (method) =>
                       setState(() => _method = method),
-                  onCopyCbe: () => _copyToClipboard(
-                    _cbeInstructions,
-                    _t('CBE account number copied', 'የCBE ሂሳብ ቁጥር ተቀድቷል'),
-                  ),
-                  onCopyTelebirr: () => _copyToClipboard(
-                    _telebirrInstructions,
-                    _t(
-                      'Telebirr phone number copied',
-                      'የTelebirr ስልክ ቁጥር ተቀድቷል',
-                    ),
-                  ),
+                  onCopyAccount: (method, account) {
+                    if (account.trim().isEmpty) return;
+                    _copyToClipboard(
+                      account.trim(),
+                      method == 'CBE'
+                          ? _t(
+                              'CBE account number copied',
+                              'የCBE ሂሳብ ቁጥር ተቀድቷል',
+                            )
+                          : _t(
+                              'Telebirr phone number copied',
+                              'የTelebirr ስልክ ቁጥር ተቀድቷል',
+                            ),
+                    );
+                  },
                   onPickScreenshot: _chooseScreenshot,
                 ),
                 if (_requestHistory.isNotEmpty) ...[
@@ -762,8 +847,7 @@ class _PaymentSubmissionPanel extends StatelessWidget {
     required this.isAmharic,
     required this.submitted,
     required this.onMethodSelected,
-    required this.onCopyCbe,
-    required this.onCopyTelebirr,
+    required this.onCopyAccount,
     required this.onPickScreenshot,
   });
 
@@ -777,8 +861,7 @@ class _PaymentSubmissionPanel extends StatelessWidget {
   final bool isAmharic;
   final bool submitted;
   final ValueChanged<String> onMethodSelected;
-  final VoidCallback onCopyCbe;
-  final VoidCallback onCopyTelebirr;
+  final void Function(String method, String account) onCopyAccount;
   final VoidCallback onPickScreenshot;
 
   @override
@@ -805,11 +888,14 @@ class _PaymentSubmissionPanel extends StatelessWidget {
                   _PaymentMethodTile(
                     name: availableMethods[index]['method']!,
                     details: availableMethods[index]['details'] ?? '',
-                    recipient: '',
+                    recipient: availableMethods[index]['recipient'] ?? '',
                     selected: paymentMethod == availableMethods[index]['method'],
                     isAmharic: isAmharic,
                     onTap: () => onMethodSelected(availableMethods[index]['method']!),
-                    onCopy: availableMethods[index]['method'] == 'CBE' ? onCopyCbe : onCopyTelebirr,
+                    onCopy: () => onCopyAccount(
+                      availableMethods[index]['method']!,
+                      availableMethods[index]['details'] ?? '',
+                    ),
                   ),
                 ],
             ],
@@ -1001,7 +1087,7 @@ class _PaymentMethodTile extends StatelessWidget {
                         Text(
                           recipient,
                           style: TextStyle(
-                            color: colors.onSurface,
+                            color: colors.onSurfaceVariant,
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                           ),
@@ -1010,17 +1096,25 @@ class _PaymentMethodTile extends StatelessWidget {
                         children: [
                           Expanded(
                             child: SelectableText(
-                              details,
+                              details.isNotEmpty
+                                  ? details
+                                  : (isAmharic
+                                        ? 'የሂሳብ ቁጥሩን ለማምጣት ከኢንተርኔት ጋር ይገናኙ'
+                                        : 'Connect to internet to load account'),
                               style: TextStyle(
-                                color: colors.onSurface,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 0.35,
+                                color: details.isNotEmpty
+                                    ? colors.onSurface
+                                    : colors.onSurfaceVariant,
+                                fontSize: details.isNotEmpty ? 16 : 13,
+                                fontWeight: details.isNotEmpty
+                                    ? FontWeight.w900
+                                    : FontWeight.w600,
+                                letterSpacing: details.isNotEmpty ? 0.35 : 0,
                               ),
                             ),
                           ),
                           TextButton.icon(
-                            onPressed: onCopy,
+                            onPressed: details.isNotEmpty ? onCopy : null,
                             icon: const Icon(Icons.copy_rounded, size: 15),
                             label: Text(isAmharic ? 'ቅዳ' : 'Copy'),
                             style: TextButton.styleFrom(
@@ -1128,7 +1222,9 @@ class _PriceCard extends StatelessWidget {
           ),
           const SizedBox(height: 19),
           Text(
-            isAmharic ? 'የሙሉ ጥቅል ዋጋ' : 'FULL PACKAGE PRICE',
+            isAmharic
+                ? 'የሙሉ ጥቅል ዋጋ · አንድ ጊዜ ክፍያ'
+                : 'FULL ACCESS · ONE-TIME PAYMENT',
             style: TextStyle(
               color: isDark ? const Color(0xFFC0CEDB) : const Color(0xFF547085),
               fontSize: 10,
