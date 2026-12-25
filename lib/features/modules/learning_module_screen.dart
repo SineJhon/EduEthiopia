@@ -384,12 +384,14 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
     return additionalNotes.length > 1 && item == additionalNotes.first;
   }
 
-  bool _isMidExamItemFree(String item) {
+  bool _isExamItemFree(String item) {
     if (_selectedResourceSubject == null) return true;
-    final examTitles = MidExamCatalog.filesFor(
-      _categoryName,
-      _selectedResourceSubject!,
-    ).map(MidExamCatalog.titleFor).toList(growable: false);
+    final examTitles = widget.module == LearningModule.midExams
+        ? MidExamCatalog.filesFor(
+            _categoryName,
+            _selectedResourceSubject!,
+          ).map(MidExamCatalog.titleFor).toList(growable: false)
+        : _finalExamFiles.map(FinalExamCatalog.titleFor).toList(growable: false);
     return examTitles.isNotEmpty && item == examTitles.first;
   }
 
@@ -742,9 +744,8 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                           // allow Integrated Study Notes + the first example.
                           final isLockedExam =
                               !_hasPaidAccess &&
-                              ((widget.module == LearningModule.midExams &&
-                                      !_isMidExamItemFree(item)) ||
-                                  widget.module == LearningModule.finalExams);
+                              isExamModule &&
+                              !_isExamItemFree(item);
                           final isLockedNote =
                               !_hasPaidAccess &&
                               isNotesModule &&
@@ -763,9 +764,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
                                       widget.module == LearningModule.modules ||
                                       isPracticeModule ||
                                       (isNotesModule && _isNoteItemFree(item)) ||
-                                      (widget.module ==
-                                              LearningModule.midExams &&
-                                          _isMidExamItemFree(item));
+                                      (isExamModule && _isExamItemFree(item));
                                   if (!bypassAccessCheck) {
                                     final accessSubject = isNotesModule
                                         ? (_selectedNoteSubject ?? item)
