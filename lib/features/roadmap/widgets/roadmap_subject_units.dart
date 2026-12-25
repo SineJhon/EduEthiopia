@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/course_catalog.dart';
+import '../../../core/services/backend_api.dart';
+import '../../access/access_lock_ui.dart';
 import '../../mind_map/roadmap_models.dart';
 import '../../mind_map/roadmap_service.dart';
 import '../../modules/communicative_english_notes_screen.dart';
@@ -20,11 +22,15 @@ class RoadmapSubjectUnits extends StatefulWidget {
   const RoadmapSubjectUnits({
     required this.department,
     required this.isAmharic,
+    this.initialSubject,
+    this.resumeNodeId,
     super.key,
   });
 
   final String department;
   final bool isAmharic;
+  final String? initialSubject;
+  final String? resumeNodeId;
 
   @override
   State<RoadmapSubjectUnits> createState() => _RoadmapSubjectUnitsState();
@@ -37,6 +43,8 @@ class _RoadmapSubjectUnitsState extends State<RoadmapSubjectUnits> {
   String? _loadError;
   String? _selectedSubject;
   int _loadGeneration = 0;
+  String? _handledResumeNodeId;
+  bool _hasPaidAccess = false;
 
   @override
   void initState() {
@@ -49,13 +57,30 @@ class _RoadmapSubjectUnitsState extends State<RoadmapSubjectUnits> {
   void didUpdateWidget(covariant RoadmapSubjectUnits oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.department != widget.department) {
+      _handledResumeNodeId = null;
       _loadSubjects();
       _loadPlan();
+      return;
+    }
+    if (widget.initialSubject != null &&
+        widget.initialSubject != oldWidget.initialSubject &&
+        _subjects.contains(widget.initialSubject)) {
+      setState(() => _selectedSubject = widget.initialSubject);
+    }
+    if (widget.resumeNodeId != null &&
+        widget.resumeNodeId != _handledResumeNodeId &&
+        _plan != null) {
+      _maybeOpenResumeNode();
     }
   }
 
   void _loadSubjects() {
     _subjects = courseSubjectsForDepartment(widget.department);
+    if (widget.initialSubject != null &&
+        _subjects.contains(widget.initialSubject)) {
+      _selectedSubject = widget.initialSubject;
+      return;
+    }
     if (_subjects.contains(_selectedSubject)) return;
     _selectedSubject =
         _subjects.contains('Communicative English Language Skills')
@@ -75,14 +100,39 @@ class _RoadmapSubjectUnitsState extends State<RoadmapSubjectUnits> {
       _loadError = null;
     });
     try {
-      final plan = await RoadmapService.instance
-          .loadPlan(widget.department)
-          .timeout(const Duration(seconds: 12));
+      final results = await Future.wait([
+        RoadmapService.instance
+            .loadPlan(widget.department)
+            .timeout(const Duration(seconds: 12)),
+        if (widget.initialSubject == null)
+          RoadmapService.instance.loadLastSubject(widget.department)
+        else
+          Future<String?>.value(widget.initialSubject),
+        BackendApi.instance
+            .entitlements()
+            .then(
+              (entitlements) => entitlements.any(
+                (entitlement) =>
+                    entitlement['department'] == '*' &&
+                    entitlement['subject'] == '*' &&
+                    entitlement['content_type'] == '*',
+              ),
+            )
+            .catchError((_) => false),
+      ]);
+      final plan = results[0] as StudyPlan;
+      final savedSubject = results[1] as String?;
+      final hasPaidAccess = results[2] as bool;
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _nodes = nodes;
         _plan = plan;
+        _hasPaidAccess = hasPaidAccess;
+        if (savedSubject != null && _subjects.contains(savedSubject)) {
+          _selectedSubject = savedSubject;
+        }
       });
+      _maybeOpenResumeNode();
     } catch (error) {
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
@@ -90,6 +140,20 @@ class _RoadmapSubjectUnitsState extends State<RoadmapSubjectUnits> {
         _loadError = error.toString();
       });
     }
+  }
+
+  void _maybeOpenResumeNode() {
+    final resumeId = widget.resumeNodeId;
+    if (resumeId == null || resumeId == _handledResumeNodeId) return;
+    final matching = _nodes.where((n) => n.id == resumeId);
+    if (matching.isEmpty) return;
+    _handledResumeNodeId = resumeId;
+    final node = matching.first;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(_onCheckpointTap(node));
+      }
+    });
   }
 
   StudyPlan _emptyPlan() => StudyPlan(
@@ -120,10 +184,31 @@ class _RoadmapSubjectUnitsState extends State<RoadmapSubjectUnits> {
     );
     if (selected != null && mounted) {
       setState(() => _selectedSubject = selected);
+      unawaited(RoadmapService.instance.saveLastSubject(widget.department, selected));
     }
   }
 
+  bool _isPaywallLocked(RoadmapNode node) {
+    if (_hasPaidAccess) return false;
+    final subjectNodes = _nodes
+        .where((candidate) => candidate.subject == node.subject)
+        .toList(growable: false);
+    if (subjectNodes.isEmpty) return false;
+    return node.id != subjectNodes.first.id;
+  }
+
   Future<void> _onCheckpointTap(RoadmapNode node) async {
+    unawaited(
+      RoadmapService.instance.saveLastSubject(widget.department, node.subject),
+    );
+    if (_isPaywallLocked(node)) {
+      showAccessRequestSheet(
+        context,
+        title: 'Unlock everything',
+        isAmharic: widget.isAmharic,
+      );
+      return;
+    }
     final nodes = _nodes;
     final plan = _plan;
     if (plan == null) return;
@@ -531,11 +616,13 @@ class _RoadmapSubjectUnitsState extends State<RoadmapSubjectUnits> {
                 node: subjectNodes[index],
                 position: index + 1,
                 isAmharic: widget.isAmharic,
-                status: RoadmapService.instance.getNodeStatus(
-                  subjectNodes[index],
-                  _nodes,
-                  _plan!,
-                ),
+                status: _isPaywallLocked(subjectNodes[index])
+                    ? RoadmapNodeStatus.locked
+                    : RoadmapService.instance.getNodeStatus(
+                        subjectNodes[index],
+                        _nodes,
+                        _plan!,
+                      ),
                 onTap: () => _onCheckpointTap(subjectNodes[index]),
               ),
             ],

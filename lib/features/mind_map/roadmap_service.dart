@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/course_catalog.dart';
 import '../../core/mid_exam_catalog.dart';
@@ -445,6 +446,71 @@ class RoadmapService {
       completedNodeIds: completedNodeIds,
       earnedBadgeIds: earnedBadgeIds,
     );
+  }
+
+  /// Persist the last studied subject for [department] so "Continue" can
+  /// resume from the exact subject and checkpoint.
+  Future<void> saveLastSubject(String department, String subject) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_lastSubjectKey(department), subject);
+    } catch (_) {
+      // Persistence failures must not block learning.
+    }
+  }
+
+  /// Load the last studied subject for [department], if any.
+  Future<String?> loadLastSubject(String department) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getString(_lastSubjectKey(department));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _lastSubjectKey(String department) {
+    final key = department.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+    return 'roadmap_last_subject_$key';
+  }
+
+  /// Returns the next uncompleted active/failed [RoadmapNode] for [department],
+  /// prioritizing the student's last studied subject, then any subject with
+  /// saved progress, and finally the first available subject.
+  Future<RoadmapNode?> nextResumeNode(String department) async {
+    final nodes = buildRoadmap(department);
+    if (nodes.isEmpty) return null;
+    final plan = await loadPlan(department);
+    final lastSubject = await loadLastSubject(department);
+
+    bool isActionable(RoadmapNode node) {
+      final status = getNodeStatus(node, nodes, plan);
+      return status == RoadmapNodeStatus.active ||
+          status == RoadmapNodeStatus.failed;
+    }
+
+    if (lastSubject != null) {
+      for (final node in nodes) {
+        if (node.subject == lastSubject && isActionable(node)) {
+          return node;
+        }
+      }
+    }
+
+    final startedSubjects = nodes
+        .where((node) => plan.completedNodeIds.contains(node.id))
+        .map((node) => node.subject)
+        .toSet();
+    for (final node in nodes) {
+      if (startedSubjects.contains(node.subject) && isActionable(node)) {
+        return node;
+      }
+    }
+
+    for (final node in nodes) {
+      if (isActionable(node)) return node;
+    }
+    return null;
   }
 
   // ═══════════════════════════════════════════════════════════════════════════

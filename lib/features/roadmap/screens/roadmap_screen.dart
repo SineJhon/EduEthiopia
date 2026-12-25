@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/course_catalog.dart';
 import '../../../core/widgets/department_selector.dart';
 import '../../../core/widgets/language_toggle.dart';
+import '../../mind_map/roadmap_service.dart';
 import '../game/chapters.dart';
 import '../game/constants.dart';
 import '../game/game_rules.dart';
@@ -19,7 +20,6 @@ import '../theme/roadmap_theme_data.dart';
 import '../widgets/roadmap_icon.dart';
 import '../widgets/roadmap_activity_center.dart';
 import '../widgets/roadmap_quest_card.dart';
-import '../widgets/roadmap_quiz_sheet.dart';
 import '../widgets/roadmap_subject_units.dart';
 
 /// Gamified learning roadmap entry screen.
@@ -53,6 +53,8 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
   bool _isAmharic = false;
   String? _selectedDepartment;
   int _selectedNavIndex = 0;
+  String? _resumeSubject;
+  String? _resumeNodeId;
 
   @override
   void initState() {
@@ -90,7 +92,11 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
         department == ref.read(roadmapDepartmentSelectionProvider);
     if (alreadySelected) return;
     if (department != _activeDepartment) {
-      setState(() => _selectedDepartment = department);
+      setState(() {
+        _selectedDepartment = department;
+        _resumeSubject = null;
+        _resumeNodeId = null;
+      });
     }
     ref.read(roadmapDepartmentSelectionProvider.notifier).select(department);
     // Recreate the snapshot immediately for the newly selected department.
@@ -382,7 +388,7 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
         SizedBox(
           height: 50,
           child: FilledButton.icon(
-            onPressed: canContinue ? () => _openContinueChapter(state) : null,
+            onPressed: _continueRoadmap,
             style: FilledButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               shape: RoundedRectangleBorder(
@@ -453,51 +459,20 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
     );
   }
 
-  void _openContinueChapter(RoadmapState state) {
-    if (state.currentChapter >= roadmapChapters.length) return;
-    _openChapterIntro(roadmapChapters[state.currentChapter]);
-  }
-
-  Future<void> _openChapterIntro(RoadmapChapter chapter) async {
-    final colors = RoadmapColors.of(context);
-    final focusBeforeSheet = FocusManager.instance.primaryFocus;
-    final result = await showModalBottomSheet<RoadmapActionResult>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: colors.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (_) => RoadmapQuizSheet(chapter: chapter, isAmharic: _isAmharic),
+  Future<void> _continueRoadmap() async {
+    final node = await RoadmapService.instance.nextResumeNode(
+      _activeDepartment,
     );
-    if (focusBeforeSheet?.canRequestFocus == true) {
-      focusBeforeSheet!.requestFocus();
+    if (!mounted) return;
+    if (node == null) {
+      setState(() => _selectedNavIndex = 1);
+      return;
     }
-    if (result != null) {
-      final stars = ref
-          .read(roadmapControllerProvider)
-          .asData
-          ?.value
-          .starsByChapter[chapter.id];
-      _onChapterCollected(result, isPerfect: stars == 3);
-    }
-  }
-
-  void _onChapterCollected(
-    RoadmapActionResult result, {
-    required bool isPerfect,
-  }) {
-    if (!mounted || !result.success) return;
-    if (isPerfect ||
-        result.newlyUnlockedBadgeIds.isNotEmpty ||
-        result.leveledUp) {
-      _celebrate();
-    }
-    _queueToast('+${result.xpGained} XP  ·  +${result.gemsGained} gems');
-    _showFloatingXp(result.xpGained);
-    _showBadgeUnlocks(result.newlyUnlockedBadgeIds);
-    if (result.leveledUp) _showLevelUp(result.currentLevel);
+    setState(() {
+      _resumeSubject = node.subject;
+      _resumeNodeId = node.id;
+      _selectedNavIndex = 1;
+    });
   }
 
   void _showBadgeUnlocks(Set<String> badgeIds) {
@@ -723,6 +698,8 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen>
                           key: ValueKey(_activeDepartment),
                           department: _activeDepartment,
                           isAmharic: _isAmharic,
+                          initialSubject: _resumeSubject,
+                          resumeNodeId: _resumeNodeId,
                         ),
                       )
                     : RoadmapActivityCenter(
